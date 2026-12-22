@@ -104,6 +104,8 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 
 已有库接着执行 [10 在住管理菜单](sql/10-facility-menu.sql)，重新登录后进入 [房型设置](http://127.0.0.1:5173/liveIn/houseSet) 和 [床位预览](http://127.0.0.1:5173/liveIn/floor)。先建立启用的房型，再依次添加楼层、房间、床位。停用房型后，空床不再出现在入住选择器里。已有住户仍可在床位预览中查看。
 
+已有库执行 [11 入住及费用时间](sql/11-residence-time.sql)，将原先只记录日期的字段扩展到秒。旧值保留为当日零点。新库由 08 直接使用日期时间字段，11 会跳过这些列。
+
 ### 从页面跟到数据库
 
 1. 打开 [护理项目](http://127.0.0.1:5173/nursing/project)，输入名称后点击搜索。[页面](../zzyl-vue3/src/views/nursing/project/index.vue) 把名称和页码交给 [listProject](../zzyl-vue3/src/api/nursing/project.js)。Vite 去掉 `/dev-api`，将请求转发给 `GET /nursing/project/list`。

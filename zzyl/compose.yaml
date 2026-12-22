@@ -23,6 +23,7 @@ services:
       - ./sql/08-residence.sql:/docker-entrypoint-initdb.d/08-residence.sql:ro
       - ./sql/09-residence-starter.sql:/docker-entrypoint-initdb.d/09-residence-starter.sql:ro
       - ./sql/10-facility-menu.sql:/docker-entrypoint-initdb.d/10-facility-menu.sql:ro
+      - ./sql/11-residence-time.sql:/docker-entrypoint-initdb.d/11-residence-time.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql --protocol=tcp -h127.0.0.1 -u$$MYSQL_USER zzyl -e 'SELECT 1 FROM sys_config, QRTZ_LOCKS LIMIT 1'"]
       interval: 5s
