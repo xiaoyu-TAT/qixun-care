@@ -5,7 +5,7 @@
       <el-step v-for="title in steps" :key="title" :title="title" />
     </el-steps>
     <el-form :key="step" ref="formRef" :model="form" label-position="top" class="step-body" scroll-to-error @submit.prevent>
-      <BasicInfo v-if="step === 0" v-model="form.elder" :age="age" />
+      <BasicInfo v-if="step === 0" v-model="form.elder" v-model:manual-birthday="manualBirthday" :age="age" />
       <FamilyInfo v-else-if="step === 1" v-model="form.family" />
       <CheckInConfig v-else-if="step === 2" v-model="form.config" :levels="levels" :tree="tree"
         :prices="prices" :loading="loading" @select-bed="selectBed" @refresh="loadOptions" />
@@ -44,6 +44,7 @@ const emit = defineEmits(['saved', 'close'])
 const { proxy } = getCurrentInstance()
 const steps = ['基本信息', '家属信息', '入住配置', '签约办理']
 const step = ref(0)
+const manualBirthday = ref(false)
 const loading = ref(false)
 const pricing = ref(false)
 const saving = ref(false)

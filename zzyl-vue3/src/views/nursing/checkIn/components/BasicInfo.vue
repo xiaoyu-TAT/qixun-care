@@ -23,11 +23,11 @@
     </el-form-item>
     <el-form-item label="身份证号" prop="elder.idCardNo" :rules="cardRule">
       <el-input :model-value="elder.idCardNo" placeholder="请输入18位身份证号" maxlength="18" autocomplete="off"
-        @update:model-value="set('idCardNo', $event.trim())" @blur="fillBirthday" />
+        @update:model-value="elder = changeIdCard(elder, $event, manualBirthday)" />
     </el-form-item>
     <el-form-item label="出生日期" prop="elder.birthday" :rules="required('出生日期')">
       <el-date-picker :model-value="elder.birthday" type="date" value-format="YYYY-MM-DD" placeholder="请选择出生日期"
-        :disabled-date="date => date > new Date()" @update:model-value="set('birthday', $event)" />
+        :disabled-date="date => date > new Date()" @update:model-value="selectBirthday" />
     </el-form-item>
     <el-form-item label="年龄">
       <el-input :model-value="age" placeholder="根据生日计算" readonly><template #append>岁</template></el-input>
@@ -54,23 +54,21 @@
 
 <script setup>
 import { computed } from 'vue'
-import { phoneRule, photos, required } from '../fields'
+import { changeIdCard, idCardPattern, phoneRule, photos, required } from '../fields'
 
 defineProps({ readonly: Boolean, age: Number })
 const elder = defineModel({ type: Object, required: true })
+const manualBirthday = defineModel('manualBirthday', { type: Boolean })
 const presentPhotos = computed(() => photos.filter(p => elder.value[p.field]))
-const cardRule = [...required('身份证号'), { pattern: /^\d{17}[\dXx]$/, message: '请输入18位身份证号', trigger: 'blur' }]
+const cardRule = [...required('身份证号'), { pattern: idCardPattern, message: '请输入18位身份证号', trigger: 'blur' }]
 
 function set(key, value) {
   elder.value = { ...elder.value, [key]: value }
 }
 
-function fillBirthday() {
-  const card = elder.value.idCardNo
-  if (elder.value.birthday || !cardRule[1].pattern.test(card)) return
-  const value = [card.slice(6, 10), card.slice(10, 12), card.slice(12, 14)].join('-')
-  const date = new Date(value)
-  if (date <= new Date() && date.toISOString().slice(0, 10) === value) set('birthday', value)
+function selectBirthday(value) {
+  manualBirthday.value = Boolean(value)
+  set('birthday', value)
 }
 </script>
 

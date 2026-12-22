@@ -16,3 +16,22 @@ export const currency = value => '¥' + Number(value || 0).toFixed(2)
 
 export const required = label => [{ required: true, message: '请填写' + label, trigger: 'change' }]
 export const phoneRule = [...required('联系电话'), { pattern: /^[+]?[0-9][0-9 -]{5,18}$/, message: '电话格式不正确', trigger: 'blur' }]
+
+export const idCardPattern = /^\d{17}[\dXx]$/
+
+// 证件变更时清除旧的自动日期，手动选择的生日由登记人确认。
+export function changeIdCard(elder, value, manualBirthday) {
+  const idCardNo = value.trim()
+  const next = { ...elder, idCardNo }
+  if (manualBirthday) return next
+
+  next.birthday = null
+  if (!idCardPattern.test(idCardNo)) return next
+  const birthday = [idCardNo.slice(6, 10), idCardNo.slice(10, 12), idCardNo.slice(12, 14)].join('-')
+  const [year, month, day] = birthday.split('-').map(Number)
+  const date = new Date(year, month - 1, day)
+  if (date <= new Date() && date.getFullYear() === year && date.getMonth() + 1 === month && date.getDate() === day) {
+    next.birthday = birthday
+  }
+  return next
+}
