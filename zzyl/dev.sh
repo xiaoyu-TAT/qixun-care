@@ -4,7 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 root="$PWD"
 frontend="$(dirname "$root")/zzyl-vue3"
-jar="$root/zzyl-admin/target/zzyl-admin.jar"
+packaged_jar="$root/zzyl-admin/target/zzyl-admin.jar"
+jar="$root/.local/zzyl-admin.jar"
 vite="$frontend/node_modules/vite/bin/vite.js"
 api="http://127.0.0.1:${ZZYL_API_PORT:-8081}"
 ui="http://127.0.0.1:${VITE_PORT:-5173}"
@@ -25,6 +26,8 @@ running() {
   pid=$(cat ".local/$1.pid")
   [[ $pid =~ ^[1-9][0-9]*$ ]] || return 1
   cmd=$(ps -ww -p "$pid" -o command=) || return 1
+  # 第一次升级脚本时，仍能识别从 target 目录启动的旧进程。
+  if [[ $1 == backend && $cmd == *" -jar $packaged_jar" ]]; then return 0; fi
   [[ $cmd == *"$2"* ]]
 }
 
@@ -85,6 +88,11 @@ start() {
     fi
     export PATH="${JAVA_HOME:+$JAVA_HOME/bin:}$PATH"
     mvn -B -ntp package
+    # Spring Boot 会按需读取 JAR。隔离运行副本，避免再次打包破坏在用的文件。
+    local runtime_tmp
+    runtime_tmp=$(mktemp "$jar.XXXXXXXX")
+    cp "$packaged_jar" "$runtime_tmp"
+    mv -f "$runtime_tmp" "$jar"
     nohup java -jar "$jar" </dev/null >.local/backend.log 2>&1 &
     echo $! > .local/backend.pid
   fi

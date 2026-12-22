@@ -29,6 +29,8 @@ cd zzyl
 | `./dev.sh stop` | 关闭脚本启动的前后端和本项目容器 |
 | `./dev.sh infra` | 只启动 MySQL 和 Redis，适合在 IDE 中调试 |
 
+脚本从 `.local/zzyl-admin.jar` 启动后端。开发时可以单独运行 `mvn package`，构建产物不会覆盖正在运行的副本。需要加载新代码时执行 `./dev.sh restart`。
+
 ## 在 IDEA 中调试
 
 1. 在 IDEA 中打开本目录 `zzyl`，加载根 [pom.xml](pom.xml) 里的 Maven 项目。项目 SDK 和 Maven 运行时选择 JDK 17。Apple Silicon Mac 上本机 JDK 路径为 `/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home`。
