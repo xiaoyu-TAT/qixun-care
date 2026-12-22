@@ -69,6 +69,13 @@ public class NursingLevelServiceImpl implements INursingLevelService
     @Override
     public int deleteNursingLevelByIds(Long[] ids)
     {
-        return mapper.deleteNursingLevelByIds(ids);
+        try
+        {
+            return mapper.deleteNursingLevelByIds(ids);
+        }
+        catch (DataIntegrityViolationException e)
+        {
+            throw new ServiceException("入住配置已关联该等级，可将等级停用");
+        }
     }
 }
