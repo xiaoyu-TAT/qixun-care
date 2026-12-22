@@ -96,6 +96,12 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 
 执行 `mvn -pl zzyl-nursing-platform -am test` 可单独验证护理模块。角色权限、事务回滚、图片存储和 Excel 下载需在运行环境中联调。
 
+## 房型、床位和入住数据
+
+已有库按编号执行 [08 建表](sql/08-residence.sql) 和可选的 [09 教学示例](sql/09-residence-starter.sql)。首次启动空库会自动执行。房间通过房型 ID 关联价格。入住记录保存当时的床位和等级，费用配置和合同通过入住 ID 关联。床位状态 0 表示空闲，入住记录状态 0 表示在住。
+
+09 脚本只在对应的一组表全部为空时插入数据。设施示例包含两层楼、四间房和六张床，护理示例包含两个项目、一份计划和一个等级。不会插入老人、家属、合同或入住记录。已有部分数据时，请在管理端补全对应配置。
+
 ### 从页面跟到数据库
 
 1. 打开 [护理项目](http://127.0.0.1:5173/nursing/project)，输入名称后点击搜索。[页面](../zzyl-vue3/src/views/nursing/project/index.vue) 把名称和页码交给 [listProject](../zzyl-vue3/src/api/nursing/project.js)。Vite 去掉 `/dev-api`，将请求转发给 `GET /nursing/project/list`。

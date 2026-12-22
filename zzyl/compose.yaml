@@ -20,6 +20,8 @@ services:
       - ./sql/05-nursing-plan-level.sql:/docker-entrypoint-initdb.d/05-nursing-plan-level.sql:ro
       - ./sql/06-nursing-plan-level-menu.sql:/docker-entrypoint-initdb.d/06-nursing-plan-level-menu.sql:ro
       - ./sql/07-nursing-dictionaries.sql:/docker-entrypoint-initdb.d/07-nursing-dictionaries.sql:ro
+      - ./sql/08-residence.sql:/docker-entrypoint-initdb.d/08-residence.sql:ro
+      - ./sql/09-residence-starter.sql:/docker-entrypoint-initdb.d/09-residence-starter.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql --protocol=tcp -h127.0.0.1 -u$$MYSQL_USER zzyl -e 'SELECT 1 FROM sys_config, QRTZ_LOCKS LIMIT 1'"]
       interval: 5s
