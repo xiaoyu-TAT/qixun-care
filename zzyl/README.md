@@ -60,4 +60,14 @@ cd zzyl
 - `.env` 首次启动自动生成，已在 Git 中忽略。请保留这份文件与对应的数据卷，勿分享或提交。初始账号和课程版本仅供本机开发。
 - 控制台日志在 `.local/backend.log` 和 `.local/frontend.log`，应用日志在 `.local/logs/`，上传文件默认保存在 `.local/uploads/`。
 
+## 护理业务数据库
+
+空数据卷由 Compose 自动导入增量脚本。已有数据库在 `zzyl/` 下按顺序执行下列命令，或在 IDEA 的 `zzyl` 数据源中执行对应文件。脚本可重复执行，不会删除业务数据。执行后重启后端并重新登录以刷新菜单和字典。
+
+```bash
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < sql/03-nursing-project.sql
+```
+
+执行后检查 `nursing_project` 表和一级目录“服务管理”。护理状态字典 `nursing_status` 的 `1` 表示启用，`0` 表示禁用。
+
 后端与前端分别保留了上游的 [MIT 许可证](LICENSE) 和 [前端 MIT 许可证](../zzyl-vue3/LICENSE)。
