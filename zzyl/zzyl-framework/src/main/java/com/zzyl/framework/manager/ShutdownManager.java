@@ -2,6 +2,7 @@ package com.zzyl.framework.manager;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.DependsOn;
 import org.springframework.stereotype.Component;
 import javax.annotation.PreDestroy;
 
@@ -11,6 +12,8 @@ import javax.annotation.PreDestroy;
  * @author ruoyi
  */
 @Component
+// 即使启动后还没有异步任务，关闭时也要先停止任务管理器，再销毁线程池。
+@DependsOn("scheduledExecutorService")
 public class ShutdownManager
 {
     private static final Logger logger = LoggerFactory.getLogger("sys-user");
@@ -28,7 +31,7 @@ public class ShutdownManager
     {
         try
         {
-            logger.info("====关闭后台任务任务线程池====");
+            logger.info("====关闭后台任务线程池====");
             AsyncManager.me().shutdown();
         }
         catch (Exception e)
