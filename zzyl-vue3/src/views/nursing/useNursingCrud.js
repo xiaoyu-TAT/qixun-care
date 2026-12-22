@@ -1,6 +1,6 @@
 import { computed, getCurrentInstance, ref } from 'vue'
 
-// 三个护理页面沿用若依的列表和详情协议，表单字段由各自页面定义。
+// 护理和房型页面沿用若依的列表和详情协议，表单字段由各自页面定义。
 export function useNursingCrud({ name, resource, empty, list, detail, add, update, remove, prepare }) {
   const { proxy } = getCurrentInstance()
   const dictType = `nursing_${resource}_status`

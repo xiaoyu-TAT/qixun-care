@@ -102,6 +102,8 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 
 09 脚本只在对应的一组表全部为空时插入数据。设施示例包含两层楼、四间房和六张床，护理示例包含两个项目、一份计划和一个等级。不会插入老人、家属、合同或入住记录。已有部分数据时，请在管理端补全对应配置。
 
+已有库接着执行 [10 在住管理菜单](sql/10-facility-menu.sql)，重新登录后进入 [房型设置](http://127.0.0.1:5173/liveIn/houseSet) 和 [床位预览](http://127.0.0.1:5173/liveIn/floor)。先建立启用的房型，再依次添加楼层、房间、床位。停用房型后，空床不再出现在入住选择器里。已有住户仍可在床位预览中查看。
+
 ### 从页面跟到数据库
 
 1. 打开 [护理项目](http://127.0.0.1:5173/nursing/project)，输入名称后点击搜索。[页面](../zzyl-vue3/src/views/nursing/project/index.vue) 把名称和页码交给 [listProject](../zzyl-vue3/src/api/nursing/project.js)。Vite 去掉 `/dev-api`，将请求转发给 `GET /nursing/project/list`。
