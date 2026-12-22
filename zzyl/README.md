@@ -142,3 +142,24 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 ```
 
 分别验证字符串与条件写入、哈希字段、列表顺序、集合交并、有序集合分值和键的过期与删除。要手动练习可用 `docker compose exec redis redis-cli -n 9`，用 `SCAN 0 MATCH zzyl:exercise:*` 分批查看练习键。保留业务库和其他项目的数据。
+
+## 入住选项缓存
+
+[查询缓存](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/cache/NursingLookupCache.java) 使用项目 Redis 的 DB 0。命中时从哈希字段读取指定类型的 JSON，未命中时查询数据库。每个哈希创建时设置五分钟有效期，重复读取不会续期。
+
+| 键 | 缓存内容 | 哪些操作会清除 |
+| --- | --- | --- |
+| `zzyl:nursingLevel:all` | 入住时可选的启用等级，含计划名 | 护理等级或计划增删改 |
+| `zzyl:nursingPlan:all` | 计划列表和选项，含已绑定的等级编号 | 护理计划或等级增删改 |
+| `zzyl:nursingProject:all` | 项目列表和选择器选项 | 护理项目增删改 |
+| `zzyl:room:price` | 按房间 ID 存放的房价与楼层、房型信息 | 房间、楼层或房型增删改 |
+
+事务内查询直接读库，写入成功后再清除对应的键。每个哈希有独立的 `_version`。回填时用 Redis 脚本核对版本，防止慢查询在并发写入后恢复旧值。缓存读取失败时回源，删除失败时由有效期兜底。管理分页、空床树和住户详情始终实时查询。正式提交入住时，后端锁定记录并重新核对房费、护理费和床位。
+
+登录管理端后，依次打开护理等级、护理计划的新增弹窗和入住配置，选择床位。可在另一终端只读核对键和有效期。
+
+```sh
+docker compose exec redis redis-cli -n 0 --scan --pattern 'zzyl:*'
+docker compose exec redis redis-cli -n 0 HKEYS zzyl:nursingPlan:all
+docker compose exec redis redis-cli -n 0 TTL zzyl:room:price
+```

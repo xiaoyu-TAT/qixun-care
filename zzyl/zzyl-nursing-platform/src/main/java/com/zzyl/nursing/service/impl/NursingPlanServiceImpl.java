@@ -8,6 +8,8 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.zzyl.common.exception.ServiceException;
+import com.zzyl.nursing.cache.NursingLookupCache;
+import com.zzyl.nursing.cache.NursingLookupCache.Region;
 import com.zzyl.nursing.domain.NursingOption;
 import com.zzyl.nursing.domain.NursingPlan;
 import com.zzyl.nursing.domain.NursingProjectPlan;
@@ -18,10 +20,12 @@ import com.zzyl.nursing.service.INursingPlanService;
 public class NursingPlanServiceImpl implements INursingPlanService
 {
     private final NursingPlanMapper mapper;
+    private final NursingLookupCache cache;
 
-    public NursingPlanServiceImpl(NursingPlanMapper mapper)
+    public NursingPlanServiceImpl(NursingPlanMapper mapper, NursingLookupCache cache)
     {
         this.mapper = mapper;
+        this.cache = cache;
     }
 
     @Override
@@ -39,7 +43,7 @@ public class NursingPlanServiceImpl implements INursingPlanService
     @Override
     public List<NursingOption> selectProjectOptions()
     {
-        return mapper.selectProjectOptions();
+        return cache.list(Region.PROJECT, NursingOption.class, mapper::selectProjectOptions);
     }
 
     @Override
@@ -50,6 +54,7 @@ public class NursingPlanServiceImpl implements INursingPlanService
         {
             int rows = mapper.insertNursingPlan(plan);
             saveProjects(plan, plan.getCreateBy(), false);
+            cache.invalidate(Region.PLAN);
             return rows;
         }
         catch (DuplicateKeyException e)
@@ -70,6 +75,7 @@ public class NursingPlanServiceImpl implements INursingPlanService
                 throw new ServiceException("护理计划不存在");
             }
             saveProjects(plan, plan.getUpdateBy(), true);
+            cache.invalidate(Region.PLAN);
             return rows;
         }
         catch (DuplicateKeyException e)
@@ -118,7 +124,9 @@ public class NursingPlanServiceImpl implements INursingPlanService
         // 关联明细由外键级联删除，等级正在使用的计划禁止删除。
         try
         {
-            return mapper.deleteNursingPlanByIds(ids);
+            int rows = mapper.deleteNursingPlanByIds(ids);
+            cache.invalidate(Region.PLAN);
+            return rows;
         }
         catch (DataIntegrityViolationException e)
         {
@@ -129,6 +137,6 @@ public class NursingPlanServiceImpl implements INursingPlanService
     @Override
     public List<NursingPlan> selectAllPlans()
     {
-        return mapper.selectAllPlans();
+        return cache.list(Region.PLAN, NursingPlan.class, mapper::selectAllPlans);
     }
 }

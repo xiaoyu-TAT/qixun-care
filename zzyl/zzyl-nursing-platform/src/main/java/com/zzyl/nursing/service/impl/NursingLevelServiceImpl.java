@@ -5,6 +5,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import com.zzyl.common.exception.ServiceException;
+import com.zzyl.nursing.cache.NursingLookupCache;
+import com.zzyl.nursing.cache.NursingLookupCache.Region;
 import com.zzyl.nursing.domain.NursingLevel;
 import com.zzyl.nursing.domain.NursingOption;
 import com.zzyl.nursing.mapper.NursingLevelMapper;
@@ -14,10 +16,12 @@ import com.zzyl.nursing.service.INursingLevelService;
 public class NursingLevelServiceImpl implements INursingLevelService
 {
     private final NursingLevelMapper mapper;
+    private final NursingLookupCache cache;
 
-    public NursingLevelServiceImpl(NursingLevelMapper mapper)
+    public NursingLevelServiceImpl(NursingLevelMapper mapper, NursingLookupCache cache)
     {
         this.mapper = mapper;
+        this.cache = cache;
     }
 
     @Override
@@ -33,9 +37,19 @@ public class NursingLevelServiceImpl implements INursingLevelService
     }
 
     @Override
+    public List<NursingLevel> selectEnabledLevels()
+    {
+        return cache.list(Region.LEVEL, NursingLevel.class, () -> {
+            NursingLevel enabled = new NursingLevel();
+            enabled.setStatus(1);
+            return mapper.selectNursingLevelList(enabled);
+        });
+    }
+
+    @Override
     public List<NursingOption> selectPlanOptions()
     {
-        return mapper.selectPlanOptions();
+        return cache.list(Region.PLAN, NursingOption.class, mapper::selectPlanOptions);
     }
 
     @Override
@@ -54,7 +68,9 @@ public class NursingLevelServiceImpl implements INursingLevelService
     {
         try
         {
-            return editing ? mapper.updateNursingLevel(level) : mapper.insertNursingLevel(level);
+            int rows = editing ? mapper.updateNursingLevel(level) : mapper.insertNursingLevel(level);
+            cache.invalidate(Region.LEVEL);
+            return rows;
         }
         catch (DuplicateKeyException e)
         {
@@ -71,7 +87,9 @@ public class NursingLevelServiceImpl implements INursingLevelService
     {
         try
         {
-            return mapper.deleteNursingLevelByIds(ids);
+            int rows = mapper.deleteNursingLevelByIds(ids);
+            cache.invalidate(Region.LEVEL);
+            return rows;
         }
         catch (DataIntegrityViolationException e)
         {

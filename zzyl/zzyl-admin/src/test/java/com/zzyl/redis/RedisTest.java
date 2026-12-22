@@ -2,8 +2,11 @@ package com.zzyl.redis;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zzyl.common.core.redis.RedisCache;
 import com.zzyl.framework.config.RedisConfig;
+import com.zzyl.nursing.cache.NursingLookupCache;
+import com.zzyl.nursing.cache.NursingLookupCache.Region;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,6 +26,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.connection.DataType;
 import org.springframework.data.redis.core.HashOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.serializer.StringRedisSerializer;
 
 /** 显式开启后连接本地练习库。只装配 Redis，避免启动调度、数据源和 Web 服务。 */
 @EnabledIfEnvironmentVariable(named = "ZZYL_REDIS_TEST", matches = "true")
@@ -124,6 +128,37 @@ class RedisTest
         assertEquals(3.0, scores.incrementScore(key, "a", 2));
         assertEquals(List.of("b", "a"), List.copyOf(scores.range(key, 0, -1)));
         assertEquals(1L, scores.remove(key, "a"));
+    }
+
+    @Test
+    void slowQueryCannotRestoreStaleValuesAfterInvalidation()
+    {
+        // 序列化时为所有业务键加上本次测试前缀，隔离演练和应用数据。
+        StringRedisTemplate isolated = new StringRedisTemplate(redis.getConnectionFactory());
+        isolated.setKeySerializer(new StringRedisSerializer()
+        {
+            @Override
+            public byte[] serialize(String name)
+            {
+                return super.serialize(prefix + name);
+            }
+        });
+        String key = key("zzyl:nursingProject:all");
+        NursingLookupCache lookups = new NursingLookupCache(isolated, new ObjectMapper());
+        lookups.list(Region.PROJECT, String.class, () -> {
+            // 在第一次回填之前插入一次写操作和一次新查询，确定性地模拟慢查询。
+            lookups.invalidate(Region.PROJECT);
+            lookups.list(Region.PROJECT, String.class, () -> List.of("新名称"));
+            return List.of("旧名称");
+        });
+        List<String> confirmed = lookups.list(Region.PROJECT, String.class, () -> {
+            throw new AssertionError("预期命中第二次查询的数据");
+        });
+        assertEquals(List.of("新名称"), confirmed);
+        long ttl = redis.getExpire(key);
+        assertTrue(ttl > 0 && ttl <= 300);
+        lookups.invalidate(Region.PROJECT);
+        assertFalse(redis.hasKey(key));
     }
 
     @Test

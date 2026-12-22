@@ -21,6 +21,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import com.zzyl.common.exception.ServiceException;
+import com.zzyl.nursing.cache.NursingLookupCache;
 import com.zzyl.nursing.controller.NursingPlanController;
 import com.zzyl.nursing.domain.NursingLevel;
 import com.zzyl.nursing.domain.NursingPlan;
@@ -33,7 +34,7 @@ import com.zzyl.nursing.service.impl.NursingPlanServiceImpl;
 class NursingPlanTest
 {
     private final NursingPlanMapper mapper = mock(NursingPlanMapper.class);
-    private final NursingPlanServiceImpl service = new NursingPlanServiceImpl(mapper);
+    private final NursingPlanServiceImpl service = new NursingPlanServiceImpl(mapper, mock(NursingLookupCache.class));
 
     @Test
     void missingDetailsPreserveExistingItemsButEmptyListClearsThem()
@@ -127,6 +128,6 @@ class NursingPlanTest
         NursingLevel level = new NursingLevel();
         level.setPlanId(12L);
         when(levels.insertNursingLevel(level)).thenThrow(new DuplicateKeyException("duplicate"));
-        assertThrows(ServiceException.class, () -> new NursingLevelServiceImpl(levels).insertNursingLevel(level));
+        assertThrows(ServiceException.class, () -> new NursingLevelServiceImpl(levels, mock(NursingLookupCache.class)).insertNursingLevel(level));
     }
 }

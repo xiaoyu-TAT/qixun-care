@@ -28,6 +28,9 @@ public interface INursingLevelService
      */
     public List<NursingLevel> selectNursingLevelList(NursingLevel nursingLevel);
 
+    /** 入住办理使用的全部启用等级，不影响分页和导出。 */
+    List<NursingLevel> selectEnabledLevels();
+
     /**
      * 新增护理等级
      *

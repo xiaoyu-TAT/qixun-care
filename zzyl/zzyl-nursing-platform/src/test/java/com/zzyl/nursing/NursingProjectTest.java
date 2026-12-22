@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.zzyl.common.exception.ServiceException;
+import com.zzyl.nursing.cache.NursingLookupCache;
 import com.zzyl.common.utils.PageUtils;
 import com.zzyl.nursing.controller.NursingProjectController;
 import com.zzyl.nursing.domain.NursingProject;
@@ -27,7 +28,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 class NursingProjectTest
 {
     private final NursingProjectMapper mapper = mock(NursingProjectMapper.class);
-    private final NursingProjectServiceImpl service = new NursingProjectServiceImpl(mapper);
+    private final NursingProjectServiceImpl service = new NursingProjectServiceImpl(mapper, mock(NursingLookupCache.class));
 
     @Test
     void duplicateNameReturnsBusinessError()

@@ -46,7 +46,7 @@ public class RoomController extends BaseController
     @GetMapping("/one/{id}")
     public AjaxResult getRoomById(@PathVariable("id") Long id)
     {
-        return success(service.room(id));
+        return success(service.roomPrice(id));
     }
 
     @PreAuthorize("@ss.hasAnyPermi('elder:floor:list,elder:room:query,elder:room:edit')")

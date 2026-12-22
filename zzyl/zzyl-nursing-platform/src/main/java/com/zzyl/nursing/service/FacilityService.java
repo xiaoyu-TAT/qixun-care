@@ -8,6 +8,8 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.zzyl.common.exception.ServiceException;
+import com.zzyl.nursing.cache.NursingLookupCache;
+import com.zzyl.nursing.cache.NursingLookupCache.Region;
 import com.zzyl.nursing.domain.Bed;
 import com.zzyl.nursing.domain.Floor;
 import com.zzyl.nursing.domain.Room;
@@ -19,10 +21,12 @@ import com.zzyl.nursing.vo.TreeVo;
 public class FacilityService
 {
     private final FacilityMapper mapper;
+    private final NursingLookupCache cache;
 
-    public FacilityService(FacilityMapper mapper)
+    public FacilityService(FacilityMapper mapper, NursingLookupCache cache)
     {
         this.mapper = mapper;
+        this.cache = cache;
     }
 
     public List<RoomType> types(RoomType query) { return mapper.types(query); }
@@ -34,6 +38,12 @@ public class FacilityService
     public Floor floor(Long id) { return required(mapper.floor(id), "楼层"); }
     public Room room(Long id) { return required(mapper.room(id), "房间"); }
     public Bed bed(Long id) { return required(mapper.bed(id), "床位"); }
+
+    /** 仅用于入住时显示价格，提交和编辑仍读取实时的房间信息。 */
+    public Room roomPrice(Long id)
+    {
+        return cache.room(id, () -> room(id));
+    }
 
     public List<TreeVo> bedTree(int status)
     {
@@ -55,12 +65,12 @@ public class FacilityService
                 throw new ServiceException("房型容量不能小于现有房间的床位数");
             }
         }
-        return write(() -> editing ? mapper.updateType(type) : mapper.insertType(type));
+        return writeHousing(() -> editing ? mapper.updateType(type) : mapper.insertType(type));
     }
 
     public int saveFloor(Floor floor, boolean editing)
     {
-        return write(() -> editing ? mapper.updateFloor(floor) : mapper.insertFloor(floor));
+        return writeHousing(() -> editing ? mapper.updateFloor(floor) : mapper.insertFloor(floor));
     }
 
     @Transactional
@@ -88,7 +98,7 @@ public class FacilityService
                 throw new ServiceException("房间已有人入住，不能修改");
             }
         }
-        return write(() -> editing ? mapper.updateRoom(room) : mapper.insertRoom(room));
+        return writeHousing(() -> editing ? mapper.updateRoom(room) : mapper.insertRoom(room));
     }
 
     @Transactional
@@ -103,9 +113,9 @@ public class FacilityService
         return write(() -> editing ? mapper.updateBed(bed) : mapper.insertBed(bed));
     }
 
-    public int deleteType(Long id) { return write(() -> mapper.deleteType(id)); }
-    public int deleteFloor(Long id) { return write(() -> mapper.deleteFloor(id)); }
-    public int deleteRoom(Long id) { return write(() -> mapper.deleteRoom(id)); }
+    public int deleteType(Long id) { return writeHousing(() -> mapper.deleteType(id)); }
+    public int deleteFloor(Long id) { return writeHousing(() -> mapper.deleteFloor(id)); }
+    public int deleteRoom(Long id) { return writeHousing(() -> mapper.deleteRoom(id)); }
     public int deleteBed(Long id) { return write(() -> mapper.deleteBed(id)); }
 
     private static <T> T required(T row, String name)
@@ -115,6 +125,13 @@ public class FacilityService
             throw new ServiceException(name + "不存在，请刷新后重试");
         }
         return row;
+    }
+
+    private int writeHousing(IntSupplier operation)
+    {
+        int rows = write(operation);
+        cache.invalidate(Region.ROOM);
+        return rows;
     }
 
     private int write(IntSupplier operation)

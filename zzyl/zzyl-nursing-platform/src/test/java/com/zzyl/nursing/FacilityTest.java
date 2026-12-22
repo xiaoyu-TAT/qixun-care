@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import com.zzyl.common.exception.ServiceException;
+import com.zzyl.nursing.cache.NursingLookupCache;
 import com.zzyl.nursing.domain.Bed;
 import com.zzyl.nursing.domain.Room;
 import com.zzyl.nursing.domain.RoomType;
@@ -19,7 +20,7 @@ import com.zzyl.nursing.service.FacilityService;
 class FacilityTest
 {
     private final FacilityMapper mapper = mock(FacilityMapper.class);
-    private final FacilityService service = new FacilityService(mapper);
+    private final FacilityService service = new FacilityService(mapper, mock(NursingLookupCache.class));
 
     @Test
     void rejectUnknownBedStatus()

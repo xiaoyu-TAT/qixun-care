@@ -126,8 +126,6 @@ public class NursingLevelController extends BaseController
     @PreAuthorize("@ss.hasAnyPermi('nursing:level:list,nursing:checkIn:add')")
     public AjaxResult all()
     {
-        NursingLevel enabled = new NursingLevel();
-        enabled.setStatus(1);
-        return success(nursingLevelService.selectNursingLevelList(enabled));
+        return success(nursingLevelService.selectEnabledLevels());
     }
 }

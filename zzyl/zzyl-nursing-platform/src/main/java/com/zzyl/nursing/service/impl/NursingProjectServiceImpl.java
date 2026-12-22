@@ -3,6 +3,8 @@ package com.zzyl.nursing.service.impl;
 import java.util.List;
 import com.zzyl.nursing.vo.NursingProjectVo;
 import com.zzyl.common.exception.ServiceException;
+import com.zzyl.nursing.cache.NursingLookupCache;
+import com.zzyl.nursing.cache.NursingLookupCache.Region;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -20,10 +22,12 @@ import com.zzyl.nursing.service.INursingProjectService;
 public class NursingProjectServiceImpl implements INursingProjectService
 {
     private final NursingProjectMapper nursingProjectMapper;
+    private final NursingLookupCache cache;
 
-    public NursingProjectServiceImpl(NursingProjectMapper nursingProjectMapper)
+    public NursingProjectServiceImpl(NursingProjectMapper nursingProjectMapper, NursingLookupCache cache)
     {
         this.nursingProjectMapper = nursingProjectMapper;
+        this.cache = cache;
     }
 
     /**
@@ -61,7 +65,9 @@ public class NursingProjectServiceImpl implements INursingProjectService
     {
         try
         {
-            return nursingProjectMapper.insertNursingProject(nursingProject);
+            int rows = nursingProjectMapper.insertNursingProject(nursingProject);
+            cache.invalidate(Region.PROJECT);
+            return rows;
         }
         catch (DuplicateKeyException e)
         {
@@ -80,7 +86,9 @@ public class NursingProjectServiceImpl implements INursingProjectService
     {
         try
         {
-            return nursingProjectMapper.updateNursingProject(nursingProject);
+            int rows = nursingProjectMapper.updateNursingProject(nursingProject);
+            cache.invalidate(Region.PROJECT);
+            return rows;
         }
         catch (DuplicateKeyException e)
         {
@@ -99,7 +107,9 @@ public class NursingProjectServiceImpl implements INursingProjectService
     {
         try
         {
-            return nursingProjectMapper.deleteNursingProjectByIds(ids);
+            int rows = nursingProjectMapper.deleteNursingProjectByIds(ids);
+            cache.invalidate(Region.PROJECT);
+            return rows;
         }
         catch (DataIntegrityViolationException e)
         {
@@ -110,6 +120,6 @@ public class NursingProjectServiceImpl implements INursingProjectService
     @Override
     public List<NursingProjectVo> selectAll()
     {
-        return nursingProjectMapper.selectAll();
+        return cache.list(Region.PROJECT, NursingProjectVo.class, nursingProjectMapper::selectAll);
     }
 }
