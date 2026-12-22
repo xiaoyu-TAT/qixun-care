@@ -125,3 +125,20 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 已有库执行 [13 合同调度任务](sql/13-contract-jobs.sql) 一次，再执行 `./dev.sh restart`，若依会在启动时读取任务表。进入 [系统监控 → 定时任务](http://127.0.0.1:5173/monitor/job) 可立即执行并查看调度日志。合同任务按应用时区每天 01:00 触发，禁止并发。只有状态为 0 且当前时间在起止时间内的合同会变为 1，更新人记为 system。重复执行不会重写已生效的合同。
 
 护理调度演示默认暂停，可在定时任务页短暂开启，查看五秒一次的日志后再暂停。独立的 Spring Task 示例由启动参数 `--zzyl.demo.spring-task=true` 控制，默认关闭。两项演示只记录日志。
+
+## Redis 练习
+
+执行 `./dev.sh infra` 后，Redis 在本机 16380 端口提供服务。应用使用 DB 0。下面的 [RedisTest](zzyl-admin/src/test/java/com/zzyl/redis/RedisTest.java) 单独装配 Spring Data Redis 和若依 RedisCache，连接 DB 9。用例只操作本次随机前缀下的键，每个用例结束后清理。默认构建跳过需要运行 Redis 的测试。
+
+在后端目录运行，使用项目生成的本地配置。
+
+```sh
+(
+  set -a
+  . ./.env
+  set +a
+  ZZYL_REDIS_TEST=true mvn -pl zzyl-admin -am test
+)
+```
+
+分别验证字符串与条件写入、哈希字段、列表顺序、集合交并、有序集合分值和键的过期与删除。要手动练习可用 `docker compose exec redis redis-cli -n 9`，用 `SCAN 0 MATCH zzyl:exercise:*` 分批查看练习键。保留业务库和其他项目的数据。
