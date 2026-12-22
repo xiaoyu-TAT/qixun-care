@@ -1,0 +1,63 @@
+# 中州养老
+
+本地开发环境沿用课程初始阶段的若依 3.8.9。后端基于 [RuoYi-Vue v3.8.9](https://github.com/yangzongzhuan/RuoYi-Vue/tree/v3.8.9)，前端使用课程配套的 Vue 3 源码。项目包含若依系统管理、系统监控和系统工具，后续护理、入住和物联网业务留给对应章节开发。
+
+后端和前端是两个并列目录。一键启动脚本放在后端，按相对路径找到前端。
+
+```text
+中洲养老/
+├── zzyl/          Spring Boot 后端、pom.xml、dev.sh、sql/
+└── zzyl-vue3/     Vue 3 前端、package.json、src/、vite.config.js
+```
+
+## 在 Mac 上运行
+
+先打开 Docker Desktop。双击 [启动中州养老.command](bin/启动中州养老.command) 会启动服务并打开[登录页](http://127.0.0.1:5173/login)。本机初始管理员为 `admin`，使用若依示例数据中的初始密码，验证码填写图片中的计算结果。结束时双击 [停止中州养老.command](bin/停止中州养老.command)，MySQL 数据和上传文件会保留。
+
+也可以在仓库根目录打开终端运行。
+
+```bash
+cd zzyl
+./dev.sh start
+```
+
+| 命令 | 用途 |
+| --- | --- |
+| `./dev.sh start` | 启动容器，按需安装前端依赖，打包并运行后端，启动 Vite，检查验证码接口 |
+| `./dev.sh status` | 查看脚本管理的进程和容器状态 |
+| `./dev.sh restart` | 重新打包 Java 代码并重启前后端，Vue 页面日常编辑由 Vite 热更新 |
+| `./dev.sh stop` | 关闭脚本启动的前后端和本项目容器 |
+| `./dev.sh infra` | 只启动 MySQL 和 Redis，适合在 IDE 中调试 |
+
+## 在 IDEA 中调试
+
+1. 在 IDEA 中打开本目录 `zzyl`，加载根 [pom.xml](pom.xml) 里的 Maven 项目。项目 SDK 和 Maven 运行时选择 JDK 17。Apple Silicon Mac 上本机 JDK 路径为 `/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home`。
+2. 如已一键启动，先执行 `./dev.sh stop` 以释放端口，再执行 `./dev.sh infra`。
+3. 运行或调试 [com.zzyl.RuoYiApplication](zzyl-admin/src/main/java/com/zzyl/RuoYiApplication.java)。使用 `zzyl-admin` 的类路径，将工作目录设为根 `pom.xml` 所在目录。这样 Spring 可以读取本机的 `.env`。
+4. 在 IDEA 或 VS Code 中单独打开同级目录 [zzyl-vue3](../zzyl-vue3/)，在前端终端执行 `npm run dev`。首次安装或锁文件变化时先执行 `npm ci`。如果终端位于后端 `zzyl/`，可直接执行 `npm --prefix ../zzyl-vue3 run dev`。打开[管理端](http://127.0.0.1:5173/login)。
+5. 调试结束后在 IDEA 和终端里停止手动启动的进程，再用 `./dev.sh stop` 停止容器。
+
+## 连接信息
+
+| 服务 | 本机地址 | 说明 |
+| --- | --- | --- |
+| Vue 3.4.31 | [登录页](http://127.0.0.1:5173/login) | Vite 5、Element Plus、Pinia，开发代理会移除 `/dev-api` 前缀 |
+| Spring Boot 2.5.15 | [后端首页](http://127.0.0.1:8081/) | JDK 17 运行，Maven 以 Java 11 为编译目标 |
+| Swagger | [示例接口](http://127.0.0.1:5173/dev-api/swagger-ui/index.html) | 当前初始框架展示了带 Swagger 注解的示例接口 |
+| MySQL 8.4 | `127.0.0.1:13307` | 库名和用户名均为 `zzyl`，密码见 `.env` 的 `ZZYL_DB_PASSWORD` |
+| Redis 6 | `127.0.0.1:16380` | DB 0，密码见 `ZZYL_REDIS_PASSWORD` |
+| Druid | [数据源监控](http://127.0.0.1:5173/dev-api/druid/login.html) | 用户名 `zzyl`，密码见 `ZZYL_DRUID_PASSWORD` |
+
+若端口已占用，先停止本项目，再在同一个终端中用环境变量指定端口，例如 `ZZYL_API_PORT=8082 VITE_PORT=5174 ./dev.sh start`。一键启动会同步设置前端代理。单独运行 Vite 时见[前端配置说明](../zzyl-vue3/README.md)。
+
+## 项目结构和数据
+
+- `zzyl-admin` 是启动入口，包含控制器和 [Spring 配置](zzyl-admin/src/main/resources/application.yml)。[数据库配置](zzyl-admin/src/main/resources/application-druid.yml) 使用本机独立账号。
+- `zzyl-common` 提供公共类，`zzyl-framework` 负责框架配置与鉴权，`zzyl-system` 提供系统业务和 MyBatis 映射。
+- `zzyl-generator` 提供代码生成，默认生成包为 `com.zzyl.system`，前端模板为 Vue 3 Element Plus。`zzyl-quartz` 提供定时任务。
+- 在后端 `zzyl/` 中执行 `npm --prefix ../zzyl-vue3 run build` 可生成前端产物 `../zzyl-vue3/dist/`，执行 `mvn package` 可生成后端产物 `zzyl-admin/target/zzyl-admin.jar`。
+- [Compose 配置](compose.yaml) 使用独立的 MySQL 数据卷 `zzyl_mysql-data`。空卷首次启动时会依次导入 [系统表](sql/ry_20240629.sql) 和 [Quartz 表](sql/quartz.sql)。**这两份 SQL 包含删表语句，已有数据的库不要重复导入。**
+- `.env` 首次启动自动生成，已在 Git 中忽略。请保留这份文件与对应的数据卷，勿分享或提交。初始账号和课程版本仅供本机开发。
+- 控制台日志在 `.local/backend.log` 和 `.local/frontend.log`，应用日志在 `.local/logs/`，上传文件默认保存在 `.local/uploads/`。
+
+后端与前端分别保留了上游的 [MIT 许可证](LICENSE) 和 [前端 MIT 许可证](../zzyl-vue3/LICENSE)。

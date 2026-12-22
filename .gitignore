@@ -1,0 +1,38 @@
+# Local settings, generated credentials and runtime data
+.env
+.env.*
+!/zzyl-vue3/.env.development
+!/zzyl-vue3/.env.staging
+!/zzyl-vue3/.env.production
+.local/
+application-local.yml
+application-local.yaml
+application-local.properties
+*.pem
+*.key
+*.p12
+*.jks
+*.pid
+*.log
+*.dump
+*.sql.gz
+*.rdb
+
+# Generated files and editor state
+.DS_Store
+.idea/
+.vscode/
+*.iml
+target/
+node_modules/
+dist/
+coverage/
+.vite/
+playwright-report/
+test-results/
+
+# Local course and handover material
+.codex-local/
+project-docs/
+/zzyl/doc/*.docx
+/zzyl/.github/FUNDING.yml
