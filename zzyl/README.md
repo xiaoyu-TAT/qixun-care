@@ -106,6 +106,10 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 
 已有库执行 [11 入住及费用时间](sql/11-residence-time.sql)，将原先只记录日期的字段扩展到秒。旧值保留为当日零点。新库由 08 直接使用日期时间字段，11 会跳过这些列。
 
+执行 [12 入住办理菜单](sql/12-check-in-menu.sql) 并重新登录。在 [入住办理](http://127.0.0.1:5173/enterQuit/checkIn) 可按姓名或完整身份证号查询，列表只显示当前在住记录和脱敏证件号。学习时请使用合成数据和测试附件。配置一个已启用的等级和一张可入住的空床后，即可发起申请。合同编号按 HT、十四位时间、四位秒内序号组成。五张表在同一事务内写入，文件上传在办理前完成。
+
+普通角色按需分配列表、发起、详情三项权限。详情内含完整个人信息，查看已入住床位的住户详情也需要该权限。签约后可从详情核对本次入住的收费和合同，或在床位预览核对占用状态。
+
 ### 从页面跟到数据库
 
 1. 打开 [护理项目](http://127.0.0.1:5173/nursing/project)，输入名称后点击搜索。[页面](../zzyl-vue3/src/views/nursing/project/index.vue) 把名称和页码交给 [listProject](../zzyl-vue3/src/api/nursing/project.js)。Vite 去掉 `/dev-api`，将请求转发给 `GET /nursing/project/list`。

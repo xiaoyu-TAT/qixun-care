@@ -49,6 +49,8 @@
               <el-button v-hasPermi="['elder:bed:edit']" type="primary" link @click="edit('bed', bed, room)">修改</el-button>
               <el-button v-hasPermi="['elder:bed:remove']" type="danger" link @click="remove('bed', bed)">删除</el-button>
             </div>
+            <el-button v-else v-hasPermi="['nursing:checkIn:query']" type="primary" link
+              @click="detail.openBed(bed.id)">查看入住</el-button>
           </div>
           <footer>
             <span>已设 {{ room.bedVoList.length }} / {{ room.bedCount }} 床</span>
@@ -60,6 +62,7 @@
       </div>
     </template>
 
+    <CheckInDetail ref="detail" />
     <el-dialog v-model="open" :title="(form.id ? '修改' : '新增') + labels[kind]" width="min(460px, 94vw)"
       append-to-body destroy-on-close :close-on-click-modal="false">
       <el-form ref="editor" :model="form" label-width="90px" @submit.prevent="save">
@@ -92,8 +95,9 @@
 </template>
 
 <script setup name="Floor">
-import { computed, getCurrentInstance, ref } from 'vue'
+import { computed, getCurrentInstance, onActivated, ref } from 'vue'
 import { deleteFacility, getRoomBedList, listFloor, saveFacility } from '@/api/nursing/floor'
+import CheckInDetail from '../checkIn/CheckInDetail.vue'
 import { listAllRoomTypes } from '@/api/nursing/roomType'
 
 const { proxy } = getCurrentInstance()
@@ -106,6 +110,7 @@ const open = ref(false)
 const saving = ref(false)
 const kind = ref('floor')
 const editor = ref()
+const detail = ref()
 const form = ref({})
 const labels = { floor: '楼层', room: '房间', bed: '床位' }
 const sortKey = computed(() => kind.value === 'floor' ? 'code' : 'sort')
@@ -197,6 +202,9 @@ async function remove(target, item) {
 }
 
 loadFloors()
+onActivated(() => {
+  if (!loading.value) loadFloors()
+})
 </script>
 
 <style scoped>

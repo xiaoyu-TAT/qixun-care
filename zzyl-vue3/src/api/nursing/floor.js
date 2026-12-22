@@ -15,3 +15,11 @@ export function saveFacility(kind, data) {
 export function deleteFacility(kind, id) {
   return request({ url: '/elder/' + kind + '/' + id, method: 'delete' })
 }
+
+export function getFloorBed(status) {
+  return request({ url: '/elder/floor/getRoomAndBedByBedStatus/' + status, method: 'get' })
+}
+
+export function getRoomPrice(roomId) {
+  return request({ url: '/elder/room/one/' + roomId, method: 'get' })
+}
