@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zzyl.nursing.mapper.DashboardMapper">
+    <select id="floors" resultType="map">
+        select f.name as label, count(distinct r.id) as rooms, count(b.id) as beds,
+               sum(case when b.bed_status = 1 then 1 else 0 end) as occupied,
+               sum(case when b.bed_status = 0 and t.status = 1 then 1 else 0 end) as available
+        from floor f left join room r on r.floor_id = f.id
+        left join room_type t on t.id = r.room_type_id
+        left join bed b on b.room_id = r.id
+        group by f.id, f.name, f.code order by f.code, f.id
+    </select>
+    <select id="admissions" resultType="map">
+        select date_format(create_time, '%Y-%m-%d') as day, count(*) as total
+        from check_in where create_time >= #{since}
+        group by date_format(create_time, '%Y-%m-%d') order by day
+    </select>
+    <select id="levels" resultType="map">
+        select nursing_level_name as label, count(*) as total from check_in where status = 0
+        group by nursing_level_name order by total desc, label
+    </select>
+    <select id="activeProjects" resultType="int">select count(*) from nursing_project where status = 1</select>
+    <select id="activePlans" resultType="int">select count(*) from nursing_plan where status = 1</select>
+    <select id="activeLevels" resultType="int">select count(*) from nursing_level where status = 1</select>
+</mapper>
