@@ -15,6 +15,11 @@
         web服务入口
     </description>
 
+    <properties>
+        <!-- 即使只改了护理等依赖模块，也要为 Spring Boot 重新生成入口包。 -->
+        <maven.jar.forceCreation>true</maven.jar.forceCreation>
+    </properties>
+
     <dependencies>
 
         <!-- spring-boot-devtools -->
