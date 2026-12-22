@@ -67,9 +67,21 @@ cd zzyl
 ```bash
 docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < sql/03-nursing-project.sql
 docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < sql/04-nursing-project-menu.sql
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < sql/05-nursing-plan-level.sql
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < sql/06-nursing-plan-level-menu.sql
 ```
 
-执行后检查 `nursing_project` 表和“服务管理 → 护理项目”。护理状态字典 `nursing_status` 的 `1` 表示启用，`0` 表示禁用。普通角色需要在角色管理中分配菜单和对应按钮权限。
+在 MySQL 8.4 上执行后，检查“服务管理”下的三个菜单。护理状态字典 `nursing_status` 的 `1` 表示启用，`0` 表示禁用。普通角色需要在角色管理中分配菜单和对应按钮权限。修改记录需要同时有查询和修改权限。路由练习页 [护理安排](http://127.0.0.1:5173/nursing/arrange) 保留直达地址，默认隐藏。
+
+| 页面 | 数据表 | 验证方法 |
+| --- | --- | --- |
+| [护理项目](http://127.0.0.1:5173/nursing/project) | `nursing_project` | 新增服务、上传图片、按名称和状态查询 |
+| [护理计划](http://127.0.0.1:5173/nursing/plan) | `nursing_plan`、`nursing_project_plan` | 选择多个项目，保存后再次编辑，检查时间、周期和频次 |
+| [护理等级](http://127.0.0.1:5173/nursing/level) | `nursing_level` | 选择计划并保存费用，再新增等级时同一计划不可重复绑定 |
+
+同一计划里的项目只选一次，多次执行用频次和执行时间表示。修改计划时，省略 `nursingProjectPlanList` 会保留关联，传入空数组会清空关联。删除已绑定的数据前，先修改或删除对应等级，再解除计划中的项目关联。删除计划会同时删除它的明细，保留项目本身。
+
+执行 `mvn -pl zzyl-nursing-platform -am test` 可单独验证护理模块。角色权限、事务回滚、图片存储和 Excel 下载需在运行环境中联调。
 
 ### 从页面跟到数据库
 
@@ -77,6 +89,6 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 2. [控制器](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/controller/NursingProjectController.java) 检查 `nursing:project:list` 权限并调用 `startPage()`。服务调用 [MyBatis 映射](zzyl-nursing-platform/src/main/resources/mapper/nursing/NursingProjectMapper.xml)，按名称模糊查询，按排序号和编号排序。
 3. 列表返回 `rows` 和 `total`。点击修改会按编号请求详情，表单从 `data` 读取记录。提交时由后端记录操作人。
 
-代码生成器使用 `com.zzyl.nursing` 包、`nursing` 模块和 Vue 3 Element Plus 模板。需要再次生成时选择下载压缩包，对比后合入，保留手写校验、关联处理及权限配置。
+代码生成器使用 `com.zzyl.nursing` 包、`nursing` 模块和 Vue 3 Element Plus 模板。护理项目和等级使用单表模板。计划使用主子表模板，先导入 `nursing_project_plan`，再将其设为 `nursing_plan` 的子表，关联字段为 `plan_id`。新库只初始化运行所需的数据，生成器的配置记录可在“系统工具 → 代码生成”中自行导入。再次生成时选择下载压缩包，对比后合入，保留手写校验、关联处理及权限配置。
 
 后端与前端分别保留了上游的 [MIT 许可证](LICENSE) 和 [前端 MIT 许可证](../zzyl-vue3/LICENSE)。

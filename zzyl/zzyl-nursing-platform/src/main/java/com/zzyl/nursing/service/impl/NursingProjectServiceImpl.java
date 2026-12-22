@@ -2,6 +2,7 @@ package com.zzyl.nursing.service.impl;
 
 import java.util.List;
 import com.zzyl.common.exception.ServiceException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import com.zzyl.nursing.mapper.NursingProjectMapper;
@@ -95,6 +96,13 @@ public class NursingProjectServiceImpl implements INursingProjectService
     @Override
     public int deleteNursingProjectByIds(Long[] ids)
     {
-        return nursingProjectMapper.deleteNursingProjectByIds(ids);
+        try
+        {
+            return nursingProjectMapper.deleteNursingProjectByIds(ids);
+        }
+        catch (DataIntegrityViolationException e)
+        {
+            throw new ServiceException("护理计划正在使用所选项目，请先解除关联");
+        }
     }
 }
