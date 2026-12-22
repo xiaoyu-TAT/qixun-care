@@ -37,6 +37,10 @@ VITE_PORT=5173
 VITE_API_TARGET=http://127.0.0.1:8081
 ```
 
+## 入住办理
+
+[发起入住申请](src/views/nursing/checkIn/CheckInApply.vue) 和 [入住详情](src/views/nursing/checkIn/CheckInDetail.vue) 复用[四个子组件](src/views/nursing/checkIn/components/)。编辑时，父组件保存四步草稿，子组件通过 Vue 3 的 `defineModel` 回传新值。选择床位时，入住配置组件另发出 `select-bed` 事件，父组件查询房价。最后一步由父组件组装请求，后端再核对床位和费用。详情以只读模式展示同一组字段。
+
 ## 入住基本信息模板
 
 在 [系统工具 → 表单构建](http://127.0.0.1:5173/tool/build) 选择“入住基本信息模板”。确认替换画布前请先导出需要保留的设计。五个行容器对应十个老人信息字段，可修改属性并选择“导出vue文件 → 页面”。画布上的图片控件只作预览，导出的页面使用本项目的 ImageUpload 组件，区分一寸照片和证件图片。
