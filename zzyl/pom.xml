@@ -204,6 +204,13 @@
                 <version>${zzyl.version}</version>
             </dependency>
 
+            <!-- 阿里云对象存储 -->
+            <dependency>
+                <groupId>com.zzyl</groupId>
+                <artifactId>zzyl-oss</artifactId>
+                <version>${zzyl.version}</version>
+            </dependency>
+
             <!-- 护理业务模块 -->
             <dependency>
                 <groupId>com.zzyl</groupId>
@@ -232,6 +239,7 @@
         <module>zzyl-admin</module>
         <module>zzyl-framework</module>
         <module>zzyl-system</module>
+        <module>zzyl-oss</module>
         <module>zzyl-nursing-platform</module>
         <module>zzyl-quartz</module>
         <module>zzyl-generator</module>

@@ -97,7 +97,7 @@
           <span class="ml5">元</span>
         </el-form-item>
         <el-form-item label="图片" prop="image">
-          <image-upload v-model="form.image" :limit="1" />
+          <image-upload v-model="form.image" :limit="1" :data="{ category: 'nursing-project' }" />
         </el-form-item>
         <el-form-item label="护理要求" prop="nursingRequirement">
           <el-input v-model="form.nursingRequirement" type="textarea" maxlength="255" show-word-limit placeholder="请输入内容" />

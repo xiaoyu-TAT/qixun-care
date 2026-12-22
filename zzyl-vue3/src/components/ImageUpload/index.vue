@@ -49,7 +49,7 @@
 
 <script setup>
 import { getToken } from "@/utils/auth"
-import { isExternal } from "@/utils/validate"
+import { useImageFiles, isAttachment } from "@/utils/attachments"
 import Sortable from 'sortablejs'
 
 const props = defineProps({
@@ -104,31 +104,10 @@ const dialogVisible = ref(false)
 const baseUrl = import.meta.env.VITE_APP_BASE_API
 const uploadImgUrl = ref(import.meta.env.VITE_APP_BASE_API + props.action) // 上传的图片服务器地址
 const headers = ref({ Authorization: "Bearer " + getToken() })
-const fileList = ref([])
+const fileList = useImageFiles(() => props.modelValue)
 const showTip = computed(
   () => props.isShowTip && (props.fileType || props.fileSize)
 )
-
-watch(() => props.modelValue, val => {
-  if (val) {
-    // 首先将值转为数组
-    const list = Array.isArray(val) ? val : props.modelValue.split(",")
-    // 然后将数组转为对象数组
-    fileList.value = list.map(item => {
-      if (typeof item === "string") {
-        if (item.indexOf(baseUrl) === -1 && !isExternal(item)) {
-          item = { name: baseUrl + item, url: baseUrl + item }
-        } else {
-          item = { name: item, url: item }
-        }
-      }
-      return item
-    })
-  } else {
-    fileList.value = []
-    return []
-  }
-},{ deep: true, immediate: true })
 
 // 上传前loading加载
 function handleBeforeUpload(file) {
@@ -173,7 +152,7 @@ function handleExceed() {
 // 上传成功回调
 function handleUploadSuccess(res, file) {
   if (res.code === 200) {
-    uploadList.value.push({ name: res.fileName, url: res.fileName })
+    uploadList.value.push({ name: res.fileName, path: res.fileName, url: isAttachment(res.fileName) ? '' : res.fileName })
     uploadedSuccessfully()
   } else {
     number.value--
@@ -207,6 +186,8 @@ function uploadedSuccessfully() {
 
 // 上传失败
 function handleUploadError() {
+  number.value--
+  uploadedSuccessfully()
   proxy.$modal.msgError("上传图片失败")
   proxy.$modal.closeLoading()
 }
@@ -222,7 +203,9 @@ function listToString(list, separator) {
   let strs = ""
   separator = separator || ","
   for (let i in list) {
-    if (undefined !== list[i].url && list[i].url.indexOf("blob:") !== 0) {
+    if (list[i].path) {
+      strs += list[i].path + separator
+    } else if (undefined !== list[i].url && list[i].url.indexOf("blob:") !== 0) {
       strs += list[i].url.replace(baseUrl, "") + separator
     }
   }

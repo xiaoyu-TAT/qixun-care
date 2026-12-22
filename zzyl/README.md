@@ -62,6 +62,16 @@ cd zzyl
 - `.env` 首次启动自动生成，已在 Git 中忽略。请保留这份文件与对应的数据卷，勿分享或提交。初始账号和课程版本仅供本机开发。
 - 控制台日志在 `.local/backend.log` 和 `.local/frontend.log`，应用日志在 `.local/logs/`，上传文件默认保存在 `.local/uploads/`。
 
+## 附件与阿里云 OSS
+
+业务表只保存相对引用。未启用 OSS 时附件存放在 `.local/attachments/`，通过登录后的 `/common/attachments/` 接口取回。旧的 `/profile/upload/` 图片继续可读。富文本编辑器中的内嵌图片仍走原来的本地图片路径。
+
+启用云存储时，在本机 `.env` 设置 `ZZYL_OSS_ENABLED=true`、`ZZYL_OSS_BUCKET`、`ZZYL_OSS_REGION`、`ZZYL_OSS_ENDPOINT`（对应地域的 HTTPS 服务域名）以及 `ZZYL_OSS_ENV`（默认 `dev`）。在启动后端的进程环境中提供 `OSS_ACCESS_KEY_ID` 和 `OSS_ACCESS_KEY_SECRET`，再运行 `./dev.sh restart`。从 IDEA 启动时也要让运行配置能读取这两个环境变量。密钥不要写入源码、前端或可提交的运行配置。
+
+[zzyl-oss](zzyl-oss/) 使用私有对象。对象名形如 `zzyl/dev/nursing-project/2026/12/<随机标识>.png`。业务目录包括 `nursing-project`、`room-type`、`elder-photo`、`identity` 和 `contract`。每个环境要保持桶和前缀稳定。启用 OSS 后仍可访问原有本地附件。云端上传失败会提示错误，不会把失败的路径写入业务数据。
+
+验证时在护理项目中上传一张测试图片，保存后刷新并重新打开修改弹窗，检查列表和表单都能显示图片。移除表单引用不会自动删除已上传的文件。
+
 ## 护理业务数据库
 
 空数据卷由 Compose 自动导入增量脚本。已有数据库在 `zzyl/` 下按顺序执行下列命令，或在 IDEA 的 `zzyl` 数据源中执行对应文件。脚本可重复执行，不会删除业务数据。执行后重启后端并重新登录以刷新菜单和字典。
@@ -71,9 +81,10 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < sql/04-nursing-project-menu.sql
 docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < sql/05-nursing-plan-level.sql
 docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < sql/06-nursing-plan-level-menu.sql
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < sql/07-nursing-dictionaries.sql
 ```
 
-在 MySQL 8.4 上执行后，检查“服务管理”下的三个菜单。护理状态字典 `nursing_status` 的 `1` 表示启用，`0` 表示禁用。普通角色需要在角色管理中分配菜单和对应按钮权限。修改记录需要同时有查询和修改权限。路由练习页 [护理安排](http://127.0.0.1:5173/nursing/arrange) 保留直达地址，默认隐藏。
+在 MySQL 8.4 上执行后，检查“服务管理”下的三个菜单。项目、计划和等级分别使用 `nursing_project_status`、`nursing_plan_status` 和 `nursing_level_status`，其中 `1` 表示启用，`0` 表示禁用。普通角色需要在角色管理中分配菜单和对应按钮权限。修改记录需要同时有查询和修改权限。路由练习页 [护理安排](http://127.0.0.1:5173/nursing/arrange) 保留直达地址，默认隐藏。
 
 | 页面 | 数据表 | 验证方法 |
 | --- | --- | --- |

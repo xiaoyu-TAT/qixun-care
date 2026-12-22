@@ -1,6 +1,7 @@
 package com.zzyl.nursing.domain;
 
 import java.math.BigDecimal;
+import com.zzyl.common.utils.file.AttachmentPaths;
 import javax.validation.constraints.DecimalMin;
 import javax.validation.constraints.Digits;
 import javax.validation.constraints.Max;
@@ -55,7 +56,8 @@ public class NursingProject extends BaseEntity
     /** 图片 */
     @Excel(name = "图片")
     @Size(max = 255, message = "图片路径过长")
-    @Pattern(regexp = "^$|^/profile/upload/(?:[0-9]+/)*[^/,?#\\\\]+[.](?i:png|jpg|jpeg)$", message = "请选择已上传的项目图片")
+    @Pattern(regexp = "^$|" + AttachmentPaths.LEGACY_IMAGE + "|" + AttachmentPaths.PROJECT,
+            message = "请选择已上传的项目图片")
     private String image;
 
     /** 护理要求 */

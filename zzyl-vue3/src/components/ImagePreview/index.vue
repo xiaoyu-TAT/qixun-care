@@ -15,7 +15,7 @@
 </template>
 
 <script setup>
-import { isExternal } from "@/utils/validate"
+import { useImageFiles } from "@/utils/attachments"
 
 const props = defineProps({
   src: {
@@ -32,31 +32,9 @@ const props = defineProps({
   }
 })
 
-const realSrc = computed(() => {
-  if (!props.src) {
-    return
-  }
-  let real_src = props.src.split(",")[0]
-  if (isExternal(real_src)) {
-    return real_src
-  }
-  return import.meta.env.VITE_APP_BASE_API + real_src
-})
-
-const realSrcList = computed(() => {
-  if (!props.src) {
-    return
-  }
-  let real_src_list = props.src.split(",")
-  let srcList = []
-  real_src_list.forEach(item => {
-    if (isExternal(item)) {
-      return srcList.push(item)
-    }
-    return srcList.push(import.meta.env.VITE_APP_BASE_API + item)
-  })
-  return srcList
-})
+const files = useImageFiles(() => props.src)
+const realSrc = computed(() => files.value[0]?.url || '')
+const realSrcList = computed(() => files.value.map(file => file.url).filter(Boolean))
 
 const realWidth = computed(() =>
   typeof props.width == "string" ? props.width : `${props.width}px`

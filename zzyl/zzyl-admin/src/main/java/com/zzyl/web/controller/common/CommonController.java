@@ -10,6 +10,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.security.access.AccessDeniedException;
+import com.zzyl.framework.web.service.PermissionService;
+import com.zzyl.common.exception.ServiceException;
+import com.zzyl.common.utils.file.AttachmentPaths;
+import com.zzyl.common.utils.file.MimeTypeUtils;
+import com.zzyl.oss.AttachmentStorage;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
@@ -34,6 +42,12 @@ public class CommonController
 
     @Autowired
     private ServerConfig serverConfig;
+
+    @Autowired
+    private AttachmentStorage attachments;
+
+    @Autowired
+    private PermissionService permissions;
 
     private static final String FILE_DELIMETER = ",";
 
@@ -73,14 +87,15 @@ public class CommonController
      * 通用上传请求（单个）
      */
     @PostMapping("/upload")
-    public AjaxResult uploadFile(MultipartFile file) throws Exception
+    public AjaxResult uploadFile(MultipartFile file, @RequestParam(defaultValue = "common") String category)
     {
+        checkAccess(category, true);
         try
         {
-            // 上传文件路径
-            String filePath = RuoYiConfig.getUploadPath();
-            // 上传并返回新文件名称
-            String fileName = FileUploadUtils.upload(filePath, file);
+            // 富文本中的内嵌图片沿用公开的本地图片路径，业务附件需登录读取。
+            String fileName = "editor".equals(category)
+                    ? FileUploadUtils.upload(RuoYiConfig.getUploadPath(), file, MimeTypeUtils.IMAGE_EXTENSION)
+                    : attachments.save(category, file);
             String url = serverConfig.getUrl() + fileName;
             AjaxResult ajax = AjaxResult.success();
             ajax.put("url", url);
@@ -89,9 +104,76 @@ public class CommonController
             ajax.put("originalFilename", file.getOriginalFilename());
             return ajax;
         }
-        catch (Exception e)
+        catch (ServiceException e)
         {
             return AjaxResult.error(e.getMessage());
+        }
+        catch (Exception e)
+        {
+            log.warn("附件上传失败，类型 {}，原因 {}", category, e.getClass().getSimpleName());
+            return AjaxResult.error("上传失败，请检查文件格式与存储配置");
+        }
+    }
+
+    @GetMapping("/attachments/{storage}/{category}/{year}/{month}/{file}")
+    public void attachment(@PathVariable String storage, @PathVariable String category,
+            @PathVariable String year, @PathVariable String month, @PathVariable String file,
+            HttpServletResponse response) throws Exception
+    {
+        checkAccess(category, false);
+        String key = String.join("/", category, year, month, file);
+        if (!AttachmentPaths.isKey(key))
+        {
+            response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
+        response.setHeader("Cache-Control", "private, no-store");
+        response.setHeader("X-Content-Type-Options", "nosniff");
+        response.setContentType(AttachmentStorage.contentType(key));
+        response.setHeader("Content-Disposition", "inline; filename=" + file);
+        try
+        {
+            attachments.read(storage, key, response.getOutputStream());
+        }
+        catch (Exception e)
+        {
+            log.warn("读取附件失败，类型 {}，原因 {}", category, e.getClass().getSimpleName());
+            if (!response.isCommitted())
+            {
+                response.resetBuffer();
+                response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+            }
+        }
+    }
+
+    private void checkAccess(String category, boolean write)
+    {
+        String required;
+        switch (category)
+        {
+            case "common":
+            case "editor":
+                return;
+            case "nursing-project":
+                required = "nursing:project:add,nursing:project:edit";
+                if (!write) required += ",nursing:project:list,nursing:project:query";
+                break;
+            case "room-type":
+                required = "elder:roomType:add,elder:roomType:edit";
+                if (!write) required += ",elder:roomType:list,elder:roomType:query";
+                break;
+            case "identity":
+            case "elder-photo":
+            case "contract":
+                required = "nursing:checkIn:add";
+                if (!write) required += ",nursing:checkIn:query";
+                break;
+            default:
+                throw new ServiceException("附件类型无效");
+        }
+        if (!permissions.hasAnyPermi(required))
+        {
+            throw new AccessDeniedException("无权操作此类附件");
         }
     }
 

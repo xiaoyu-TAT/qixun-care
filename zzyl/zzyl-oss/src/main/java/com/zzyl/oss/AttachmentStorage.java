@@ -1,0 +1,91 @@
+package com.zzyl.oss;
+
+import java.io.BufferedInputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.URLConnection;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Locale;
+import java.util.Set;
+import com.zzyl.common.exception.ServiceException;
+import com.zzyl.common.utils.file.AttachmentPaths;
+import com.zzyl.common.utils.file.FileUploadUtils;
+import com.zzyl.common.utils.file.MimeTypeUtils;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+
+@Service
+public class AttachmentStorage
+{
+    private static final String[] IMAGES = {"png", "jpg", "jpeg"};
+    private static final String[] CONTRACTS = {"pdf", "jpg", "jpeg", "png", "doc", "docx"};
+    private final AliyunOSSOperator oss;
+    private final Path root;
+
+    public AttachmentStorage(ObjectProvider<AliyunOSSOperator> provider,
+            @Value("${ZZYL_ATTACH_DIR:${user.dir}/.local/attachments}") String directory)
+    {
+        this.oss = provider.getIfAvailable();
+        this.root = Path.of(directory);
+    }
+
+    public String save(String category, MultipartFile file) throws Exception
+    {
+        if (!AttachmentPaths.isCategory(category) || file == null || file.isEmpty())
+        {
+            throw new ServiceException("请选择文件并指定有效的业务类型");
+        }
+        String[] allowed = "common".equals(category) ? MimeTypeUtils.DEFAULT_ALLOWED_EXTENSION
+                : "contract".equals(category) ? CONTRACTS : IMAGES;
+        FileUploadUtils.assertAllowed(file, allowed);
+        String extension = FileUploadUtils.getExtension(file).toLowerCase(Locale.ROOT);
+        String key = AttachmentPaths.newKey(category, extension);
+        try (InputStream in = new BufferedInputStream(file.getInputStream()))
+        {
+            String mime = contentType(key);
+            if (mime.startsWith("image/") && !mime.equals(URLConnection.guessContentTypeFromStream(in)))
+            {
+                throw new ServiceException("图片内容和格式不匹配");
+            }
+            if (oss != null)
+            {
+                oss.upload(key, in, file.getSize(), mime);
+                return AttachmentPaths.ROOT + "oss/" + key;
+            }
+            Path destination = root.resolve(key);
+            Files.createDirectories(destination.getParent());
+            Files.copy(in, destination);
+            return AttachmentPaths.ROOT + "local/" + key;
+        }
+    }
+
+    public void read(String storage, String key, OutputStream output) throws Exception
+    {
+        if (!AttachmentPaths.isKey(key))
+        {
+            throw new IllegalArgumentException("附件路径无效");
+        }
+        if ("local".equals(storage))
+        {
+            Files.copy(root.resolve(key), output);
+        }
+        else if ("oss".equals(storage) && oss != null)
+        {
+            oss.download(key, output);
+        }
+        else
+        {
+            throw new ServiceException("附件存储不可用");
+        }
+    }
+
+    public static String contentType(String key)
+    {
+        String type = URLConnection.guessContentTypeFromName(key);
+        return type != null && Set.of("image/jpeg", "image/png", "image/gif", "application/pdf").contains(type)
+                ? type : "application/octet-stream";
+    }
+}

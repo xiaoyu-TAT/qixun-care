@@ -29,7 +29,10 @@
     <!-- 文件列表 -->
     <transition-group ref="uploadFileList" class="upload-file-list el-upload-list el-upload-list--text" name="el-fade-in-linear" tag="ul">
       <li :key="file.uid" class="el-upload-list__item ele-upload-list__item-content" v-for="(file, index) in fileList">
-        <el-link :href="`${baseUrl}${file.url}`" :underline="false" target="_blank">
+        <el-link v-if="isAttachment(file.url)" :underline="false" @click="downloadAttachment(file.url)">
+          <span class="el-icon-document">{{ getFileName(file.name) }}</span>
+        </el-link>
+        <el-link v-else :href="`${baseUrl}${file.url}`" :underline="false" target="_blank">
           <span class="el-icon-document"> {{ getFileName(file.name) }} </span>
         </el-link>
         <div class="ele-upload-list__item-content-action">
@@ -41,6 +44,7 @@
 </template>
 
 <script setup>
+import { isAttachment, downloadAttachment } from '@/utils/attachments'
 import { getToken } from "@/utils/auth"
 import Sortable from 'sortablejs'
 

@@ -13,6 +13,15 @@ ruoyi:
   # 验证码类型 math 数字计算 char 字符验证
   captchaType: math
 
+# 连接信息仅在本机配置，访问凭证由 SDK 从进程环境读取。
+aliyun:
+  oss:
+    enabled: ${ZZYL_OSS_ENABLED:false}
+    endpoint: ${ZZYL_OSS_ENDPOINT:}
+    bucket-name: ${ZZYL_OSS_BUCKET:}
+    region: ${ZZYL_OSS_REGION:}
+    environment: ${ZZYL_OSS_ENV:dev}
+
 # 开发环境配置
 server:
   address: 127.0.0.1
