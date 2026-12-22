@@ -49,6 +49,12 @@
             <artifactId>zzyl-framework</artifactId>
         </dependency>
 
+        <!-- 护理业务模块 -->
+        <dependency>
+            <groupId>com.zzyl</groupId>
+            <artifactId>zzyl-nursing-platform</artifactId>
+        </dependency>
+
         <!-- 定时任务-->
         <dependency>
             <groupId>com.zzyl</groupId>

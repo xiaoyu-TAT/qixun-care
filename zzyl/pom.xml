@@ -204,6 +204,13 @@
                 <version>${zzyl.version}</version>
             </dependency>
 
+            <!-- 护理业务模块 -->
+            <dependency>
+                <groupId>com.zzyl</groupId>
+                <artifactId>zzyl-nursing-platform</artifactId>
+                <version>${zzyl.version}</version>
+            </dependency>
+
             <!-- 系统模块-->
             <dependency>
                 <groupId>com.zzyl</groupId>
@@ -225,6 +232,7 @@
         <module>zzyl-admin</module>
         <module>zzyl-framework</module>
         <module>zzyl-system</module>
+        <module>zzyl-nursing-platform</module>
         <module>zzyl-quartz</module>
         <module>zzyl-generator</module>
         <module>zzyl-common</module>

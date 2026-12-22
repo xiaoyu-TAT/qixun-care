@@ -1,6 +1,6 @@
 # 中州养老
 
-本地开发环境沿用课程初始阶段的若依 3.8.9。后端基于 [RuoYi-Vue v3.8.9](https://github.com/yangzongzhuan/RuoYi-Vue/tree/v3.8.9)，前端使用课程配套的 Vue 3 源码。项目包含若依系统管理、系统监控和系统工具，后续护理、入住和物联网业务留给对应章节开发。
+本地开发环境使用若依 3.8.9。后端基于 [RuoYi-Vue v3.8.9](https://github.com/yangzongzhuan/RuoYi-Vue/tree/v3.8.9)，前端使用配套的 Vue 3 源码。护理业务代码统一放在 [zzyl-nursing-platform](zzyl-nursing-platform/)，由 `zzyl-admin` 引入。
 
 后端和前端是两个并列目录。一键启动脚本放在后端，按相对路径找到前端。
 
@@ -66,8 +66,17 @@ cd zzyl
 
 ```bash
 docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < sql/03-nursing-project.sql
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < sql/04-nursing-project-menu.sql
 ```
 
-执行后检查 `nursing_project` 表和一级目录“服务管理”。护理状态字典 `nursing_status` 的 `1` 表示启用，`0` 表示禁用。
+执行后检查 `nursing_project` 表和“服务管理 → 护理项目”。护理状态字典 `nursing_status` 的 `1` 表示启用，`0` 表示禁用。普通角色需要在角色管理中分配菜单和对应按钮权限。
+
+### 从页面跟到数据库
+
+1. 打开 [护理项目](http://127.0.0.1:5173/nursing/project)，输入名称后点击搜索。[页面](../zzyl-vue3/src/views/nursing/project/index.vue) 把名称和页码交给 [listProject](../zzyl-vue3/src/api/nursing/project.js)。Vite 去掉 `/dev-api`，将请求转发给 `GET /nursing/project/list`。
+2. [控制器](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/controller/NursingProjectController.java) 检查 `nursing:project:list` 权限并调用 `startPage()`。服务调用 [MyBatis 映射](zzyl-nursing-platform/src/main/resources/mapper/nursing/NursingProjectMapper.xml)，按名称模糊查询，按排序号和编号排序。
+3. 列表返回 `rows` 和 `total`。点击修改会按编号请求详情，表单从 `data` 读取记录。提交时由后端记录操作人。
+
+代码生成器使用 `com.zzyl.nursing` 包、`nursing` 模块和 Vue 3 Element Plus 模板。需要再次生成时选择下载压缩包，对比后合入，保留手写校验、关联处理及权限配置。
 
 后端与前端分别保留了上游的 [MIT 许可证](LICENSE) 和 [前端 MIT 许可证](../zzyl-vue3/LICENSE)。

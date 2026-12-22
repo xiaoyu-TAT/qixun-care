@@ -32,6 +32,7 @@ playwright-report/
 test-results/
 
 # Local course and handover material
+/Picture/
 .codex-local/
 project-docs/
 /zzyl/doc/*.docx
