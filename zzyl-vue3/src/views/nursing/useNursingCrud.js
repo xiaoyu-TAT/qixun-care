@@ -1,16 +1,17 @@
 import { computed, getCurrentInstance, ref } from 'vue'
 
-// 三个护理页面沿用若依的列表、详情和导出协议，表单字段由各自页面定义。
+// 三个护理页面沿用若依的列表和详情协议，表单字段由各自页面定义。
 export function useNursingCrud({ name, resource, empty, list, detail, add, update, remove, prepare }) {
   const { proxy } = getCurrentInstance()
-  const { nursing_status: statusOptions } = proxy.useDict('nursing_status')
+  const dictType = `nursing_${resource}_status`
+  const statusOptions = proxy.useDict(dictType)[dictType]
   const queryRef = ref()
   const editRef = ref()
   const queryParams = ref({ pageNum: 1, pageSize: 10 })
   const showSearch = ref(true)
   const rows = ref([])
   const total = ref(0)
-  const ids = ref([])
+  const changing = ref(null)
   const loading = ref(false)
   const saving = ref(false)
   const form = ref(empty())
@@ -26,13 +27,11 @@ export function useNursingCrud({ name, resource, empty, list, detail, add, updat
       if (current !== requestId) return
       rows.value = response.rows
       total.value = response.total
-      ids.value = []
     } catch {
       // 请求拦截器已显示错误，避免把上一次的结果当作本次搜索结果。
       if (current === requestId) {
         rows.value = []
         total.value = 0
-        ids.value = []
       }
     } finally {
       if (current === requestId) loading.value = false
@@ -49,13 +48,33 @@ export function useNursingCrud({ name, resource, empty, list, detail, add, updat
     handleQuery()
   }
 
-  function handleSelectionChange(selection) {
-    ids.value = selection.map(item => item.id)
+  function rowNumber(index) {
+    const { pageNum, pageSize } = queryParams.value
+    return (pageNum - 1) * pageSize + index + 1
+  }
+
+  async function toggleStatus(row) {
+    if (changing.value != null) return
+    const enabled = Number(row.status) === 1
+    const action = enabled ? '禁用' : '启用'
+    changing.value = row.id
+    try {
+      await proxy.$modal.confirm(`确认${action}${name}“${resource === 'plan' ? row.planName : row.name}”吗？`)
+      // 列表不携带计划明细，切换状态时不改动项目关联。
+      await update({ ...row, status: enabled ? 0 : 1 })
+      proxy.$modal.msgSuccess(`已${action}`)
+      await getList()
+    } catch {
+      // 取消或失败时不更改本地状态，错误由请求拦截器提示。
+    } finally {
+      changing.value = null
+    }
   }
 
   async function showEditor(id) {
     try {
       const item = id == null ? empty() : (await detail(id)).data
+      item.status = String(item.status)
       if (prepare) await prepare(item)
       form.value = item
       open.value = true
@@ -82,13 +101,11 @@ export function useNursingCrud({ name, resource, empty, list, detail, add, updat
   }
 
   async function handleDelete(row) {
-    const selected = row?.id != null ? [row.id] : ids.value
-    if (!selected.length) return
     try {
-      await proxy.$modal.confirm('是否确认删除' + name + '编号为“' + selected.join('、') + '”的数据项？')
-      await remove(selected.join(','))
+      await proxy.$modal.confirm('是否确认删除' + name + '“' + (resource === 'plan' ? row.planName : row.name) + '”？')
+      await remove(row.id)
       proxy.$modal.msgSuccess('删除成功')
-      if (rows.value.length === selected.length && queryParams.value.pageNum > 1) {
+      if (rows.value.length === 1 && queryParams.value.pageNum > 1) {
         queryParams.value.pageNum--
       }
       await getList()
@@ -97,13 +114,9 @@ export function useNursingCrud({ name, resource, empty, list, detail, add, updat
     }
   }
 
-  function handleExport() {
-    proxy.download('nursing/' + resource + '/export', { ...queryParams.value }, name + '_' + Date.now() + '.xlsx')
-  }
-
   getList()
   return {
-    statusOptions, queryRef, editRef, queryParams, showSearch, rows, total, ids, loading, saving, form, open, title,
-    getList, handleQuery, resetQuery, handleSelectionChange, showEditor, submitForm, handleDelete, handleExport
+    statusOptions, queryRef, editRef, queryParams, showSearch, rows, total, changing, loading, saving, form, open, title,
+    getList, handleQuery, resetQuery, rowNumber, toggleStatus, showEditor, submitForm, handleDelete
   }
 }

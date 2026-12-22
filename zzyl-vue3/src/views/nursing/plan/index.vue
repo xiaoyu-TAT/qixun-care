@@ -39,52 +39,28 @@
           v-hasPermi="['nursing:plan:add']"
         >新增</el-button>
       </el-col>
-      <el-col :span="1.5">
-        <el-button
-          type="success"
-          plain
-          icon="Edit"
-          :disabled="ids.length !== 1"
-          @click="showEditor(ids[0])"
-          v-hasPermi="['nursing:plan:edit']"
-        >修改</el-button>
-      </el-col>
-      <el-col :span="1.5">
-        <el-button
-          type="danger"
-          plain
-          icon="Delete"
-          :disabled="!ids.length"
-          @click="handleDelete()"
-          v-hasPermi="['nursing:plan:remove']"
-        >删除</el-button>
-      </el-col>
-      <el-col :span="1.5">
-        <el-button
-          type="warning"
-          plain
-          icon="Download"
-          @click="handleExport"
-          v-hasPermi="['nursing:plan:export']"
-        >导出</el-button>
-      </el-col>
       <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </el-row>
 
-    <el-table v-loading="loading" :data="rows" @selection-change="handleSelectionChange">
-      <el-table-column type="selection" width="55" align="center" />
-      <el-table-column label="编号" align="center" prop="id" />
+    <el-table v-loading="loading" :data="rows">
+      <el-table-column label="序号" align="center" type="index" :index="rowNumber" width="68" />
       <el-table-column label="排序号" align="center" prop="sortNo" />
       <el-table-column label="名称" align="center" prop="planName" min-width="160" show-overflow-tooltip />
-      <el-table-column label="状态" align="center" prop="status">
+      <el-table-column label="状态" align="center" prop="status" width="85">
         <template #default="scope">
           <dict-tag :options="statusOptions" :value="scope.row.status"/>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="155" fixed="right" align="center" class-name="small-padding fixed-width">
+      <el-table-column label="创建时间" align="center" prop="createTime" width="178">
+        <template #default="{ row }">{{ parseTime(row.createTime, '{y}-{m}-{d} {h}:{i}:{s}') }}</template>
+      </el-table-column>
+      <el-table-column label="操作" width="230" fixed="right" align="center" class-name="small-padding fixed-width">
         <template #default="scope">
           <el-button link type="primary" icon="Edit" @click="showEditor(scope.row.id)" v-hasPermi="['nursing:plan:edit']">修改</el-button>
-          <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['nursing:plan:remove']">删除</el-button>
+          <el-button link :type="Number(scope.row.status) === 1 ? 'warning' : 'success'"
+            :loading="changing === scope.row.id" @click="toggleStatus(scope.row)"
+            v-hasPermi="['nursing:plan:edit']">{{ Number(scope.row.status) === 1 ? '禁用' : '启用' }}</el-button>
+          <el-button link type="danger" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['nursing:plan:remove']">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -112,7 +88,7 @@
             <el-radio
               v-for="dict in statusOptions"
               :key="dict.value"
-              :value="Number(dict.value)"
+              :value="dict.value"
             >{{dict.label}}</el-radio>
           </el-radio-group>
         </el-form-item>
@@ -174,8 +150,8 @@ const rules = {
 }
 
 const {
-  statusOptions, queryRef, editRef, queryParams, showSearch, rows, total, ids, loading, saving, form, open, title,
-  getList, handleQuery, resetQuery, handleSelectionChange, showEditor, submitForm, handleDelete, handleExport
+  statusOptions, queryRef, editRef, queryParams, showSearch, rows, total, changing, loading, saving, form, open, title,
+  getList, handleQuery, resetQuery, rowNumber, toggleStatus, showEditor, submitForm, handleDelete
 } = useNursingCrud({
   name: '护理计划',
   resource: 'plan',
