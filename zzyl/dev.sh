@@ -61,10 +61,13 @@ check_port() {
 }
 
 wait_for() {
-  local name=$1 executable=$2 url=$3
+  local name=$1 executable=$2 url=$3 pid
+  pid=$(cat ".local/$name.pid")
+  [[ $pid =~ ^[1-9][0-9]*$ ]] || return 1
   for i in {1..90}; do
-    running "$name" "$executable" || break
-    if curl --noproxy '*' -fs --max-time 3 "$url" >/dev/null; then
+    # 刚创建的子进程可能还没从 shell 切换到 Java 或 Node。
+    kill -0 "$pid" 2>/dev/null || break
+    if running "$name" "$executable" && curl --noproxy '*' -fs --max-time 3 "$url" >/dev/null; then
       return 0
     fi
     sleep .5
