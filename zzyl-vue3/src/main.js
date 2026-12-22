@@ -1,4 +1,5 @@
 import { createApp } from 'vue'
+import logo from '@care-logo'
 
 import Cookies from 'js-cookie'
 
@@ -43,6 +44,7 @@ import ImagePreview from "@/components/ImagePreview"
 // 字典标签组件
 import DictTag from '@/components/DictTag'
 
+document.querySelector('link[rel="icon"]').href = logo
 const app = createApp(App)
 
 // 全局方法挂载
