@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zzyl.nursing.mapper.ContractMapper">
+    <!-- 在同一条更新中核对时间和旧状态。定时线程没有登录用户，单独记录系统身份。 -->
+    <update id="activateDueContracts">
+        update contract set status = 1, update_by = 'system', update_time = now()
+        where status = 0 and now() between start_date and end_date
+    </update>
+</mapper>

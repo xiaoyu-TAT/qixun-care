@@ -119,3 +119,9 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 代码生成器使用 `com.zzyl.nursing` 包、`nursing` 模块和 Vue 3 Element Plus 模板。护理项目和等级使用单表模板。计划使用主子表模板，先导入 `nursing_project_plan`，再将其设为 `nursing_plan` 的子表，关联字段为 `plan_id`。新库只初始化运行所需的数据，生成器的配置记录可在“系统工具 → 代码生成”中自行导入。再次生成时选择下载压缩包，对比后合入，保留手写校验、关联处理及权限配置。
 
 后端与前端分别保留了上游的 [MIT 许可证](LICENSE) 和 [前端 MIT 许可证](../zzyl-vue3/LICENSE)。
+
+## 合同定时任务
+
+已有库执行 [13 合同调度任务](sql/13-contract-jobs.sql) 一次，再执行 `./dev.sh restart`，若依会在启动时读取任务表。进入 [系统监控 → 定时任务](http://127.0.0.1:5173/monitor/job) 可立即执行并查看调度日志。合同任务按应用时区每天 01:00 触发，禁止并发。只有状态为 0 且当前时间在起止时间内的合同会变为 1，更新人记为 system。重复执行不会重写已生效的合同。
+
+护理调度演示默认暂停，可在定时任务页短暂开启，查看五秒一次的日志后再暂停。独立的 Spring Task 示例由启动参数 `--zzyl.demo.spring-task=true` 控制，默认关闭。两项演示只记录日志。
