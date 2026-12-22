@@ -96,7 +96,7 @@ const layouts = {
     const type = element.type === 'default' ? '' : `type="${element.type}"`
     const justify = element.type === 'default' ? '' : `justify="${element.justify}"`
     const align = element.type === 'default' ? '' : `align="${element.align}"`
-    const gutter = element.gutter ? `gutter="${element.gutter}"` : ''
+    const gutter = element.gutter ? `:gutter="${element.gutter}"` : ''
     const children = element.children.map(el => layouts[el.layout](el))
     let str = `<el-row ${type} ${justify} ${align} ${gutter}>
       ${children.join('\n')}
@@ -255,6 +255,10 @@ const tags = {
     const colorFormat = el['color-format'] ? `color-format="${el['color-format']}"` : ''
 
     return `<${el.tag} ${vModel} ${size} ${showAlpha} ${colorFormat} ${disabled}></${el.tag}>`
+  },
+  'image-upload': el => {
+    const { vModel } = attrBuilder(el)
+    return `<image-upload ${vModel} :limit="1" :file-size="2" :data="{ category: '${el.category}' }" />`
   },
   'el-upload': el => {
     const disabled = el.disabled ? ':disabled=\'true\'' : ''

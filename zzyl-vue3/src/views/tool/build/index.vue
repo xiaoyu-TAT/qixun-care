@@ -58,6 +58,7 @@
     </div>
     <div class="center-board">
       <div class="action-bar">
+        <el-button icon="Tickets" type="primary" text @click="loadAdmission">入住基本信息模板</el-button>
         <el-button icon="Download" type="primary" text @click="download">
           导出vue文件
         </el-button>
@@ -73,7 +74,7 @@
           <el-form :size="formConf.size" :label-position="formConf.labelPosition" :disabled="formConf.disabled"
             :label-width="formConf.labelWidth + 'px'">
             <draggable class="drawing-board" :list="drawingList" :animation="340" group="componentsGroup"
-              item-key="label">
+              item-key="formId">
               <template #item="{ element, index }">
                 <draggable-item :key="element.renderKey" :drawing-list="drawingList" :element="element" :index="index"
                   :active-id="activeId" :form-conf="formConf" @activeItem="activeFormItem" @copyItem="drawingItemCopy"
@@ -108,6 +109,7 @@ import { makeUpJs } from '@/utils/generator/js'
 import { makeUpCss } from '@/utils/generator/css'
 import Download from '@/plugins/download'
 import { ElNotification } from 'element-plus'
+import { admissionTemplate } from './admissionTemplate'
 import DraggableItem from './DraggableItem'
 import RightPanel from './RightPanel'
 import CodeTypeDialog from './CodeTypeDialog'
@@ -123,7 +125,7 @@ const activeData = ref(drawingDefalut[0])
 const activeId = ref(drawingDefalut[0].formId)
 const generateConf = ref(null)
 const formData = ref({})
-const formConf = ref(formConfData)
+const formConf = ref({ ...formConfData })
 let oldActiveId
 let tempActiveData
 
@@ -141,6 +143,17 @@ function download() {
   showFileName.value = true
   operationType.value = 'download'
 }
+async function loadAdmission() {
+  if (drawingList.value.length) {
+    const replace = await proxy.$modal.confirm('载入入住基本信息模板将替换当前画布，是否继续？')
+      .then(() => true, () => false)
+    if (!replace) return
+  }
+  formConf.value = { ...formConfData, labelWidth: 130 }
+  drawingList.value = admissionTemplate(cloneComponent)
+  activeFormItem(drawingList.value[0].children[0])
+}
+
 function empty() {
   proxy.$modal.confirm('确定要清空所有组件吗？', '提示', { type: 'warning' }).then(() => {
       idGlobal.value = 100
@@ -166,7 +179,7 @@ function cloneComponent(origin) {
   const clone = JSON.parse(JSON.stringify(origin))
   clone.formId = ++idGlobal.value
   clone.span = formConf.value.span
-  clone.renderKey = +new Date() // 改变renderKey后可以实现强制更新组件
+  clone.renderKey = clone.formId
   if (!clone.layout) clone.layout = 'colFormItem'
   if (clone.layout === 'colFormItem') {
     clone.vModel = `field${idGlobal.value}`
@@ -191,7 +204,7 @@ function drawingItemCopy(item, parent) {
 
 function createIdAndKey(item) {
   item.formId = ++idGlobal.value
-  item.renderKey = +new Date()
+  item.renderKey = item.formId
   if (item.layout === 'colFormItem') {
     item.vModel = `field${idGlobal.value}`
   } else if (item.layout === 'rowFormItem') {

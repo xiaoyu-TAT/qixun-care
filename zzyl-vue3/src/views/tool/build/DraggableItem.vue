@@ -2,11 +2,12 @@
   <el-col :span="element.span" :class="className" @click.stop="activeItem(element)">
     <el-form-item :label="element.label" :label-width="element.labelWidth ? element.labelWidth + 'px' : null"
       :required="element.required" v-if="element.layout === 'colFormItem'">
-      <render :key="element.tag" :conf="element" v-model="element.defaultValue" />
+      <el-button v-if="element.tag === 'image-upload'" icon="Picture" disabled>图片上传预览</el-button>
+      <render v-else :key="element.tag" :conf="element" v-model="element.defaultValue" />
     </el-form-item>
     <el-row :gutter="element.gutter" :class="element.class" @click.stop="activeItem(element)" v-else>
       <span class="component-name"> {{ element.componentName }} </span>
-      <draggable group="componentsGroup" :animation="340" :list="element.children" class="drag-wrapper" item-key="label"
+      <draggable group="componentsGroup" :animation="340" :list="element.children" class="drag-wrapper" item-key="formId"
         ref="draggableItemRef" :component-data="getComponentData()">
         <template #item="scoped">
           <draggable-item :key="scoped.element.renderKey" :drawing-list="element.children" :element="scoped.element"
