@@ -47,3 +47,7 @@ export function delPlan(id) {
 export function getProjectOptions() {
   return request({ url: '/nursing/plan/projectOptions', method: 'get' })
 }
+
+export function listAllPlans() {
+  return request({ url: '/nursing/plan/all', method: 'get' })
+}

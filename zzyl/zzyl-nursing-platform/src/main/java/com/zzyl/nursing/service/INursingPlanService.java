@@ -53,4 +53,6 @@ public interface INursingPlanService
     public int deleteNursingPlanByIds(Long[] ids);
 
     List<NursingOption> selectProjectOptions();
+
+    List<NursingPlan> selectAllPlans();
 }

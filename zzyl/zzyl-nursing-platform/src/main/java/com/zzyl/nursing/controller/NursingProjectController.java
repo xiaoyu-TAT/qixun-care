@@ -113,4 +113,11 @@ public class NursingProjectController extends BaseController
     {
         return toAjax(nursingProjectService.deleteNursingProjectByIds(ids));
     }
+
+    @GetMapping("/all")
+    @PreAuthorize("@ss.hasAnyPermi('nursing:project:list,nursing:plan:add,nursing:plan:edit')")
+    public AjaxResult all()
+    {
+        return success(nursingProjectService.selectAll());
+    }
 }

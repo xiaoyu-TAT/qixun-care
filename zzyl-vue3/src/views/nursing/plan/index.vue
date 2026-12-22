@@ -54,8 +54,9 @@
       <el-table-column label="创建时间" align="center" prop="createTime" width="178">
         <template #default="{ row }">{{ parseTime(row.createTime, '{y}-{m}-{d} {h}:{i}:{s}') }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="230" fixed="right" align="center" class-name="small-padding fixed-width">
+      <el-table-column label="操作" width="284" fixed="right" align="center" class-name="small-padding fixed-width">
         <template #default="scope">
+          <el-button link type="primary" icon="View" @click="showDetail(scope.row.id)" v-hasPermi="['nursing:plan:query']">查看</el-button>
           <el-button link type="primary" icon="Edit" @click="showEditor(scope.row.id)" v-hasPermi="['nursing:plan:edit']">修改</el-button>
           <el-button link :type="Number(scope.row.status) === 1 ? 'warning' : 'success'"
             :loading="changing === scope.row.id" @click="toggleStatus(scope.row)"
@@ -72,6 +73,26 @@
       v-model:limit="queryParams.pageSize"
       @pagination="getList"
     />
+
+    <el-dialog v-model="detailOpen" title="护理计划详情" width="min(760px, 94vw)" append-to-body destroy-on-close>
+      <el-descriptions v-if="detail" :column="2" border>
+        <el-descriptions-item label="名称">{{ detail.planName }}</el-descriptions-item>
+        <el-descriptions-item label="状态"><dict-tag :value="detail.status" :options="statusOptions" /></el-descriptions-item>
+        <el-descriptions-item label="备注" :span="2">{{ detail.remark || '—' }}</el-descriptions-item>
+      </el-descriptions>
+      <el-table class="mt20" :data="detail?.projectPlans" empty-text="此计划尚未添加护理项目">
+        <el-table-column label="护理项目" prop="projectName" min-width="130" />
+        <el-table-column label="执行时间" prop="executeTime" min-width="130" />
+        <el-table-column label="执行周期" width="98">
+          <template #default="{ row }">{{ cycles[row.executeCycle] }}</template>
+        </el-table-column>
+        <el-table-column label="频次" width="88">
+          <template #default="{ row }">{{ row.executeFrequency }} 次</template>
+        </el-table-column>
+        <el-table-column label="项目备注" prop="remark" min-width="115" show-overflow-tooltip />
+      </el-table>
+      <template #footer><el-button @click="detailOpen = false">关闭</el-button></template>
+    </el-dialog>
 
     <!-- 添加或修改护理计划对话框 -->
     <el-dialog :title="title" v-model="open" width="min(910px, 94vw)" top="6vh" append-to-body
@@ -97,36 +118,41 @@
         </el-form-item>
         <div class="schedule-header">
           <strong>护理项目</strong>
-          <el-button type="primary" plain icon="Plus" :disabled="projects.length <= form.nursingProjectPlanList.length"
+          <el-button type="primary" plain icon="Plus" :disabled="projects.length <= form.projectPlans.length"
             @click="addProjectRow">添加项目</el-button>
         </div>
-        <p class="schedule-empty" v-if="!form.nursingProjectPlanList.length">
+        <p class="schedule-empty" v-if="!form.projectPlans.length">
           {{ projects.length ? '可添加护理项目，并设置执行时间、周期和频次。' : '暂无可选项目，请先在护理项目中新增服务。' }}
         </p>
-        <div v-for="(item, i) in form.nursingProjectPlanList" :key="item.id ?? item.rowKey" class="schedule-item">
-          <el-form-item label="护理项目" :prop="'nursingProjectPlanList.' + i + '.projectId'"
+        <div v-for="(item, i) in form.projectPlans" :key="item.id ?? item.rowKey" class="schedule-item">
+          <el-form-item label="护理项目" :prop="'projectPlans.' + i + '.projectId'"
             :rules="{ required: true, message: '请选择护理项目', trigger: 'change' }">
             <el-select v-model="item.projectId" filterable placeholder="请选择项目">
-              <el-option v-for="project in projects" :key="project.id" :value="project.id"
-                :label="project.name + (project.status === 0 ? '（禁用）' : '')"
-                :disabled="form.nursingProjectPlanList.some(other => other !== item && other.projectId === project.id)" />
+              <el-option v-for="project in projects" :key="project.value" :value="project.value"
+                :label="project.label + (project.status === 0 ? '（禁用）' : '')"
+                :disabled="form.projectPlans.some(other => other !== item && other.projectId === project.value)" />
             </el-select>
           </el-form-item>
-          <el-form-item label="执行时间" :prop="'nursingProjectPlanList.' + i + '.executeTime'"
+          <el-form-item label="执行时间" :prop="'projectPlans.' + i + '.executeTime'"
             :rules="{ required: true, whitespace: true, message: '请填写执行时间', trigger: 'blur' }">
-            <el-input v-model.trim="item.executeTime" maxlength="50" placeholder="如 08:00、18:00" />
+            <el-time-picker v-if="!item.legacyTime" v-model="item.executeTime" format="HH:mm:ss"
+              value-format="HH:mm:ss" placeholder="请选择时间" style="width: 100%" />
+            <el-input v-else v-model.trim="item.executeTime" maxlength="50" placeholder="如 08:00、18:00" />
           </el-form-item>
           <el-form-item label="执行周期">
             <el-select v-model="item.executeCycle">
-              <el-option v-for="(label, value) in ['每天', '每周', '每月']" :key="value" :value="value" :label="label" />
+              <el-option v-for="(label, value) in cycles" :key="value" :value="value" :label="label" />
             </el-select>
           </el-form-item>
-          <el-form-item label="执行频次" :prop="'nursingProjectPlanList.' + i + '.executeFrequency'"
+          <el-form-item label="执行频次" :prop="'projectPlans.' + i + '.executeFrequency'"
             :rules="{ required: true, message: '请填写频次', trigger: 'blur' }">
-            <el-input-number v-model="item.executeFrequency" :min="1" :max="2147483647" :precision="0" controls-position="right" />
+            <el-input-number v-model="item.executeFrequency" :min="1" :max="Math.max(7, item.originalFrequency || 0)" :precision="0" controls-position="right" />
           </el-form-item>
-          <el-button link type="danger" icon="Delete" :aria-label="'移除第' + (i + 1) + '个项目'"
-            @click="form.nursingProjectPlanList.splice(i, 1)">移除</el-button>
+          <el-form-item label="项目备注" class="schedule-note">
+            <el-input v-model.trim="item.remark" maxlength="255" placeholder="补充执行要求（选填）" />
+          </el-form-item>
+          <el-button class="remove-item" link type="danger" icon="Delete" :aria-label="'移除第' + (i + 1) + '个项目'"
+            @click="form.projectPlans.splice(i, 1)">移除</el-button>
         </div>
       </el-form>
       <template #footer>
@@ -140,10 +166,21 @@
 </template>
 
 <script setup name="Plan">
-import { listPlan, getPlan, delPlan, addPlan, updatePlan, getProjectOptions } from '@/api/nursing/plan'
+import { listPlan, getPlan, delPlan, addPlan, updatePlan } from '@/api/nursing/plan'
+import { listAllProjects } from '@/api/nursing/project'
 import { useNursingCrud } from '../useNursingCrud'
 
+const cycles = ['每天', '每周', '每月']
+const detail = ref()
+const detailOpen = ref(false)
 const projects = ref([])
+
+async function showDetail(id) {
+  const response = await getPlan(id)
+  detail.value = response.data
+  detailOpen.value = true
+}
+
 const rules = {
   planName: [{ required: true, whitespace: true, message: '请输入计划名称', trigger: 'blur' }],
   status: [{ required: true, message: '请选择状态', trigger: 'change' }]
@@ -155,10 +192,16 @@ const {
 } = useNursingCrud({
   name: '护理计划',
   resource: 'plan',
-  empty: () => ({ sortNo: 0, status: 0, nursingProjectPlanList: [] }),
+  empty: () => ({ sortNo: 0, status: 0, projectPlans: [] }),
   prepare: async item => {
-    projects.value = (await getProjectOptions()).data
-    item.nursingProjectPlanList ??= []
+    projects.value = (await listAllProjects()).data
+    delete item.nursingProjectPlanList
+    item.projectPlans = (item.projectPlans || []).map(row => ({
+      ...row,
+      executeCycle: Number(row.executeCycle),
+      originalFrequency: row.executeFrequency,
+      legacyTime: Boolean(row.executeTime && !/^\d{2}:\d{2}:\d{2}$/.test(row.executeTime))
+    }))
   },
   list: listPlan,
   detail: getPlan,
@@ -169,7 +212,7 @@ const {
 
 let nextRow = 0
 function addProjectRow() {
-  form.value.nursingProjectPlanList.push({
+  form.value.projectPlans.push({
     rowKey: 'new-' + ++nextRow, executeCycle: 0, executeFrequency: 1
   })
 }
@@ -197,6 +240,14 @@ function addProjectRow() {
   display: block;
   min-width: 0;
 }
+.schedule-item .schedule-note {
+  grid-column: 1 / -1;
+  display: flex;
+}
+.schedule-item .remove-item {
+  grid-column: 5;
+  grid-row: 1;
+}
 .schedule-item :deep(.el-form-item__label) {
   width: auto !important;
   justify-content: flex-start;
@@ -205,6 +256,12 @@ function addProjectRow() {
   width: 100%;
 }
 @media (max-width: 810px) {
+  .schedule-item .remove-item {
+    grid-column: auto;
+    grid-row: auto;
+    justify-self: start;
+    margin-bottom: 15px;
+  }
   .schedule-item {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     border-top: 1px solid var(--el-border-color-lighter);

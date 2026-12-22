@@ -92,7 +92,7 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 | [护理计划](http://127.0.0.1:5173/nursing/plan) | `nursing_plan`、`nursing_project_plan` | 选择多个项目，保存后再次编辑，检查时间、周期和频次 |
 | [护理等级](http://127.0.0.1:5173/nursing/level) | `nursing_level` | 选择计划并保存费用，再新增等级时同一计划不可重复绑定 |
 
-同一计划里的项目只选一次，多次执行用频次和执行时间表示。修改计划时，省略 `nursingProjectPlanList` 会保留关联，传入空数组会清空关联。删除已绑定的数据前，先修改或删除对应等级，再解除计划中的项目关联。删除计划会同时删除它的明细，保留项目本身。
+同一计划里的项目只选一次，多次执行用频次和执行时间表示。修改计划时，省略 `projectPlans` 会保留关联，传入空数组会清空关联。旧客户端仍可传 `nursingProjectPlanList`。删除已绑定的数据前，先修改或删除对应等级，再解除计划中的项目关联。删除计划会同时删除它的明细，保留项目本身。
 
 执行 `mvn -pl zzyl-nursing-platform -am test` 可单独验证护理模块。角色权限、事务回滚、图片存储和 Excel 下载需在运行环境中联调。
 

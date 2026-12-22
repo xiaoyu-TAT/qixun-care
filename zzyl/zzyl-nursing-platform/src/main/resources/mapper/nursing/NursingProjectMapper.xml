@@ -59,4 +59,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             #{id}
         </foreach>
     </delete>
+    <select id="selectAll" resultType="com.zzyl.nursing.vo.NursingProjectVo">
+        select name as label, cast(id as char) as `value`, status from nursing_project order by order_no, id
+    </select>
 </mapper>

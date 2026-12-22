@@ -121,4 +121,13 @@ public class NursingLevelController extends BaseController
     {
         return success(nursingLevelService.selectPlanOptions());
     }
+
+    @GetMapping({"/all", "/listAll"})
+    @PreAuthorize("@ss.hasAnyPermi('nursing:level:list,nursing:checkIn:add')")
+    public AjaxResult all()
+    {
+        NursingLevel enabled = new NursingLevel();
+        enabled.setStatus(1);
+        return success(nursingLevelService.selectNursingLevelList(enabled));
+    }
 }

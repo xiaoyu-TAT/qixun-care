@@ -1,6 +1,7 @@
 package com.zzyl.nursing.mapper;
 
 import java.util.List;
+import com.zzyl.nursing.vo.NursingProjectVo;
 import com.zzyl.nursing.domain.NursingProject;
 
 /**
@@ -50,4 +51,6 @@ public interface NursingProjectMapper
      * @return 结果
      */
     public int deleteNursingProjectByIds(Long[] ids);
+
+    List<NursingProjectVo> selectAll();
 }

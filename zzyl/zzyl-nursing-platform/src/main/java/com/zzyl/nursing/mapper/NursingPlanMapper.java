@@ -61,4 +61,6 @@ public interface NursingPlanMapper
                      @Param("operator") String operator);
 
     List<NursingOption> selectProjectOptions();
+
+    List<NursingPlan> selectAllPlans();
 }

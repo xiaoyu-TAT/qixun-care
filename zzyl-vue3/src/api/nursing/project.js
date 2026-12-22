@@ -42,3 +42,7 @@ export function delProject(id) {
     method: 'delete'
   })
 }
+
+export function listAllProjects() {
+  return request({ url: '/nursing/project/all', method: 'get' })
+}

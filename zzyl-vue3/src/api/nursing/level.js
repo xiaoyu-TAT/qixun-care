@@ -47,3 +47,7 @@ export function delLevel(id) {
 export function getPlanOptions() {
   return request({ url: '/nursing/level/planOptions', method: 'get' })
 }
+
+export function listAllLevels() {
+  return request({ url: '/nursing/level/all', method: 'get' })
+}

@@ -12,7 +12,7 @@
       <el-form-item label="护理计划" prop="planId">
         <el-select v-model="queryParams.planId" filterable clearable placeholder="请选择护理计划"
           style="width: 185px" @visible-change="refreshPlans">
-          <el-option v-for="plan in plans" :key="plan.id" :label="plan.name" :value="plan.id" />
+          <el-option v-for="plan in plans" :key="plan.id" :label="plan.planName" :value="plan.id" />
         </el-select>
       </el-form-item>
       <el-form-item label="状态" prop="status">
@@ -88,9 +88,9 @@
         </el-form-item>
         <el-form-item label="护理计划" prop="planId">
           <el-select v-model="form.planId" filterable placeholder="请选择护理计划" no-data-text="请先创建护理计划">
-            <el-option v-for="plan in plans" :key="plan.id" :value="plan.id" :label="plan.name"
+            <el-option v-for="plan in plans" :key="plan.id" :value="plan.id" :label="plan.planName"
               :disabled="isBound(plan)">
-              {{ plan.name }}{{ isBound(plan) ? '（已绑定）' : plan.status === 0 ? '（禁用）' : '' }}
+              {{ plan.planName }}{{ isBound(plan) ? '（已绑定）' : plan.status === 0 ? '（禁用）' : '' }}
             </el-option>
           </el-select>
         </el-form-item>
@@ -126,7 +126,8 @@
 </template>
 
 <script setup name="Level">
-import { listLevel, getLevel, delLevel, addLevel, updateLevel, getPlanOptions } from '@/api/nursing/level'
+import { listLevel, getLevel, delLevel, addLevel, updateLevel } from '@/api/nursing/level'
+import { listAllPlans } from '@/api/nursing/plan'
 import { useNursingCrud } from '../useNursingCrud'
 
 const plans = ref([])
@@ -138,7 +139,7 @@ const rules = {
 }
 
 async function loadPlans() {
-  plans.value = (await getPlanOptions()).data
+  plans.value = (await listAllPlans()).data
 }
 
 function refreshPlans(visible) {

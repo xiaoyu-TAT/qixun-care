@@ -35,6 +35,12 @@ public class NursingProjectPlan extends BaseEntity
     @Positive(message = "护理项目编号无效")
     private Long projectId;
 
+    /** 项目名称仅用于查看，写入明细时只保存项目 ID。 */
+    private String projectName;
+
+    public String getProjectName() { return projectName; }
+    public void setProjectName(String projectName) { this.projectName = projectName; }
+
     /** 计划执行时间 */
     @Excel(name = "计划执行时间")
     @NotBlank(message = "请填写执行时间")

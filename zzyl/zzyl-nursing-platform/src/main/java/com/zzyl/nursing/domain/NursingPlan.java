@@ -26,6 +26,12 @@ public class NursingPlan extends BaseEntity
     /** 编号 */
     private Long id;
 
+    /** 新增等级时屏蔽已被占用的计划，编辑时允许保留当前关联。 */
+    private Long levelId;
+
+    public Long getLevelId() { return levelId; }
+    public void setLevelId(Long levelId) { this.levelId = levelId; }
+
     /** 排序号 */
     @Excel(name = "排序号")
     @Min(value = 0, message = "排序号不能为负数")

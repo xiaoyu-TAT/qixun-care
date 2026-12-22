@@ -112,6 +112,7 @@ public class NursingPlanServiceImpl implements INursingPlanService
     }
 
     @Override
+    @Transactional
     public int deleteNursingPlanByIds(Long[] ids)
     {
         // 关联明细由外键级联删除，等级正在使用的计划禁止删除。
@@ -123,5 +124,11 @@ public class NursingPlanServiceImpl implements INursingPlanService
         {
             throw new ServiceException("护理等级已绑定所选计划，请先解除关联");
         }
+    }
+
+    @Override
+    public List<NursingPlan> selectAllPlans()
+    {
+        return mapper.selectAllPlans();
     }
 }

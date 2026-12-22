@@ -1,6 +1,7 @@
 package com.zzyl.nursing.service.impl;
 
 import java.util.List;
+import com.zzyl.nursing.vo.NursingProjectVo;
 import com.zzyl.common.exception.ServiceException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
@@ -104,5 +105,11 @@ public class NursingProjectServiceImpl implements INursingProjectService
         {
             throw new ServiceException("护理计划正在使用所选项目，请先解除关联");
         }
+    }
+
+    @Override
+    public List<NursingProjectVo> selectAll()
+    {
+        return nursingProjectMapper.selectAll();
     }
 }

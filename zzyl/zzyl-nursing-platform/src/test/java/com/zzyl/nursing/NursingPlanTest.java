@@ -1,5 +1,6 @@
 package com.zzyl.nursing;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -11,6 +12,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.zzyl.nursing.dto.NursingPlanDto;
+import com.zzyl.nursing.vo.NursingPlanVo;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.MediaType;
@@ -85,6 +89,35 @@ class NursingPlanTest
         mvc.perform(post("/nursing/plan").contentType(MediaType.APPLICATION_JSON).content(json))
             .andExpect(status().isBadRequest());
         verifyNoInteractions(mapper);
+    }
+
+    @Test
+    void courseDetailUsesStringIdsAndPreservesOriginalAssociation()
+    {
+        NursingPlan plan = new NursingPlan();
+        NursingProjectPlan item = new NursingProjectPlan();
+        item.setProjectId(42L);
+        item.setProjectName("助餐");
+        item.setExecuteCycle(1);
+        plan.setNursingProjectPlanList(List.of(item));
+        NursingPlanVo detail = new NursingPlanVo(plan);
+        assertEquals("42", detail.getProjectPlans().get(0).projectId);
+        assertEquals("助餐", detail.getProjectPlans().get(0).projectName);
+        assertEquals("1", detail.getProjectPlans().get(0).executeCycle);
+        assertEquals(42L, detail.getNursingProjectPlanList().get(0).getProjectId());
+    }
+
+    @Test
+    void newFieldTakesPriorityWhenSavingDetailWithBothFormats() throws Exception
+    {
+        ObjectMapper json = new ObjectMapper();
+        for (String input : List.of(
+                "{\"projectPlans\":[],\"nursingProjectPlanList\":[{\"projectId\":3}]}",
+                "{\"nursingProjectPlanList\":[{\"projectId\":3}],\"projectPlans\":[]}"))
+        {
+            NursingPlan plan = json.readValue(input, NursingPlanDto.class).toPlan();
+            assertEquals(List.of(), plan.getNursingProjectPlanList());
+        }
     }
 
     @Test

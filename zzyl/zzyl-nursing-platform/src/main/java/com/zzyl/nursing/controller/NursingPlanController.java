@@ -11,7 +11,10 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import com.zzyl.nursing.vo.NursingPlanVo;
+import com.zzyl.nursing.dto.NursingPlanDto;
 import com.zzyl.common.annotation.Log;
 import com.zzyl.common.core.controller.BaseController;
 import com.zzyl.common.core.domain.AjaxResult;
@@ -43,8 +46,10 @@ public class NursingPlanController extends BaseController
      */
     @PreAuthorize("@ss.hasPermi('nursing:plan:list')")
     @GetMapping("/list")
-    public TableDataInfo list(NursingPlan nursingPlan)
+    public TableDataInfo list(NursingPlan nursingPlan,
+            @RequestParam(required = false) String name)
     {
+        if (nursingPlan.getPlanName() == null) nursingPlan.setPlanName(name);
         // 读取 pageNum 和 pageSize，让下一次列表查询由 PageHelper 分页。
         startPage();
         List<NursingPlan> list = nursingPlanService.selectNursingPlanList(nursingPlan);
@@ -72,7 +77,7 @@ public class NursingPlanController extends BaseController
     public AjaxResult getInfo(@PathVariable("id") Long id)
     {
         NursingPlan item = nursingPlanService.selectNursingPlanById(id);
-        return item == null ? error("护理计划不存在") : success(item);
+        return item == null ? error("护理计划不存在") : success(new NursingPlanVo(item));
     }
 
     /**
@@ -81,8 +86,9 @@ public class NursingPlanController extends BaseController
     @PreAuthorize("@ss.hasPermi('nursing:plan:add')")
     @Log(title = "护理计划", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@Validated @RequestBody NursingPlan nursingPlan)
+    public AjaxResult add(@Validated @RequestBody NursingPlanDto dto)
     {
+        NursingPlan nursingPlan = dto.toPlan();
         nursingPlan.setCreateBy(getUserId().toString());
         return toAjax(nursingPlanService.insertNursingPlan(nursingPlan));
     }
@@ -93,8 +99,9 @@ public class NursingPlanController extends BaseController
     @PreAuthorize("@ss.hasPermi('nursing:plan:edit')")
     @Log(title = "护理计划", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@Validated @RequestBody NursingPlan nursingPlan)
+    public AjaxResult edit(@Validated @RequestBody NursingPlanDto dto)
     {
+        NursingPlan nursingPlan = dto.toPlan();
         if (nursingPlan.getId() == null)
         {
             return error("请选择要修改的护理计划");
@@ -120,5 +127,12 @@ public class NursingPlanController extends BaseController
     public AjaxResult projectOptions()
     {
         return success(nursingPlanService.selectProjectOptions());
+    }
+
+    @GetMapping("/all")
+    @PreAuthorize("@ss.hasAnyPermi('nursing:plan:list,nursing:level:list,nursing:level:add,nursing:level:edit')")
+    public AjaxResult all()
+    {
+        return success(nursingPlanService.selectAllPlans());
     }
 }
