@@ -1,0 +1,22 @@
+# 开发者工具本机配置和运行时接口地址
+/project.config.json
+/project.private.config.json
+/project.*.local.json
+/ext.json
+/utils/env.js
+*.local.js
+*.local.json
+.env
+.env.*
+
+# 开发工具缓存、打包输出与签名文件
+/.hbuilderx/
+/.unpackage/
+/unpackage/
+/miniprogram_npm/
+*.map
+*.wxapkg
+*.zip
+*.key
+*.pem
+*.p12

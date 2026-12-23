@@ -1,6 +1,6 @@
-# 第十一章小程序本地联调
+# 第十一章小程序后端联调
 
-在 `zzyl/` 下使用 Python 3.9 或更高版本操作。准备好课程提供的 `mp-weixin.zip`，只使用可信来源的压缩包。脚本仅依赖 Python 标准库。
+以下命令均在 `zzyl/` 下运行。小程序已经独立放在仓库根目录下的 [zzyl-mp-weixin](../zzyl-mp-weixin/)，首次导入请参阅[小程序说明](../zzyl-mp-weixin/README.md)。
 
 ## 选择后端
 
@@ -23,30 +23,6 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 docker exec -i zzyl-deploy-mysql-1 sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < sql/15-family-member.sql
 ```
 
-## 准备导入目录
-
-在终端中设置 `MINI_ZIP` 为压缩包的完整路径。macOS 可以把压缩包拖入终端填写路径。以下两种方式任选一种。
-
-通过本机 18080 端口联调时运行
-
-```sh
-python3 bin/prepare-mini.py "$MINI_ZIP"
-```
-
-直接连接本机 8081 端口的 Spring 服务时运行
-
-```sh
-python3 bin/prepare-mini.py "$MINI_ZIP" --base-url http://127.0.0.1:8081/member
-```
-
-默认接口前缀为 `http://127.0.0.1:18080/member`。脚本校验压缩包后生成 `.local/mp-weixin/`，只替换 `utils/env.js` 的 `baseUrl` 和 `project.config.json` 的 `appid`。已有目录会保留，重复运行会退出。要重新准备，请先把旧目录改名并留在 `.local/` 中。
-
-## 导入和验证
-
-1. 在微信开发者工具中导入脚本输出的目录，选择小程序项目。macOS 的文件选择框可以按 `⌘⇧G` 粘贴完整路径。该目录可直接导入，无需执行 npm 构建。
-2. 未导出 `ZZYL_WECHAT_APP_ID` 时脚本写入 `touristappid`，可检查页面和请求地址。需要真实微信授权时，请先在当前终端导出与后端一致的公开 AppID，再运行脚本。脚本不读取后端的 `.env`。密钥只在服务端配置。
-3. 启动对应的本地服务，在开发者工具的模拟器中检查网络请求。回环地址只适用于本机模拟器。真机联调需另行配置合规的 HTTPS 服务地址和小程序合法域名，并确认图片地址同样使用 HTTPS。
-
 ## 验证登录
 
 1. 首页调用 `GET /member/roomTypes?status=1`。无须登录即可查看启用房型，图片接口只提供关联的房型图片。
@@ -59,5 +35,3 @@ python3 bin/prepare-mini.py "$MINI_ZIP" --base-url http://127.0.0.1:8081/member
 ZZYL_DB_PASSWORD="$(sed -n 's/^ZZYL_DB_PASSWORD=//p' .env)" \
   mvn -pl zzyl-admin -am -Dtest=MemberPersistenceIT -Dsurefire.failIfNoSpecifiedTests=false test
 ```
-
-课程压缩包和生成目录都留在本机。请勿提交小程序代码、运行日志或授权数据。

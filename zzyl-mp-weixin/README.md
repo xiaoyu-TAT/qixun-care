@@ -1,0 +1,38 @@
+# 中州养老微信小程序
+
+微信开发者工具的项目根目录是 `zzyl-mp-weixin/`，与 `zzyl/`、`zzyl-vue3/` 并列。这里维护的是 uni-app 编译后的微信小程序工程，页面由 JavaScript、WXML、WXSS 和 JSON 组成。当前仓库不含原始 uni-app Vue 工程。
+
+## 首次导入
+
+1. 按[后端说明](../zzyl/miniapp.md)准备数据库和服务。开发服务与容器部署使用不同的数据卷，请选择要联调的环境。
+2. 在**仓库根目录**任选一条命令，用 Python 3.9 或更高版本生成两份本机配置。
+
+   | 后端 | 准备命令 |
+   | --- | --- |
+   | 本机 Spring Boot，8081 | `python3 zzyl/bin/prepare-mini.py --base-url http://127.0.0.1:8081/member` |
+   | Nginx 容器，18080 | `python3 zzyl/bin/prepare-mini.py` |
+
+3. 在微信开发者工具中选择“导入项目”，选中包含 `app.json` 和 `project.config.json` 的 **zzyl-mp-weixin** 文件夹。已经导入过旧目录的用户请重新选择此目录。无需安装 npm 依赖。
+4. 编译后检查首页的房型请求。开发工具访问回环地址仅适用于本机模拟器，真机需配置可访问的 HTTPS 服务和小程序合法域名。
+
+也可以手动复制 [project.config.example.json](project.config.example.json) 为 `project.config.json`，复制 [utils/env.example.js](utils/env.example.js) 为 `utils/env.js`。生成脚本不会覆盖已有文件。
+
+## 本机配置
+
+| 文件 | 用途 |
+| --- | --- |
+| `project.config.json` | 默认使用 `touristappid`。真实登录前，将 `appid` 设置为后端对应的微信小程序 AppID。首次生成也可通过环境变量 `ZZYL_WECHAT_APP_ID` 指定。 |
+| `project.private.config.json` | 微信开发者工具在本机保存的个人设置。 |
+| `utils/env.js` | 修改 `baseUrl` 切换环境，保留末尾的 `/member`，不加尾斜杠。 |
+
+这三个文件都由 [.gitignore](.gitignore) 排除。共享配置只修改示例文件。微信 AppSecret 只在服务端设置，请勿放入小程序、示例文件或截图。
+
+## 功能入口
+
+| 操作 | 代码 | 验证结果 |
+| --- | --- | --- |
+| 打开首页 | [pages/index](pages/index/index.js) | 游客可查询已启用的房型。 |
+| 点击“我的”并登录 | [pages/login](pages/login/index.js) | 微信授权后取得会员令牌与昵称。 |
+| 打开“参观预约” | [预约接口](pages/api/appointment.js) | 查询当前会员当天的取消次数。未登录时由[请求封装](utils/request.js)处理 401。 |
+
+页面清单见 [app.json](app.json)。本章的后端联调范围为房型、微信登录和预约取消次数，其他页面的业务接口按后续课程进度提供。
