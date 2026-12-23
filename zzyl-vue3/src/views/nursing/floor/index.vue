@@ -1,14 +1,21 @@
 <template>
   <div class="app-container floor-page" v-loading="loading">
-    <div class="actions">
+    <div v-hasPermi="['elder:floor:smart']" class="view-switch">
+      <el-radio-group v-model="smart" @change="modeChanged">
+        <el-radio-button :value="false">普通床位</el-radio-button>
+        <el-radio-button :value="true">智能床位</el-radio-button>
+      </el-radio-group>
+    </div>
+    <smart-beds v-if="smart" />
+    <div v-if="!smart" class="actions">
       <div class="actions-left">
         <el-button v-hasPermi="['elder:floor:add']" type="primary" plain icon="Plus" @click="edit('floor')">新增楼层</el-button>
         <el-button v-if="floor" v-hasPermi="['elder:room:add']" type="primary" icon="Plus" @click="edit('room')">新增房间</el-button>
       </div>
       <el-button icon="Refresh" @click="loadFloors">刷新</el-button>
     </div>
-    <el-empty v-if="!floors.length && !loading" description="暂无楼层，请先新增楼层" />
-    <template v-else-if="floor">
+    <el-empty v-if="!smart && !floors.length && !loading" description="暂无楼层，请先新增楼层" />
+    <template v-else-if="!smart && floor">
       <el-tabs v-model="active" @tab-change="loadRooms">
         <el-tab-pane v-for="item in floors" :key="item.id" :label="item.name" :name="item.id" />
       </el-tabs>
@@ -98,9 +105,11 @@
 import { computed, getCurrentInstance, onActivated, ref } from 'vue'
 import { deleteFacility, getRoomBedList, listFloor, saveFacility } from '@/api/nursing/floor'
 import CheckInDetail from '../checkIn/CheckInDetail.vue'
+import SmartBeds from './SmartBeds.vue'
 import { listAllRoomTypes } from '@/api/nursing/roomType'
 
 const { proxy } = getCurrentInstance()
+const smart = ref(false)
 const floors = ref([])
 const active = ref()
 const rooms = ref([])
@@ -201,13 +210,18 @@ async function remove(target, item) {
   }
 }
 
+function modeChanged(value) {
+  if (!value) loadFloors()
+}
+
 loadFloors()
 onActivated(() => {
-  if (!loading.value) loadFloors()
+  if (!smart.value && !loading.value) loadFloors()
 })
 </script>
 
 <style scoped>
+.view-switch { margin-bottom: 18px; }
 .floor-page { color: #253c42; }
 .actions, .summary, .room header, .room footer, .room-meta, .counts, .bed-row, .bed-number {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;

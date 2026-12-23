@@ -8,5 +8,6 @@ public interface DeviceDataMapper
 {
     void insertBatch(@Param("device") Device device, @Param("items") List<PropertyReading> items);
     List<DeviceData> list(DataQuery query);
+    List<DeviceData> latest(@Param("ids") List<Long> ids);
     List<PropertyReading> series(DataQuery query);
 }

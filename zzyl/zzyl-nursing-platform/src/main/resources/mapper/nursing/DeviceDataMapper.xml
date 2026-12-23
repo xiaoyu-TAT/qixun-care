@@ -40,4 +40,21 @@
         select service_id as serviceId, function_id as functionId, data_value as value, alarm_time as eventTime
         from device_data <include refid="conditions"/> order by alarm_time desc, id desc limit 1000
     </select>
+
+    <!-- 先按设备、绑定、服务和属性求最大上报时间，再回表读取对应值。不能用最后插入的行代替最新上报。 -->
+    <select id="latest" resultType="com.zzyl.nursing.iot.DeviceData">
+        select x.device_id as deviceId, x.binding_version as bindingVersion, x.service_id as serviceId,
+               x.function_id as functionId, x.alarm_time as alarmTime, x.data_value as dataValue
+        from device_data x
+        join (
+            select device_id, binding_version, service_id, function_id, max(alarm_time) as last_time
+            from device_data
+            where device_id in
+            <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            group by device_id, binding_version, service_id, function_id
+        ) p on p.device_id = x.device_id and p.binding_version = x.binding_version
+            and p.service_id = x.service_id and p.function_id = x.function_id and p.last_time = x.alarm_time
+        join device d on d.id = x.device_id and d.binding_version = x.binding_version
+        order by x.device_id, x.service_id, x.function_id
+    </select>
 </mapper>
