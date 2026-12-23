@@ -11,6 +11,8 @@
 
 [初始化脚本](../bin/init-env.sh)仅在缺少 `.env` 时生成本机配置。已有独立部署配置时，跳过初始化，先执行 `export ZZYL_ENV_FILE=/绝对路径/部署配置文件`。配置文件应仅允许部署用户读取，放在仓库外。需要提供 `ZZYL_DB_ROOT_PASSWORD`、`ZZYL_DB_PASSWORD`、`ZZYL_REDIS_PASSWORD`、`ZZYL_DRUID_PASSWORD` 和 `ZZYL_TOKEN_SECRET`。MySQL 首次建库后应保留对应密码。可按需配置千帆、OSS、`ZZYL_WECHAT_APP_ID` 和 `ZZYL_WECHAT_APP_SECRET`。避免在日志中输出环境变量或展开后的 Compose 配置。
 
+配置文件优先使用 `ZZYL_ENV_FILE` 指定的路径。未指定时，若本机有 `.local/deploy.env` 则用它，否则读取 `.env`。开发服务只读 `.env`。请沿用建库时选择的配置，勿在同一部署卷上切换数据库密码。
+
 默认访问 [管理端](http://127.0.0.1:18080/login)。端口冲突时，先执行 `export ZZYL_WEB_PORT=18081`。只有 Nginx 发布本机回环端口。[代理配置](zzyl-vue.conf)将 `/prod-api/captchaImage` 转发给 `api:8081/captchaImage`，原样转发小程序的 `/member/` 路径。真机访问需要单独的 HTTPS 入口。
 
 [部署脚本](deploy.sh)支持按阶段执行，任一阶段失败都会返回非零状态。
@@ -20,7 +22,7 @@
 | `config` | 合并[基础服务](../compose.yaml)和[部署配置](compose.yaml)，静默检查配置 |
 | `build` | Maven 清理、编译、运行测试并打包，前端执行 `npm ci` 和 `npm run build`，检查启动类和页面入口 |
 | `images` | 仅用 JAR、dist 和部署文件构建 `zzyl-api`、`zzyl-web` 两个镜像 |
-| `up` | 启动指定版本，等待服务健康，检查登录页和验证码接口的业务状态 |
+| `up` | 启动指定版本，等待服务健康，检查管理端、验证码、游客房型列表和预约鉴权 |
 | `verify`、`status`、`stop` | 分别执行访问检查、查看容器状态、停止并保留数据 |
 | `all` 或省略 | 依次检查配置、构建、制作镜像、启动和验证 |
 
@@ -42,4 +44,4 @@ ZZYL_RELEASE=旧版本标签 ./deploy/deploy.sh up
 ./deploy/deploy.sh status
 ```
 
-切换应用镜像不会回滚数据库。若启动失败，先用 `./deploy/deploy.sh status` 确认异常服务，再在本机查看 `docker compose -p zzyl-deploy --env-file "${ZZYL_ENV_FILE:-.env}" -f compose.yaml -f deploy/compose.yaml logs --tail=60 api`。日志可能含业务数据，分享前请脱敏。
+切换应用镜像不会回滚数据库。回退到不支持小程序的版本时使用该版本对应的验证脚本。若启动失败，先用 `./deploy/deploy.sh status` 确认异常服务，再在本机查看 `docker logs --tail=60 zzyl-deploy-api-1`。日志可能含业务数据，分享前请脱敏。

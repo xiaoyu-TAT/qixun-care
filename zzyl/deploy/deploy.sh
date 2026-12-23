@@ -2,7 +2,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export ZZYL_RELEASE="${ZZYL_RELEASE:-local}"
-env_file="${ZZYL_ENV_FILE:-.env}"
+env_file="${ZZYL_ENV_FILE:-}"
+if [[ -z $env_file ]]; then
+  env_file=.env
+  if [[ -f .local/deploy.env ]]; then env_file=.local/deploy.env; fi
+fi
 frontend="$PWD/../zzyl-vue3"
 jar_path="$PWD/zzyl-admin/target/zzyl-admin.jar"
 
@@ -37,7 +41,7 @@ images() {
 }
 
 verify() {
-  local address page captcha
+  local address page captcha rooms
   address=$(compose port web 80)
   [[ $address == 127.0.0.1:* ]] || fail '未找到本机 Nginx 端口。'
   page=$(curl --noproxy '*' -fsS --max-time 10 "http://$address/login")
@@ -45,7 +49,15 @@ verify() {
   captcha=$(curl --noproxy '*' -fsS --max-time 15 "http://$address/prod-api/captchaImage")
   node -e 'if (JSON.parse(require("fs").readFileSync(0, "utf8")).code !== 200) process.exit(1)' <<<"$captcha" ||
     fail '验证码接口业务状态检查失败。'
-  echo "已验证管理端和验证码接口：http://$address/login"
+  rooms=$(curl --noproxy '*' -fsS --max-time 15 "http://$address/member/roomTypes?status=1")
+  node -e 'const r = JSON.parse(require("fs").readFileSync(0, "utf8"))
+    if (r.code !== 200 || !Array.isArray(r.data)) process.exit(1)' <<<"$rooms" ||
+    fail '小程序房型接口检查失败。'
+  curl --noproxy '*' -sS --max-time 15 -w '\n%{http_code}' "http://$address/member/reservation/cancelled-count" |
+    node -e 'const r = require("fs").readFileSync(0, "utf8").split("\n")
+      if (r.pop() !== "401" || JSON.parse(r.join("\n")).code !== 401) process.exit(1)' ||
+    fail '小程序预约接口应要求登录。'
+  echo "已验证管理端、验证码、小程序房型和预约鉴权：http://$address/login"
 }
 
 up() {
