@@ -1,8 +1,9 @@
 <template>
-  <section class="sensor">
+  <section class="sensor" :class="{ alerting: device.alerting }">
     <header>
       <el-tag size="small" :type="device.locationType ? 'info' : 'success'">{{ scope }}</el-tag>
       <strong>{{ device.deviceName }}</strong>
+      <el-tag v-if="device.alerting" type="danger" size="small">报警待处理</el-tag>
       <span>{{ lastTime ? '最后上报 ' + parseTime(lastTime) : '暂无上报' }}</span>
     </header>
     <dl v-if="device.deviceDataVos.length">
@@ -25,6 +26,8 @@ const lastTime = computed(() => props.device.deviceDataVos.map(v => v.alarmTime)
 
 <style scoped>
 .sensor { margin: 8px; padding: 10px; border-radius: 6px; }
+.sensor.alerting { background: var(--el-color-danger-light-9); }
+.sensor.alerting strong { color: var(--el-color-danger); }
 .sensor header { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14px; }
 .sensor header strong { font-weight: 500; overflow-wrap: anywhere; }
 .sensor header > span:last-child { color: #70818a; margin-left: auto; font-size: 12px; }

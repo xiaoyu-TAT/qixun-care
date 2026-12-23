@@ -13,13 +13,13 @@
       <sensor-values v-for="sensor in floor.deviceVos" :key="sensor.id" :device="sensor" />
       <el-empty v-if="!rooms.length && !loading" description="本层暂无绑定设备的房间或床位" />
       <div class="room-grid">
-        <article v-for="room in rooms" :key="room.id" class="smart-room">
+        <article v-for="room in rooms" :key="room.id" class="smart-room" :class="{ abnormal: hasAlert(room) }">
           <header class="room-head">
             <h3>{{ room.code }} 室 <small>{{ room.typeName }}</small></h3>
             <span>{{ room.bedVoList.filter(b => b.bedStatus).length }} / {{ room.bedVoList.length }} 床已入住</span>
           </header>
           <sensor-values v-for="sensor in room.deviceVos" :key="sensor.id" :device="sensor" />
-          <section v-for="bed in room.bedVoList" :key="bed.id" class="smart-bed">
+          <section v-for="bed in room.bedVoList" :key="bed.id" class="smart-bed" :class="{ abnormal: bed.deviceVos.some(s => s.alerting) }">
             <header>
               <b>{{ bed.bedNumber }} 床</b>
               <span>{{ bed.ename || (bed.bedStatus ? '已入住' : '空闲') }}</span>
@@ -72,20 +72,30 @@ async function load(show) {
   }
 }
 
+function hasAlert(room) {
+  return room.deviceVos.some(d => d.alerting) || room.bedVoList.some(b => b.deviceVos.some(s => s.alerting))
+}
+
 function changeFloor() {
   rooms.value = []
   load(true)
 }
 
+function updateAlerts() {
+  load(false)
+}
+
 function start() {
   if (timer) return
   load(true)
+  window.addEventListener('zzyl:smart-change', updateAlerts)
   timer = setInterval(() => {
     if (!document.hidden && !loading.value) load(false)
   }, 30000)
 }
 
 function stop() {
+  window.removeEventListener('zzyl:smart-change', updateAlerts)
   clearInterval(timer)
   timer = null
   version++
@@ -109,6 +119,8 @@ onBeforeUnmount(stop)
 .room-head span, .smart-bed small, .room-head small { color: #61757e; font-size: 13px; font-weight: 400; }
 .room-head small { margin-left: 5px; }
 .smart-bed { border-top: 1px solid #e1e9ea; }
+.smart-room.abnormal { border-color: var(--el-color-danger); }
+.smart-room.abnormal .room-head, .smart-bed.abnormal > header { background: var(--el-color-danger-light-9); }
 .smart-bed header { padding: 14px 18px 7px; }
 .smart-bed header span { font-size: 14px; }
 .smart-bed small { margin-left: auto; }
