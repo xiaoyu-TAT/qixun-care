@@ -12,10 +12,14 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Set;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.zzyl.common.core.domain.model.LoginUser;
 import com.zzyl.common.exception.ServiceException;
 import com.zzyl.nursing.domain.Bed;
 import com.zzyl.nursing.domain.NursingLevel;
@@ -34,6 +38,27 @@ class CheckInTest
     private final ContractNumberGenerator numbers = new ContractNumberGenerator();
     private final CheckInServiceImpl service = new CheckInServiceImpl(mapper, facilities, numbers, new ObjectMapper());
     private final LocalDateTime start = LocalDateTime.of(2026, 1, 2, 8, 3, 5);
+
+    @Test
+    void listOnlyLoadsPortraitsForDetailReaders()
+    {
+        LoginUser user = new LoginUser();
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(user, null));
+        try
+        {
+            user.setPermissions(Set.of("nursing:checkIn:list"));
+            service.pageQuery("周", null);
+            verify(mapper).pageQuery("周", null, false);
+
+            user.setPermissions(Set.of("nursing:checkIn:list", "nursing:checkIn:query"));
+            service.pageQuery("周", null);
+            verify(mapper).pageQuery("周", null, true);
+        }
+        finally
+        {
+            SecurityContextHolder.clearContext();
+        }
+    }
 
     @Test
     void contractSequenceIsUniqueAndResetsNextSecond()

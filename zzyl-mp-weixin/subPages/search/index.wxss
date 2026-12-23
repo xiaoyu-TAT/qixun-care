@@ -34,3 +34,9 @@
  page {
   background-color: var(--neutral-color-white) !important;
 }
+.no-matches.data-v-e87c614f {
+  margin-top: 60rpx;
+  font-size: 28rpx;
+  text-align: center;
+  color: var(--neutral-color-font);
+}

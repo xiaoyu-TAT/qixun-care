@@ -39,28 +39,33 @@
     </el-row>
 
     <el-table v-loading="loading" :data="rows">
-      <el-table-column label="序号" align="center" type="index" :index="rowNumber" width="68" />
-      <el-table-column label="房型名称" align="center" prop="name" min-width="120" show-overflow-tooltip />
-      <el-table-column label="床位数" align="center" prop="bedCount" width="85" />
-      <el-table-column label="床位费（元/月）" align="center" prop="price" min-width="132">
-        <template #default="{ row }">{{ row.price == null ? '—' : row.price.toFixed(2) }}</template>
-      </el-table-column>
-      <el-table-column label="图片" align="center" prop="photo" width="100">
-        <template #default="scope">
-          <image-preview v-if="scope.row.photo" :src="scope.row.photo" :width="50" :height="50" />
+      <el-table-column label="序号" align="center" type="index" :index="rowNumber" width="54" />
+      <el-table-column label="房型图片" align="center" prop="photo" width="140" class-name="small-padding">
+        <template #default="{ row }">
+          <image-preview v-if="row.photo" :src="row.photo" :alt="row.name" :width="125" :height="50" />
           <span v-else>—</span>
         </template>
       </el-table-column>
-      <el-table-column label="房型介绍" align="center" prop="introduction" min-width="140" show-overflow-tooltip />
-      <el-table-column label="状态" align="center" prop="status" width="85">
+      <el-table-column label="房型名称" align="center" prop="name" min-width="104" show-overflow-tooltip />
+      <el-table-column label="床位数" align="center" prop="bedCount" width="68" />
+      <el-table-column label="床位费（元/月）" align="center" prop="price" width="126">
+        <template #default="{ row }">{{ row.price == null ? '—' : row.price.toFixed(2) }}</template>
+      </el-table-column>
+      <el-table-column label="房型介绍" prop="introduction" min-width="166" class-name="small-padding" show-overflow-tooltip>
+        <template #default="{ row }"><div class="description">{{ row.introduction || '—' }}</div></template>
+      </el-table-column>
+      <el-table-column label="状态" align="center" prop="status" width="68">
         <template #default="scope">
           <dict-tag :options="statusOptions" :value="scope.row.status"/>
         </template>
       </el-table-column>
-      <el-table-column label="创建时间" align="center" prop="createTime" width="178">
-        <template #default="{ row }">{{ parseTime(row.createTime, '{y}-{m}-{d} {h}:{i}:{s}') }}</template>
+      <el-table-column label="创建时间" align="center" prop="createTime" width="108">
+        <template #default="{ row }">
+          <div>{{ parseTime(row.createTime, '{y}-{m}-{d}') }}</div>
+          <span>{{ parseTime(row.createTime, '{h}:{i}:{s}') }}</span>
+        </template>
       </el-table-column>
-      <el-table-column label="操作" width="230" fixed="right" align="center" class-name="small-padding fixed-width">
+      <el-table-column label="操作" width="190" fixed="right" align="center" class-name="small-padding fixed-width">
         <template #default="scope">
           <el-button link type="primary" icon="Edit" @click="showEditor(scope.row.id)" v-hasPermi="['elder:roomType:edit']">修改</el-button>
           <el-button link :type="Number(scope.row.status) === 1 ? 'warning' : 'success'"
@@ -143,3 +148,14 @@ const {
   remove: delRoomType
 })
 </script>
+
+<style scoped>
+.description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  white-space: normal;
+  line-height: 20px;
+}
+</style>

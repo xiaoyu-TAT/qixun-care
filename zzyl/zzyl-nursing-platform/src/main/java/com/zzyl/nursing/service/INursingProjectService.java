@@ -21,6 +21,9 @@ public interface INursingProjectService extends IService<NursingProject>
      */
     public NursingProject selectNursingProjectById(Long id);
 
+    /** 家属端仅可查看当前启用的项目。 */
+    NursingProject selectEnabledProjectById(Long id);
+
     /**
      * 查询护理项目列表
      *

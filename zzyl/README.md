@@ -82,13 +82,13 @@
 
 启用云存储时，在本机 `.env` 设置 `ZZYL_OSS_ENABLED=true`、`ZZYL_OSS_BUCKET`、`ZZYL_OSS_REGION`、`ZZYL_OSS_ENDPOINT`（对应地域的 HTTPS 服务域名）以及 `ZZYL_OSS_ENV`（默认 `dev`）。在启动后端的进程环境中提供 `OSS_ACCESS_KEY_ID` 和 `OSS_ACCESS_KEY_SECRET`，再运行 `./dev.sh restart`。从 IDEA 启动时也要让运行配置能读取这两个环境变量。密钥不要写入源码、前端或可提交的运行配置。
 
-[zzyl-oss](zzyl-oss/) 使用私有对象。对象名形如 `zzyl/dev/nursing-project/2026/12/<随机标识>.png`。业务目录包括 `nursing-project`、`room-type`、`elder-photo`、`identity`、`contract` 和 `health-report`。每个环境要保持桶和前缀稳定。启用 OSS 后仍可访问原有本地附件。云端上传失败会提示错误，不会把失败的路径写入业务数据。
+[zzyl-oss](zzyl-oss/) 使用私有对象。对象名形如 `zzyl/dev/nursing-project/2026/12/<随机标识>.png`。业务目录包括 `nursing-project`、`room-type`、`elder-photo`、`identity`、`invoice`、`contract` 和 `health-report`。每个环境要保持桶和前缀稳定。启用 OSS 后仍可访问原有本地附件。云端上传失败会提示错误，不会把失败的路径写入业务数据。
 
 验证时在护理项目中上传一张测试图片，保存后刷新并重新打开修改弹窗，检查列表和表单都能显示图片。移除表单引用不会自动删除已上传的文件。
 
 ## 数据库升级
 
-**首次启动空库时，Compose 会按顺序执行全部脚本，无需手动导入。** 已有库请先备份，从下表中找出缺少的脚本并按编号执行。系统表和 Quartz 初始化脚本包含删表语句，请勿在已有库中重复执行。
+**首次启动空库时，Compose 会依次执行挂载的初始化脚本至 20。** 已有库请先备份，从下表中找出缺少的脚本并按编号执行。系统表和 Quartz 初始化脚本包含删表语句，请勿在已有库中重复执行。
 
 | 顺序 | 脚本 | 升级后检查 |
 | --- | --- | --- |
@@ -100,6 +100,8 @@
 | 15 | [家属与预约](sql/15-family-member.sql) | 已有 `family_member`、`reservation` 两张表 |
 | 16–20 | [智能监测与家属健康数据](iot.md#启动与数据库) | 设备管理、历史上报、智能床位、报警和会员绑定 |
 | 21 | [家属手机号允许为空](sql/21-member-phone-optional.sql) | 仅旧版家属表需要，按[会员升级说明](miniapp.md#数据库准备)核对 `family_member.phone` 允许为空 |
+| 22 | [本机房型与服务目录](sql/22-care-catalog.sql) | 可选，在 09 之后按[本机图片导入](#本机图片导入)执行，需要本机素材 |
+| 23 | [入住发票引用](sql/23-check-in-invoice.sql) | 旧库在启动新后端前执行，检查 `check_in_config.invoice_image` 允许为空。新库已包含在 08 中，不依赖 22 |
 
 本机开发库可在数据库客户端执行对应文件，或通过 Compose 导入。以下示例为已升级到 13 的开发库添加健康评估，并查询表名和三项菜单权限。
 
@@ -137,7 +139,39 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 
 在[入住办理](http://127.0.0.1:5173/enterQuit/checkIn)中可按姓名或完整身份证号查询，列表只显示当前在住记录和脱敏证件号。本地验证请使用虚构资料和测试附件。配置一个已启用的等级和一张可入住的空床后，即可发起申请。合同编号按 HT、十四位时间、四位秒内序号组成。五张表在同一事务内写入，文件上传在办理前完成。
 
-普通角色按需分配列表、发起、详情三项权限。详情内含完整个人信息，查看已入住床位的住户详情也需要该权限。签约后可从详情核对本次入住的收费和合同，或在床位预览核对占用状态。
+普通角色按需分配列表、发起、详情三项权限。只有具备详情权限时，列表才会查询老人头像。详情内含完整个人信息，查看已入住床位的住户详情也需要该权限。签约后可从详情核对本次入住的收费和合同，或在床位预览核对占用状态。
+
+### 本机图片导入
+
+如需丰富 09 生成的开发库，请先备份数据库，确认 `../Picture/09_素材` 下有“房型图片”和“服务项目图片”。在 `zzyl/` 使用 Python 3.9 及以上版本运行[准备脚本](bin/prepare-care.py)。脚本将原图放入本地附件目录，另将“执行记录”中的同名 JPG 用作[小程序详情大图](miniapp.md#访客浏览护理服务)。如已自定义 `ZZYL_ATTACH_DIR`，请先将其导出为与后端一致的目录。
+
+```sh
+./dev.sh status
+python3 bin/prepare-care.py > .local/care-catalog.sql &&
+  docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < .local/care-catalog.sql
+```
+
+准备脚本在 SQL 开头提供本机图片引用，直接执行 22 文件会缺少图片映射。导入只补齐初始目录、未建房间和新增计划，已有定价、已上传的图片及住户资料会保留。默认命令不会导入住户、证件、合同或发票。图片和生成的 SQL 均留在本机。
+
+在原始 09 数据上执行后，应有 10 种房型、12 个护理项目、12 间房、23 张床、6 份计划和 6 个等级。复查房型设置、护理项目和小程序首页。若选项仍是旧值，等待最多 5 分钟再刷新，或在本机清除对应的选项和房价缓存。
+
+```sh
+docker compose exec -T redis redis-cli DEL zzyl:nursingProject:all zzyl:nursingPlan:all zzyl:nursingLevel:all zzyl:room:price
+```
+
+#### 本机入住附件
+
+先执行 23，确认开发库中已有在住记录和生效合同。入住详情中，基本信息按人像面、国徽面显示证件，入住配置显示本次入住的发票。发票只允许有 `nursing:checkIn:query` 权限的用户读取，不提供通用上传入口。无附件时隐藏对应项。
+
+仅使用开发库的虚构档案和配套素材。在 `.local/check-in.txt` 每行写一个素材序号、一个空格和对应合同编号（HT 加 18 位数字）。序号按“身份证背面”文件名的数字填写，对应同号“票据详情”，所有人共用无序号的国徽面。请按档案核对编号，避免按列表顺序分配。
+
+```sh
+umask 077
+python3 bin/prepare-care.py --check-in .local/check-in.txt > .local/check-in.sql &&
+  docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < .local/check-in.sql
+```
+
+此命令只补充在住记录中为空的证件和发票引用，缺少同号发票时保留空值。它不会调整费用、合同状态或创建缴费记录。请在入住办理和床位预览中打开同一份入住详情，检查图片与档案的对应关系。对应表、生成的 SQL 和附件均留在本机。
 
 ## 护理项目查询与代码生成
 

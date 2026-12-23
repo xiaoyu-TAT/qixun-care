@@ -1,24 +1,31 @@
 package com.zzyl.security;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import javax.servlet.Filter;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.pagehelper.Page;
+import com.github.pagehelper.PageHelper;
 import com.zzyl.common.exception.ServiceException;
 import com.zzyl.framework.security.filter.JwtAuthenticationTokenFilter;
 import com.zzyl.nursing.member.FamilyMemberController;
+import com.zzyl.nursing.member.MemberProjectController;
 import com.zzyl.nursing.member.MemberRoomTypeController;
 import com.zzyl.nursing.domain.FamilyMember;
+import com.zzyl.nursing.domain.NursingProject;
 import com.zzyl.nursing.domain.RoomType;
 import com.zzyl.nursing.mapper.FamilyMemberMapper;
 import com.zzyl.nursing.service.FacilityService;
 import com.zzyl.nursing.service.FamilyMemberService;
+import com.zzyl.nursing.service.INursingProjectService;
 import com.zzyl.nursing.service.MemberTokenService;
 import com.zzyl.nursing.wechat.WechatService;
 import com.zzyl.oss.AttachmentStorage;
@@ -51,6 +58,8 @@ class MemberSecurityTest
     private static final String PHONE = "/member/user/phone";
     private static final String COUNT = "/member/reservation/cancelled-count";
     private static final String ROOMS = "/member/roomTypes";
+    private static final String PROJECTS = "/member/orders/project/";
+    private static final String PROJECT_FILE = "2026/01/" + "0".repeat(32) + ".png";
     private static final String BODY = "{\"code\":\"wx-code\"}";
     private static final String PHONE_BODY = "{\"phoneCode\":\"phone-code\",\"memberId\":31,"
         + "\"openId\":\"other\",\"phone\":\"00000000002\"}";
@@ -59,7 +68,7 @@ class MemberSecurityTest
     @EnableWebMvc
     @EnableWebSecurity
     @Import({ MemberSecurityConfig.class, MemberTokenService.class, FamilyMemberController.class,
-        MemberRoomTypeController.class, FamilyMemberService.class })
+        MemberRoomTypeController.class, MemberProjectController.class, FamilyMemberService.class })
     @MockBean(JwtAuthenticationTokenFilter.class)
     static class Config
     {
@@ -73,6 +82,7 @@ class MemberSecurityTest
     @MockBean private WechatService wechat;
     @MockBean private FamilyMemberMapper members;
     @MockBean private FacilityService facilities;
+    @MockBean private INursingProjectService projects;
     @MockBean private AttachmentStorage storage;
     private MockMvc mvc;
 
@@ -217,6 +227,123 @@ class MemberSecurityTest
         mvc.perform(post(PHONE).servletPath(PHONE).header("Authorization", tokens.issue(member))
                 .contentType(MediaType.APPLICATION_JSON).content(PHONE_BODY))
             .andExpect(jsonPath("$.code").value(500)).andExpect(jsonPath("$.msg").value(message));
+    }
+
+    @Test
+    void guestSearchesEnabledProjectsWithPaginationAndPublicFieldsOnly() throws Exception
+    {
+        NursingProject item = new NursingProject();
+        item.setId(8L);
+        item.setName("协助进餐");
+        item.setPrice(new BigDecimal("12.50"));
+        item.setUnit("次");
+        item.setNursingRequirement("餐后清理餐具。");
+        item.setStatus(1);
+        item.setRemark("内部交班记录");
+        item.setImage("/common/attachments/local/nursing-project/" + PROJECT_FILE);
+        when(projects.selectNursingProjectList(argThat(q -> "进餐".equals(q.getName()) && q.getStatus() == 1)))
+            .thenAnswer(invocation -> {
+                Page<NursingProject> page = PageHelper.getLocalPage();
+                assertEquals(2, page.getPageNum());
+                assertEquals(1, page.getPageSize());
+                page.add(item);
+                page.setTotal(3);
+                return page;
+            });
+        String list = PROJECTS + "page";
+        String image = "http://localhost" + PROJECTS + "8/image";
+        try
+        {
+            mvc.perform(get(list).servletPath(list).param("pageNum", "2").param("pageSize", "1")
+                    .param("name", " 进餐 ").param("status", "0"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.total").value(3)).andExpect(jsonPath("$.pages").value(3))
+                .andExpect(jsonPath("$.rows[0].name").value("协助进餐"))
+                .andExpect(jsonPath("$.rows[0].price").value(12.50)).andExpect(jsonPath("$.rows[0].unit").value("次"))
+                .andExpect(jsonPath("$.rows[0].nursingRequirement").value("餐后清理餐具。"))
+                .andExpect(jsonPath("$.rows[0].image").value(image))
+                .andExpect(jsonPath("$.rows[0].status").doesNotExist())
+                .andExpect(jsonPath("$.rows[0].remark").doesNotExist());
+        }
+        finally
+        {
+            PageHelper.clearPage();
+        }
+    }
+
+    @Test
+    void onlyEnabledProjectsWithValidProjectImagesArePublic() throws Exception
+    {
+        NursingProject item = new NursingProject();
+        item.setId(8L);
+        item.setStatus(1);
+        item.setName("晨间清洁");
+        item.setCreateBy("admin");
+        String file = PROJECT_FILE;
+        item.setImage("/common/attachments/local/nursing-project/" + file);
+        when(storage.projectDetailImage(item.getImage())).thenReturn(item.getImage().replace(".png", ".jpg"));
+        when(projects.selectEnabledProjectById(8L)).thenReturn(item);
+        String detail = PROJECTS + "8";
+        String image = detail + "/image";
+        mvc.perform(get(detail).servletPath(detail))
+            .andExpect(jsonPath("$.data.id").value(8)).andExpect(jsonPath("$.data.canOrder").value(false))
+            .andExpect(jsonPath("$.data.image").value("http://localhost" + image + "?detail=true"))
+            .andExpect(jsonPath("$.data.createBy").doesNotExist());
+        mvc.perform(get(image).servletPath(image))
+            .andExpect(status().isOk()).andExpect(content().contentType("image/png"));
+        mvc.perform(get(image).servletPath(image).param("detail", "true"))
+            .andExpect(status().isOk()).andExpect(content().contentType("image/jpeg"));
+        for (String category : List.of("identity", "invoice"))
+        {
+            item.setImage("/common/attachments/local/" + category + "/" + file);
+            mvc.perform(get(detail).servletPath(detail)).andExpect(jsonPath("$.data.image").value(""));
+            mvc.perform(get(image).servletPath(image).param("detail", "true")).andExpect(status().isNotFound());
+        }
+        when(projects.selectEnabledProjectById(8L)).thenReturn(null);
+        mvc.perform(get(detail).servletPath(detail))
+            .andExpect(jsonPath("$.code").value(404)).andExpect(jsonPath("$.data").doesNotExist());
+        mvc.perform(get(image).servletPath(image)).andExpect(status().isNotFound());
+        verify(storage).read(eq("local"), eq("nursing-project/" + file), any());
+        verify(storage).projectDetailImage("/common/attachments/local/nursing-project/" + file);
+        verify(storage).read(eq("local"), eq("nursing-project/" + file.replace(".png", ".jpg")), any());
+        verifyNoMoreInteractions(storage);
+    }
+
+    @Test
+    void unavailableImageStorageReturnsNoInternalDetails() throws Exception
+    {
+        NursingProject item = new NursingProject();
+        item.setId(8L);
+        item.setImage("/common/attachments/oss/nursing-project/" + PROJECT_FILE.replace(".png", ".jpg"));
+        when(projects.selectEnabledProjectById(8L)).thenReturn(item);
+        doThrow(new ServiceException("内部错误详情")).when(storage).read(eq("oss"), anyString(), any());
+        String image = PROJECTS + "8/image";
+        mvc.perform(get(image).servletPath(image)).andExpect(status().isInternalServerError())
+            .andExpect(content().string(""));
+    }
+
+    @Test
+    void invalidPagesAndDependencyErrorsDoNotRevealInternals() throws Exception
+    {
+        String list = PROJECTS + "page";
+        mvc.perform(get(list).servletPath(list).param("pageNum", "0")).andExpect(jsonPath("$.code").value(400));
+        mvc.perform(get(list).servletPath(list).param("pageSize", "abc")).andExpect(jsonPath("$.code").value(400));
+        verifyNoInteractions(projects);
+        when(projects.selectEnabledProjectById(8L)).thenThrow(new IllegalStateException("内部错误详情"));
+        String detail = PROJECTS + "8";
+        mvc.perform(get(detail).servletPath(detail)).andExpect(jsonPath("$.code").value(500))
+            .andExpect(jsonPath("$.msg").value("服务暂时不可用，请稍后重试。若问题持续，请联系管理员。"));
+    }
+
+    @Test
+    void guestCannotOrderOrAccessOtherOrderRoutes() throws Exception
+    {
+        for (String path : List.of("/member/orders", "/member/orders/check", PROJECTS + "8"))
+        {
+            mvc.perform(post(path).servletPath(path)).andExpect(status().isUnauthorized());
+        }
+        String path = PROJECTS + "manage";
+        mvc.perform(get(path).servletPath(path)).andExpect(status().isUnauthorized());
     }
 
     @Test

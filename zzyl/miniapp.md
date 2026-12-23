@@ -33,6 +33,17 @@ docker exec -i zzyl-deploy-mysql-1 sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "
 docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < sql/21-member-phone-optional.sql
 ```
 
+## 访客浏览护理服务
+
+在小程序打开“护理服务”，无需登录即可浏览和搜索已启用的护理项目。列表和详情均只展示项目编号、名称、价格、计价单位、护理要求和图片。详情另有 `canOrder: false`，表示当前仅开放浏览。此版本未实现订单提交和支付。可按[本机图片导入](README.md#本机图片导入)准备目录，运行 `node --test bin/test-mini-catalog.cjs` 验证分页、搜索、缺图和错误处理。
+
+| 请求 | 核对内容 |
+| --- | --- |
+| `GET /member/orders/project/page?name=进餐&pageNum=1&pageSize=10` | 名称支持模糊搜索，省略名称可查全部启用项目。页码从 1 开始，每页 1 至 100 条，默认 10 条。响应含 `rows`、`total`、`pages`。 |
+| `GET /member/orders/project/{id}` | 使用列表里的编号查看 `data`。停用或不存在的项目返回业务码 404。 |
+| `GET /member/orders/project/{id}/image` | 使用 `image` 中的完整地址查看配图。未配置有效的护理项目图片时 `image` 为空字符串。停用项目或图片路径不符合项目目录规则时返回 HTTP 404。 |
+| `GET /member/orders/project/{id}/image?detail=true` | 详情页的 `image` 自带该参数。本地 `nursing-project` 目录下有与列表图同名的 `.jpg` 时展示这张大图，否则沿用列表原图。云端图片始终使用原图。 |
+
 ## 验证登录
 
 1. 首页调用 `GET /member/roomTypes?status=1`。无须登录即可查看启用房型，图片接口只提供关联的房型图片。

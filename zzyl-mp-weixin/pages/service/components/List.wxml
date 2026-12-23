@@ -1,1 +1,24 @@
-<view><view class="main"><view><scroll-view scroll-y="true"><view class="timeList"><view wx:for="{{a}}" wx:for-item="item" wx:key="f" class="boxRadius item" catchtap="{{item.g}}"><view class="head"><image src="{{item.a}}"></image></view><view class="itemCon"><view class="tit">{{item.b}}</view><view class="con">{{item.c}}</view><view class="info"><text class="font-col">￥</text><text class="font-col font-size">{{item.d}}</text><text>/{{item.e}}</text></view></view></view></view><view wx:if="{{b}}"><uni-load-more wx:if="{{c}}" u-i="12d62ca7-0" bind:__l="__l" u-p="{{c}}"/></view></scroll-view></view><view wx:if="{{d}}"><empty-page wx:if="{{e}}" u-i="12d62ca7-1" bind:__l="__l" u-p="{{e}}"/></view></view></view>
+<view class="main">
+  <view class="timeList">
+    <view wx:for="{{a}}" wx:key="f" class="boxRadius item" catchtap="{{item.g}}">
+      <view class="head">
+        <image wx:if="{{item.a}}" mode="aspectFill" lazy-load src="{{item.a}}" binderror="{{item.failed}}" />
+        <image wx:else class="service-logo" mode="aspectFit" src="/static/logo.png" />
+      </view>
+      <view class="itemCon">
+        <view class="tit">{{item.b}}</view>
+        <view class="con">{{item.c}}</view>
+        <view class="info" wx:if="{{item.d}}">
+          <text class="font-col">￥</text><text class="font-col font-size">{{item.d}}</text><text wx:if="{{item.e}}">/{{item.e}}</text>
+        </view>
+        <view wx:else class="info">费用请咨询护理站</view>
+      </view>
+    </view>
+  </view>
+  <view wx:if="{{b}}" bindtap="{{load}}">
+    <uni-load-more wx:if="{{c}}" u-i="12d62ca7-0" bind:__l="__l" u-p="{{c}}"/>
+  </view>
+  <view wx:if="{{d}}">
+    <empty-page wx:if="{{e}}" u-i="12d62ca7-1" bind:__l="__l" u-p="{{e}}"/>
+  </view>
+</view>

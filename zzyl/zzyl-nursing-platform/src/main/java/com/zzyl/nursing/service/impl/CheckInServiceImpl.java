@@ -16,6 +16,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zzyl.common.exception.ServiceException;
+import com.zzyl.common.utils.SecurityUtils;
 import com.zzyl.nursing.domain.Bed;
 import com.zzyl.nursing.domain.CheckIn;
 import com.zzyl.nursing.domain.CheckInConfig;
@@ -57,7 +58,8 @@ public class CheckInServiceImpl implements ICheckInService
     @Override
     public List<CheckInListVo> pageQuery(String elderName, String idNumber)
     {
-        return mapper.pageQuery(elderName, idNumber);
+        // 头像和入住详情使用同一项查看权限，列表权限只允许查看脱敏信息。
+        return mapper.pageQuery(elderName, idNumber, SecurityUtils.hasPermi("nursing:checkIn:query"));
     }
 
     @Override

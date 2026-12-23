@@ -38,11 +38,18 @@
   width: calc(50% - 20rpx);
   padding: 0;
   margin: 10rpx 10rpx;
+  background-color: var(--neutral-color-white);
+  overflow: hidden;
 }
 .serviceBox.data-v-f6ccea2d .timeList image {
-  width: 336rpx;
+  display: block;
+  width: 100%;
   height: 300rpx;
-  border-radius: 24rpx;
+}
+.serviceBox.data-v-f6ccea2d .timeList image.service-logo {
+  padding: 80rpx;
+  box-sizing: border-box;
+  background: #fff6ef;
 }
 .serviceBox.data-v-f6ccea2d .uni-load-more {
   bottom: 120rpx;
@@ -97,11 +104,11 @@
 .serviceBox.data-v-f6ccea2d .itemCon {
   background-color: var(--neutral-color-white);
   border-radius: 24rpx;
-  margin-top: -40rpx;
   padding: 20rpx;
 }
 .serviceBox.data-v-f6ccea2d .itemCon .con {
-  -webkit-line-clamp: 1;
+  -webkit-line-clamp: 2;
+  height: 64rpx;
 }
 .serviceBox.data-v-f6ccea2d .goodsDetail .detailCon {
   padding: 30rpx 20rpx;

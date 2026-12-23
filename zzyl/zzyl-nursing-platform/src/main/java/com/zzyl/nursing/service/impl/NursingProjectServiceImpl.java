@@ -43,6 +43,13 @@ public class NursingProjectServiceImpl extends ServiceImpl<NursingProjectMapper,
         return getById(id);
     }
 
+    @Override
+    public NursingProject selectEnabledProjectById(Long id)
+    {
+        NursingProject project = getById(id);
+        return project != null && Integer.valueOf(1).equals(project.getStatus()) ? project : null;
+    }
+
     /**
      * 查询护理项目列表
      *

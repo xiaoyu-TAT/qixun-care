@@ -18,6 +18,8 @@ public class CheckInConfigVo extends CheckInConfig
     private LocalDateTime endDate;
     @ApiModelProperty("床位编号")
     private String bedNumber;
+    @ApiModelProperty("入住费用发票图片引用")
+    private String invoiceImage;
 
     public LocalDateTime getStartDate() { return startDate; }
     public void setStartDate(LocalDateTime startDate) { this.startDate = startDate; }
@@ -27,4 +29,7 @@ public class CheckInConfigVo extends CheckInConfig
 
     public String getBedNumber() { return bedNumber; }
     public void setBedNumber(String bedNumber) { this.bedNumber = bedNumber; }
+
+    public String getInvoiceImage() { return invoiceImage; }
+    public void setInvoiceImage(String invoiceImage) { this.invoiceImage = invoiceImage; }
 }

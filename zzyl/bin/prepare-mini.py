@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""用仓库中的公开模板补齐小程序本机配置，不读取任何后端密钥。"""
+"""用公开模板补齐小程序本机配置，并从 Picture 导入可选的院区照片。"""
 
 import argparse
 import json
@@ -9,6 +9,24 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2] / "zzyl-mp-weixin"
 URLS = ("http://127.0.0.1:18080/member", "http://127.0.0.1:8081/member")
+SCENES = {"谈心": "conversation", "整体床铺": "housekeeping", "复建运动": "walking"}
+
+
+def prepare_scenes() -> None:
+    """只复制院区介绍用的三张场景图，保留已有本机图片。"""
+    source = ROOT.parent / "Picture" / "09_素材" / "素材图片（执行记录+身份证+发票）" / "执行记录"
+    folder = ROOT / "subPages/introduce/photos"
+    if not source.is_dir():
+        print("未找到 Picture 中的照护场景图，保留现有院区介绍。")
+        return
+    folder.mkdir(exist_ok=True)
+    for name, filename in SCENES.items():
+        photo = source / f"执行-{name}@4x.jpg"
+        target = folder / f"{filename}.jpg"
+        if photo.is_file() and not target.exists():
+            with target.open("xb") as output:
+                output.write(photo.read_bytes())
+            print(f"已导入 {target.relative_to(ROOT)}")
 
 
 def create_local(target: Path, content: str) -> None:
@@ -45,6 +63,7 @@ def main() -> None:
             settings["appid"] = app_id
         create_local(project, json.dumps(settings, ensure_ascii=False, indent=2) + "\n")
         create_local(env, script.replace(URLS[0], args.base_url))
+        prepare_scenes()
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     print(f"请用微信开发者工具导入 {ROOT}")

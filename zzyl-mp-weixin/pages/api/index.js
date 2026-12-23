@@ -2,7 +2,7 @@
 const utils_request = require("../../utils/request.js");
 const getHotHoust = (params) => utils_request.request({
   url: "/roomTypes",
-  method: "get",
+  method: "GET",
   params
 });
 exports.getHotHoust = getHotHoust;

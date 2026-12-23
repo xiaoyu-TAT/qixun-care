@@ -10,14 +10,16 @@ const _sfc_main = {
     }
   },
   setup(__props) {
+    const unavailable = common_vendor.reactive({});
     return (_ctx, _cache) => {
       return {
         a: common_vendor.f(__props.baseData, (item, index, i0) => {
           return {
-            a: item.photo,
+            a: unavailable[item.photo] ? "" : item.photo,
             b: common_vendor.t(item.name),
             c: common_vendor.t(item.introduction),
-            d: index
+            d: item.id,
+            failed: common_vendor.o(() => { unavailable[item.photo] = true; }, index)
           };
         })
       };

@@ -1,6 +1,5 @@
 "use strict";
 const common_vendor = require("./common/vendor.js");
-const utils_index = require("./utils/index.js");
 if (!Array) {
   const _easycom_uni_popup2 = common_vendor.resolveComponent("uni-popup");
   _easycom_uni_popup2();
@@ -16,16 +15,12 @@ const _sfc_main = {
     const closePopup = () => {
       popup.value.close();
     };
-    const call = () => {
-      utils_index.tostTip("该功能对接第三方，暂未实现");
-    };
     expose({
       popup
     });
     return (_ctx, _cache) => {
       return {
         a: common_vendor.o(closePopup),
-        b: common_vendor.o(call),
         c: common_vendor.sr(popup, "0d50fd94-0", {
           "k": "popup"
         }),

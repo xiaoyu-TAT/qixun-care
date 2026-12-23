@@ -25,8 +25,10 @@ const _sfc_main = {
     const routes = getCurrentPages();
     const curRoute = routes[routes.length - 1].route;
     const baseData = common_vendor.ref({});
+    const imageFailed = common_vendor.ref(false);
     const formData = common_vendor.ref({});
     const netStatus = common_vendor.ref(true);
+    const offShelf = common_vendor.ref(false);
     const goodsId = common_vendor.ref(null);
     const isClick = common_vendor.ref(false);
     const familyPopup = common_vendor.ref(null);
@@ -79,23 +81,20 @@ const _sfc_main = {
       ispicView.value = false;
     };
     const getData = async () => {
-      await pages_api_service.goodsDetail(goodsId.value).then((res) => {
-        if (res.code === 200) {
-          const {
-            data
-          } = res;
-          baseData.value = data;
-          store.commit("user/setGoodsData", baseData.value);
-          netStatus.value = true;
+      try {
+        const res = await pages_api_service.goodsDetail(goodsId.value);
+        offShelf.value = res.code === 404;
+        if (res.code !== 200 || !res.data) {
+          netStatus.value = false;
+          return;
         }
-      }).catch((err) => {
-        common_vendor.index.showToast({
-          title: err.msg,
-          duration: 1e3,
-          icon: "none"
-        });
+        baseData.value = res.data;
+        store.commit("user/setGoodsData", baseData.value);
+        imageFailed.value = false;
+        netStatus.value = true;
+      } catch {
         netStatus.value = false;
-      });
+      }
     };
     const handleToRefresh = () => {
       getData();
@@ -180,6 +179,11 @@ const _sfc_main = {
       formData.value.elderId = val.elderId;
     };
     const handleToLink = () => {
+      const previous = routes[routes.length - 2];
+      if (previous && previous.route === "pages/service/index") {
+        common_vendor.index.navigateBack();
+        return;
+      }
       common_vendor.index.reLaunch({
         url: `/pages/service/index`
       });
@@ -187,16 +191,21 @@ const _sfc_main = {
     return (_ctx, _cache) => {
       return common_vendor.e({
         a: common_vendor.p({
-          title: "商品详情",
+          title: "服务详情",
           isShowBack: true,
           handleToLink
         }),
-        b: netStatus.value
+        b: netStatus.value,
+        ready: !!baseData.value.id,
+        offShelf: offShelf.value,
+        backToList: common_vendor.o(handleToLink),
+        canOrder: netStatus.value && !!baseData.value.id && baseData.value.canOrder !== false
       }, netStatus.value ? common_vendor.e({
-        c: baseData.value.image,
+        c: imageFailed.value ? "" : baseData.value.image,
+        imageError: common_vendor.o(() => { imageFailed.value = true; }),
         d: common_vendor.t(baseData.value.name),
         e: common_vendor.t(baseData.value.nursingRequirement),
-        f: common_vendor.t(common_vendor.unref(utils_index.decimalsReplenish)(baseData.value.price)),
+        f: baseData.value.price == null ? "" : common_vendor.t(utils_index.decimalsReplenish(baseData.value.price)),
         g: common_vendor.t(baseData.value.unit),
         h: formData.value.name
       }, formData.value.name ? {

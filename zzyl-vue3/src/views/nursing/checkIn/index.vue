@@ -18,7 +18,16 @@
     </el-row>
     <el-table v-loading="loading" :data="rows" empty-text="暂无符合条件的在住记录">
       <el-table-column type="index" label="序号" :index="rowNumber" width="65" align="center" />
-      <el-table-column label="老人姓名" prop="elderName" min-width="106" show-overflow-tooltip />
+      <el-table-column label="老人姓名" prop="elderName" min-width="142" show-overflow-tooltip>
+        <template #default="{ row }">
+          <template v-if="canViewPortrait">
+            <image-preview v-if="row.image" class="portrait" :src="row.image"
+              :alt="row.elderName + '的照片'" :width="38" :height="38" />
+            <el-avatar v-else :size="38" class="portrait initial" aria-hidden="true">{{ row.elderName?.[0] }}</el-avatar>
+          </template>
+          {{ row.elderName }}
+        </template>
+      </el-table-column>
       <el-table-column label="身份证号" prop="elderIdCardNo" min-width="185" />
       <el-table-column label="入住床位" prop="bedNumber" min-width="105" show-overflow-tooltip />
       <el-table-column label="护理等级" prop="nursingLevelName" min-width="110" show-overflow-tooltip />
@@ -43,12 +52,14 @@
 </template>
 
 <script setup name="CheckIn">
-import { onActivated, onDeactivated, reactive, ref } from 'vue'
+import { computed, onActivated, onDeactivated, reactive, ref } from 'vue'
 import { listCheckIn } from '@/api/nursing/checkIn'
+import { checkPermi } from '@/utils/permission'
 import CheckInApply from './CheckInApply.vue'
 import CheckInDetail from './CheckInDetail.vue'
 
 const applying = ref(false)
+const canViewPortrait = computed(() => checkPermi(['nursing:checkIn:query']))
 const detail = ref()
 const search = ref()
 const showSearch = ref(true)
@@ -98,5 +109,7 @@ onDeactivated(() => {
 </script>
 
 <style scoped>
+.portrait { border-radius: 50%; vertical-align: middle; margin-right: 8px; box-shadow: none; }
+.initial { background: var(--el-color-primary-light-9); color: var(--el-color-primary-dark-2); }
 .end-time { color: var(--el-text-color-secondary); font-size: 13px; }
 </style>

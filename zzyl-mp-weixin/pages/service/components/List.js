@@ -22,22 +22,20 @@ const _sfc_main = {
       type: String,
       default: "noMore"
     },
+    loadMore: Function,
     loading: {
       type: Boolean,
       default: false
     }
   },
-  emits: ["handleOpen", "onReachBottom"],
-  setup(__props, { emit }) {
-    const emptyInfo = common_vendor.ref("暂无相关内容哦～");
+  setup(__props) {
+    const emptyInfo = common_vendor.ref("暂无匹配的护理服务，请换个关键词。");
+    const unavailable = common_vendor.reactive({});
     const contentText = common_vendor.ref({
       // 加载状态说明
-      contentdown: "上拉加载更多",
+      contentdown: "点击或上拉加载更多",
       contentrefresh: "努力加载中...",
       contentnomore: "- 没有更多了 -"
-    });
-    common_vendor.onReachBottom(() => {
-      emit("onReachBottom");
     });
     const handleDetail = (id) => {
       common_vendor.index.navigateTo({
@@ -48,17 +46,19 @@ const _sfc_main = {
       return common_vendor.e({
         a: common_vendor.f(__props.itemData, (item, index, i0) => {
           return {
-            a: item.image,
+            a: unavailable[item.image] ? "" : item.image,
             b: common_vendor.t(item.name),
             c: common_vendor.t(item.nursingRequirement),
-            d: common_vendor.t(common_vendor.unref(utils_index.decimalsReplenish)(item.price)),
+            d: item.price == null ? "" : common_vendor.t(utils_index.decimalsReplenish(item.price)),
             e: common_vendor.t(item.unit),
-            f: index,
-            g: common_vendor.o(($event) => handleDetail(item.id), index)
+            f: item.id,
+            g: common_vendor.o(($event) => handleDetail(item.id), index),
+            failed: common_vendor.o(() => { unavailable[item.image] = true; }, index)
           };
         }),
         b: __props.itemData.length > 6
       }, __props.itemData.length > 6 ? {
+        load: common_vendor.o(__props.loadMore),
         c: common_vendor.p({
           status: __props.moreStatus,
           ["content-text"]: contentText.value

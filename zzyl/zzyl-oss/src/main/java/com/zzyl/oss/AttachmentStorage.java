@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URLConnection;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Set;
@@ -61,6 +62,19 @@ public class AttachmentStorage
             Files.copy(in, destination);
             return AttachmentPaths.ROOT + "local/" + key;
         }
+    }
+
+    /** 本地护理项目可在同目录配套存放同名 JPG 详情图。 */
+    public String projectDetailImage(String path)
+    {
+        String local = AttachmentPaths.ROOT + "local/";
+        if (!path.startsWith(local) || !path.matches(AttachmentPaths.PROJECT))
+        {
+            return path;
+        }
+        String photo = path.substring(0, path.lastIndexOf('.')) + ".jpg";
+        Path file = root.resolve(photo.substring(local.length()));
+        return Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) ? photo : path;
     }
 
     public void read(String storage, String key, OutputStream output) throws Exception

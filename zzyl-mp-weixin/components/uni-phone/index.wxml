@@ -1,1 +1,14 @@
-<view class="container phoneCon"><uni-popup u-s="{{['d']}}" u-r="popup" class="popupBox r" bindchange="{{d}}" u-i="0d50fd94-0" bind:__l="__l"><view class="popup-content"><view class="phone"><view>感谢您的关注</view><view>电话咨询暂未开通</view></view><view class="phoneFoot"><view class="closePopup" bindtap="{{a}}">取消</view><view bindtap="{{b}}">呼叫</view></view></view></uni-popup></view>
+<view class="container phoneCon">
+  <uni-popup u-s="{{['d']}}" u-r="popup" class="popupBox r" bindchange="{{d}}" u-i="0d50fd94-0" bind:__l="__l">
+    <view class="popup-content">
+      <view class="phone">
+        <view>来院咨询 · 接待时间</view>
+        <view>08:00 – 18:00</view>
+        <text>参观前请在首页选择“参观预约”。如需调整在住长者的护理安排，请联系楼层护理站。</text>
+      </view>
+      <view class="phoneFoot">
+        <view bindtap="{{a}}">知道了</view>
+      </view>
+    </view>
+  </uni-popup>
+</view>

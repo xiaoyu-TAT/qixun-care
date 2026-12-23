@@ -41,7 +41,7 @@ const _sfc_main = {
     const capsuleTop = common_vendor.ref();
     const capsuleBottom = common_vendor.ref();
     const all = common_vendor.ref();
-    const searchVal = common_vendor.ref(props.name);
+    const searchVal = common_vendor.ref(props.params.name || "");
     const capsuleHeight = common_vendor.ref();
     common_vendor.onLoad(() => {
       common_vendor.index.getSystemInfo({
@@ -56,12 +56,12 @@ const _sfc_main = {
     });
     common_vendor.onShow(() => {
       if (props.params !== void 0) {
-        searchVal.value = props.params.name;
+        searchVal.value = props.params.name || "";
       }
     });
     const handleSearch = () => {
       common_vendor.index.redirectTo({
-        url: `/subPages/search/index?name=${searchVal.value}`
+        url: `/subPages/search/index?name=${encodeURIComponent(searchVal.value)}`
       });
     };
     const handleTo = () => {
