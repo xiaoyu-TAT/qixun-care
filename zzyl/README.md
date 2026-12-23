@@ -43,18 +43,28 @@
 | --- | --- | --- |
 | Vue 3.4.31 | [登录页](http://127.0.0.1:5173/login) | Vite 5、Element Plus、Pinia，开发代理会移除 `/dev-api` 前缀 |
 | Spring Boot 2.5.15 | [后端首页](http://127.0.0.1:8081/) | JDK 17 运行，Maven 以 Java 11 为编译目标 |
-| Swagger | [示例接口](http://127.0.0.1:5173/dev-api/swagger-ui/index.html) | 当前初始框架展示了带 Swagger 注解的示例接口 |
+| Knife4j 3.0.3 | [直接访问后端](http://127.0.0.1:8081/doc.html) · [经 Vite 访问](http://127.0.0.1:5173/dev-api/doc.html) | 管理端入口为“系统工具 → 系统接口”，保留 [Swagger UI](http://127.0.0.1:5173/dev-api/swagger-ui/index.html) |
 | MySQL 8.4 | `127.0.0.1:13307` | 库名和用户名均为 `zzyl`，密码见 `.env` 的 `ZZYL_DB_PASSWORD` |
 | Redis 6 | `127.0.0.1:16380` | DB 0，密码见 `ZZYL_REDIS_PASSWORD` |
 | Druid | [数据源监控](http://127.0.0.1:5173/dev-api/druid/login.html) | 用户名 `zzyl`，密码见 `ZZYL_DRUID_PASSWORD` |
 
 若端口已占用，先停止本项目，再在同一个终端中用环境变量指定端口，例如 `ZZYL_API_PORT=8082 VITE_PORT=5174 ./dev.sh start`。一键启动会同步设置前端代理。单独运行 Vite 时见[前端配置说明](../zzyl-vue3/README.md)。
 
+### 在 Knife4j 中查看护理接口
+
+1. 在 IDEA 重新加载 Maven 项目并启动后端。只查看文档时可直接打开 [Knife4j](http://127.0.0.1:8081/doc.html)。通过管理端访问还需要启动前端。
+2. 展开“护理项目管理”，选择“分页查询护理项目列表”。`pageNum` 和 `pageSize` 控制分页，`rows` 是本页记录，`total` 是匹配总数。详情接口的单条记录在 `data` 中。
+3. 在线调试业务接口前，先正常登录，再在 Knife4j 的 Authorize 中为 `Authorization` 设置本次登录的 `Bearer <令牌>`。仍需具备相应业务权限。结束后清除授权，避免在导出文件和截图中保留令牌。
+
+[SwaggerConfig](zzyl-admin/src/main/java/com/zzyl/web/core/config/SwaggerConfig.java) 只收录带 `@ApiOperation` 的接口。直连后端使用 `/nursing/project/list`，开发代理通过 `X-Forwarded-Prefix` 告知文档加上 `/dev-api`。新增接口可参照 [护理项目控制器](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/controller/NursingProjectController.java)。
+
 ## 项目结构和数据
 
 - `zzyl-admin` 是启动入口，包含控制器和 [Spring 配置](zzyl-admin/src/main/resources/application.yml)。[数据库配置](zzyl-admin/src/main/resources/application-druid.yml) 使用本机独立账号。
 - `zzyl-common` 提供公共类，`zzyl-framework` 负责框架配置与鉴权，`zzyl-system` 提供系统业务和 MyBatis 映射。
-- `zzyl-generator` 提供代码生成，默认生成包为 `com.zzyl.system`，前端模板为 Vue 3 Element Plus。`zzyl-quartz` 提供定时任务。
+- `zzyl-generator` 的默认包为 `com.zzyl.nursing`，模块名为 `nursing`。生成器支持 Lombok、Swagger 注解和 MyBatis-Plus 3.5.2。新导入的 `int`、`tinyint` 默认使用 `Integer`，`int unsigned` 和 `bigint` 使用 `Long`。
+- 生成器将 `date` 映射为 `LocalDate`，将表示一天内时刻的 `time` 映射为 `LocalTime`，将 `datetime` 和 `timestamp` 映射为 `LocalDateTime`。例如生日只选日期，探访时刻只选时分秒。若用 `time` 存储负时长或超过一天的时长，请另行处理。已有配置和基类的 `Date` 字段仍可使用，已导入的表可在生成器的字段信息中核对 Java 类型后预览。
+- 护理项目、计划和等级的主表写入由 [MyMetaObjectHandler](zzyl-framework/src/main/java/com/zzyl/framework/interceptor/MyMetaObjectHandler.java) 填充登录用户编号和操作时间。列表沿用 XML 和 PageHelper，关联查询、事务与缓存失效逻辑保留。`zzyl-quartz` 提供定时任务。
 - 执行 `mvn package` 可生成 `zzyl-admin/target/zzyl-admin.jar`。前端产物见[管理端构建说明](../zzyl-vue3/README.md#构建)。
 - [Compose 配置](compose.yaml) 使用独立的 MySQL 数据卷 `zzyl_mysql-data`。空卷首次启动时会依次导入 [系统表](sql/ry_20240629.sql) 和 [Quartz 表](sql/quartz.sql)。**这两份 SQL 包含删表语句，已有数据的库不要重复导入。**
 - `.env` 首次启动自动生成，已在 Git 中忽略。请保留这份文件与对应的数据卷，勿分享或提交。示例账号仅供本机开发。
