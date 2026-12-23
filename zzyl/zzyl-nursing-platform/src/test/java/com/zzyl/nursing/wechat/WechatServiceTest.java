@@ -157,6 +157,20 @@ class WechatServiceTest
     }
 
     @Test
+    void loginDistinguishesConfigurationProblemsFromExpiredCodes()
+    {
+        session = "{\"errcode\":40125,\"errmsg\":\"private\"}";
+        ServiceException config = assertThrows(ServiceException.class, () -> client.getOpenId("test"));
+        assertEquals("微信登录配置有误，请联系管理员检查小程序配置。", config.getMessage());
+        session = "{\"errcode\":40029,\"errmsg\":\"private\"}";
+        ServiceException expired = assertThrows(ServiceException.class, () -> client.getOpenId("test"));
+        assertEquals("微信登录凭证校验失败，请重新登录", expired.getMessage());
+        session = "{\"errcode\":45011,\"errmsg\":\"private\"}";
+        ServiceException busy = assertThrows(ServiceException.class, () -> client.getOpenId("test"));
+        assertEquals("微信登录请求频繁，请稍后再试。", busy.getMessage());
+    }
+
+    @Test
     void rejectsHttpErrorsWithoutLeakingDetails()
     {
         status = 503;

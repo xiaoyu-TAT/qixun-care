@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.LongSupplier;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -27,6 +28,7 @@ import org.springframework.stereotype.Service;
  * @author zzyl
  */
 @Service
+@Slf4j
 public class WechatService
 {
     private static final Set<Integer> INVALID_TOKEN_ERRORS = Set.of(40001, 40014, 42001);
@@ -69,9 +71,26 @@ public class WechatService
         JsonNode result = request("/sns/jscode2session?appid=" + encode(appId) + "&secret=" + encode(secret)
             + "&js_code=" + encode(code) + "&grant_type=authorization_code", null);
         String openId = result.path("openid").textValue();
-        if (errorCode(result) != 0 || openId == null || !openId.matches(OPEN_ID_PATTERN))
+        int error = errorCode(result);
+        if (error != 0 || openId == null || !openId.matches(OPEN_ID_PATTERN))
         {
-            throw new ServiceException("微信登录凭证校验失败，请重新登录");
+            // 微信请求和完整响应可能包含密钥、临时码等信息，仅记录错误编号。
+            log.warn("微信登录校验失败，错误编号={}", error);
+            switch (error)
+            {
+                case 40013:
+                case 40125:
+                    throw new ServiceException("微信登录配置有误，请联系管理员检查小程序配置。");
+                case 40029:
+                case 40163:
+                    throw new ServiceException("微信登录凭证校验失败，请重新登录");
+                case 45011:
+                    throw new ServiceException("微信登录请求频繁，请稍后再试。");
+                case 40226:
+                    throw new ServiceException("微信暂时限制了本次登录，请核对微信账号状态后重试。");
+                default:
+                    throw new ServiceException("微信登录服务暂时不可用，请稍后重试。若问题持续，请联系管理员。");
+            }
         }
         return openId;
     }
@@ -81,7 +100,7 @@ public class WechatService
         return getPhone(phoneCode, null);
     }
 
-    /** 登录时传入刚换取的 openId，由微信校验手机号授权码与登录用户的绑定关系。 */
+    /** 绑定时传入当前会员的 OpenID，由微信校验手机号授权码与登录用户的绑定关系。 */
     public String getPhone(String phoneCode, String openId)
     {
         checkCode(phoneCode);

@@ -2,10 +2,14 @@ package com.zzyl.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.UUID;
+import com.zzyl.common.exception.ServiceException;
 import com.zzyl.nursing.domain.FamilyMember;
 import com.zzyl.nursing.dto.UserLoginRequestDto;
 import com.zzyl.nursing.mapper.FamilyMemberMapper;
@@ -57,33 +61,29 @@ class MemberPersistenceIT
         when(wechat.getOpenId("first")).thenReturn(openId);
         when(wechat.getOpenId("second")).thenReturn(openId);
         when(wechat.getPhone("phone1", openId)).thenReturn("00000000001");
-        when(wechat.getPhone("phone2", openId)).thenReturn("00000000002");
+        when(wechat.getPhone("rejected", openId)).thenThrow(new ServiceException("请重新授权"));
         MemberTokenService tokens = new MemberTokenService(UUID.randomUUID().toString(), 30);
         FamilyMemberService service = new FamilyMemberService(wechat, mapper, tokens);
         UserLoginRequestDto request = new UserLoginRequestDto();
         request.setCode("first");
-        request.setPhoneCode("phone1");
         LoginVo first = service.login(request);
         Long id = tokens.readUserId(first.getToken());
+        assertFalse(service.hasPhone(id));
+        assertNull(readPhone(session, id));
+        assertFalse(first.getNickName().isBlank());
+        service.bindPhone(id, "phone1");
+        assertTrue(service.hasPhone(id));
+        assertEquals("00000000001", readPhone(session, id));
+        assertThrows(ServiceException.class, () -> service.bindPhone(id, "rejected"));
+        assertEquals("00000000001", readPhone(session, id));
         request.setCode("second");
-        request.setPhoneCode("phone2");
         LoginVo second = service.login(request);
         assertEquals(id, tokens.readUserId(second.getToken()));
         assertEquals(first.getNickName(), second.getNickName());
-
-        try (var statement = session.getConnection().prepareStatement(
-                "select phone from family_member where id = ?"))
-        {
-            statement.setLong(1, id);
-            try (var rows = statement.executeQuery())
-            {
-                rows.next();
-                assertEquals("00000000002", rows.getString(1));
-            }
-        }
+        assertEquals("00000000001", readPhone(session, id));
 
         String other = "demo-" + UUID.randomUUID();
-        mapper.saveOrUpdate(other, "00000000003", "其他会员");
+        mapper.registerIfAbsent(other, "其他会员");
         try (var statement = session.getConnection().prepareStatement(
                 "insert into reservation(member_id, cancel_time) values "
                     + "(?, now()), (?, current_date() - interval 1 day), (?, null), (?, now())"))
@@ -95,5 +95,18 @@ class MemberPersistenceIT
             statement.executeUpdate();
         }
         assertEquals(1, service.cancelledToday(id));
+    }
+
+    private String readPhone(SqlSession session, Long id) throws Exception
+    {
+        try (var statement = session.getConnection().prepareStatement("select phone from family_member where id = ?"))
+        {
+            statement.setLong(1, id);
+            try (var rows = statement.executeQuery())
+            {
+                assertTrue(rows.next());
+                return rows.getString(1);
+            }
+        }
     }
 }

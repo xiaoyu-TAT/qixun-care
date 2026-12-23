@@ -3,7 +3,7 @@
 <mapper namespace="com.zzyl.nursing.iot.mapper.MemberHealthMapper">
     <!-- 重新核对授权手机号与本次有效入住合同的丙方，退住或联系方式变化后不沿用原访问权。 -->
     <sql id="stay">
-        join contract k on k.third_party_phone = m.phone and k.status = 1
+        join contract k on m.phone != '' and k.third_party_phone = m.phone and k.status = 1
             and k.start_date &lt;= now() and k.end_date &gt;= now()
         join check_in c on c.id = k.check_in_id and c.status = 0
         join elder e on e.id = c.elder_id and e.id = k.elder_id and e.bed_id = c.bed_id and e.status = 1

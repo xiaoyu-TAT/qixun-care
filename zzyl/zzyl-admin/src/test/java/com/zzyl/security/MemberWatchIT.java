@@ -47,9 +47,15 @@ class MemberWatchIT
     void watchDataRequiresVerifiedContactAndCurrentBinding() throws Exception
     {
         long device = fixture();
-        String owner = login("a", "00000000001");
-        String other = login("b", "00000000002");
+        String owner = login("a");
+        String other = login("b");
         String form = json.writeValueAsString(Map.of("name", "模拟老人", "idCard", card, "remark", "家属"));
+        assertFalse(request(get(API + "phone"), owner, 200).path("data").asBoolean());
+        assertTrue(request(get(API + "my"), owner, 200).path("data").isEmpty());
+        assertTrue(request(post(API + "add").content(form), owner, 500).path("msg").asText().contains("请先绑定"));
+        request(get(API + "queryServiceProperties/" + watch), owner, 403);
+        bindPhone(owner, "a", "00000000001");
+        bindPhone(other, "b", "00000000002");
         request(post(API + "add").content(form), other, 500);
         request(post(API + "add").content(form), owner, 200);
         request(post(API + "add").content(form), owner, 500);
@@ -105,13 +111,20 @@ class MemberWatchIT
         return body;
     }
 
-    private String login(String key, String phone) throws Exception
+    private String login(String key) throws Exception
     {
-        String identity = suffix + key;
-        when(wechat.getOpenId(key)).thenReturn(identity);
-        when(wechat.getPhone(key, identity)).thenReturn(phone);
-        String input = json.writeValueAsString(Map.of("code", key, "phoneCode", key));
+        when(wechat.getOpenId(key)).thenReturn(suffix + key);
+        String input = json.writeValueAsString(Map.of("code", key));
         return request(post(API + "login").content(input), "", 200).at("/data/token").asText();
+    }
+
+    private void bindPhone(String token, String key, String phone) throws Exception
+    {
+        String phoneCode = "phone-" + key;
+        when(wechat.getPhone(phoneCode, suffix + key)).thenReturn(phone);
+        String input = json.writeValueAsString(Map.of("phoneCode", phoneCode));
+        assertTrue(request(post(API + "phone").content(input), token, 200).path("data").asBoolean());
+        assertTrue(request(get(API + "phone"), token, 200).path("data").asBoolean());
     }
 
     private long fixture()

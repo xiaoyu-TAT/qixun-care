@@ -2,6 +2,7 @@ package com.zzyl.nursing.iot;
 
 import com.zzyl.common.exception.ServiceException;
 import com.zzyl.nursing.iot.mapper.MemberHealthMapper;
+import com.zzyl.nursing.mapper.FamilyMemberMapper;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -17,13 +18,18 @@ public class MemberHealthService
 {
     private static final Set<String> HEALTH = Set.of("HeartRate", "xueyang", "BodyTemp");
     private final MemberHealthMapper mapper;
+    private final FamilyMemberMapper members;
 
     public void bind(Long member, FamilyBinding form)
     {
         try
         {
             if (mapper.bind(member, form) == 0)
+            {
+                if (!members.hasPhone(member))
+                    throw new ServiceException("请先绑定入住合同登记的家属手机号，再绑定家人。");
                 throw new ServiceException("未匹配到有效入住合同，请核对老人信息及合同登记的家属手机号。");
+            }
         }
         catch (DuplicateKeyException e)
         {

@@ -1,1 +1,28 @@
-<view class="pageCon appBox data-v-71f9d140"><nav-bar wx:if="{{a}}" class="data-v-71f9d140" u-i="71f9d140-0" bind:__l="__l" u-p="{{a}}"></nav-bar><view class="main data-v-71f9d140" style="{{'padding-top:' + g}}"><view class="box boxRadius data-v-71f9d140"><bound-form wx:if="{{e}}" class="r data-v-71f9d140" u-r="form" bindhandleTime="{{c}}" bindhandleFamily="{{d}}" u-i="71f9d140-1" bind:__l="__l" u-p="{{e}}"></bound-form></view><view class="footBtn data-v-71f9d140"><view class="bt data-v-71f9d140" bindtap="{{f}}">立即绑定</view></view></view></view>
+<view class="pageCon appBox data-v-71f9d140">
+  <nav-bar wx:if="{{a}}" class="data-v-71f9d140" u-i="71f9d140-0" bind:__l="__l" u-p="{{a}}"></nav-bar>
+  <view class="main data-v-71f9d140" style="{{'padding-top:' + g}}">
+    <view wx:if="{{phoneState === 'loading'}}" class="box boxRadius phone-card">正在查询手机号绑定状态…</view>
+    <view wx:elif="{{phoneState === 'failed'}}" class="box boxRadius phone-card">
+      <view class="phone-title">暂时无法查询手机号绑定状态</view>
+      <button class="bt phone-action" bindtap="{{retryPhone}}">重新查询</button>
+    </view>
+    <view wx:elif="{{phoneState === 'unbound'}}" class="box boxRadius phone-card">
+      <view class="phone-title">请先绑定家属手机号</view>
+      <view class="phone-note">为保护老人的隐私，我们会核对入住合同。请使用合同中登记的家属手机号。</view>
+      <button class="bt phone-action" loading="{{savingPhone}}" disabled="{{savingPhone}}" open-type="getPhoneNumber" bindgetphonenumber="{{authorizePhone}}">微信授权绑定手机号</button>
+    </view>
+    <block wx:elif="{{phoneState === 'bound'}}">
+      <view class="box boxRadius phone-card">
+        <view class="phone-row">
+          <view class="phone-title">已绑定家属手机号</view>
+          <button class="phone-change" loading="{{savingPhone}}" disabled="{{savingPhone}}" open-type="getPhoneNumber" bindgetphonenumber="{{authorizePhone}}">更换手机号</button>
+        </view>
+        <view class="phone-note">请确认手机号与入住合同一致。更换后，原号码关联的家人信息可能无法查看。</view>
+      </view>
+      <view class="box boxRadius data-v-71f9d140">
+        <bound-form wx:if="{{e}}" class="r data-v-71f9d140" u-r="form" bindhandleTime="{{c}}" bindhandleFamily="{{d}}" u-i="71f9d140-1" bind:__l="__l" u-p="{{e}}"></bound-form>
+      </view>
+      <view class="footBtn data-v-71f9d140"><view class="bt data-v-71f9d140" bindtap="{{f}}">立即绑定</view></view>
+    </block>
+  </view>
+</view>

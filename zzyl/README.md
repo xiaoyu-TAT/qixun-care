@@ -89,6 +89,7 @@
 | 14 | [健康评估](sql/14-health-assessment.sql) | 已有 `health_assessment` 表和评估菜单，依赖 12 的父菜单 |
 | 15 | [家属与预约](sql/15-family-member.sql) | 已有 `family_member`、`reservation` 两张表 |
 | 16–20 | [智能监测与家属健康数据](iot.md#启动与数据库) | 设备管理、历史上报、智能床位、报警和会员绑定 |
+| 21 | [家属手机号允许为空](sql/21-member-phone-optional.sql) | 仅旧版家属表需要，按[会员升级说明](miniapp.md#数据库准备)核对 `family_member.phone` 允许为空 |
 
 本机开发库可在数据库客户端执行对应文件，或通过 Compose 导入。以下示例为已升级到 13 的开发库添加健康评估，并查询表名和三项菜单权限。
 

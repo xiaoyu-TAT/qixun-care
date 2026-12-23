@@ -2,6 +2,7 @@ package com.zzyl.nursing.iot;
 
 import com.zzyl.common.exception.ServiceException;
 import com.zzyl.nursing.iot.mapper.MemberHealthMapper;
+import com.zzyl.nursing.mapper.FamilyMemberMapper;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -12,8 +13,20 @@ import static org.mockito.Mockito.*;
 class MemberHealthServiceTest
 {
     private final MemberHealthMapper mapper = mock(MemberHealthMapper.class);
-    private final MemberHealthService service = new MemberHealthService(mapper);
+    private final FamilyMemberMapper members = mock(FamilyMemberMapper.class);
+    private final MemberHealthService service = new MemberHealthService(mapper, members);
     private final long start = LocalDate.of(2026, 3, 1).atStartOfDay(IotTime.ZONE).toInstant().toEpochMilli();
+
+    @Test
+    void distinguishesMissingPhoneFromContractMismatch()
+    {
+        FamilyBinding form = new FamilyBinding();
+        ServiceException unbound = assertThrows(ServiceException.class, () -> service.bind(7L, form));
+        assertTrue(unbound.getMessage().contains("请先绑定"));
+        when(members.hasPhone(7L)).thenReturn(true);
+        ServiceException mismatch = assertThrows(ServiceException.class, () -> service.bind(7L, form));
+        assertTrue(mismatch.getMessage().contains("未匹配"));
+    }
 
     @Test
     void unrelatedMembersCannotReadTheWatchOrItsReports()

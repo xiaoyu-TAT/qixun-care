@@ -3,6 +3,7 @@ const common_vendor = require("../../common/vendor.js");
 const utils_index = require("../../utils/index.js");
 const utils_validate = require("../../utils/validate.js");
 const pages_api_family = require("../api/family.js");
+const pages_api_login = require("../api/login.js");
 require("../../utils/request.js");
 require("../../utils/env.js");
 if (!Array) {
@@ -19,6 +20,8 @@ const _sfc_main = {
     const store = common_vendor.useStore();
     const form = common_vendor.ref({});
     const isClick = common_vendor.ref(false);
+    const phoneState = common_vendor.ref("loading");
+    const savingPhone = common_vendor.ref(false);
     const pages = getCurrentPages();
     const page = common_vendor.ref();
     const capsuleBottom = common_vendor.ref();
@@ -30,7 +33,60 @@ const _sfc_main = {
       });
       page.value = pages[pages.length - 1].options;
     });
+    const checkPhone = async () => {
+      if (savingPhone.value) return;
+      phoneState.value = "loading";
+      try {
+        const res = await pages_api_login.getPhoneStatus();
+        if (res.code === 401) return;
+        if (res.code === 200 && typeof res.data === "boolean") {
+          phoneState.value = res.data ? "bound" : "unbound";
+        } else {
+          phoneState.value = "failed";
+        }
+      } catch {
+        phoneState.value = "failed";
+      }
+    };
+    common_vendor.onShow(checkPhone);
+    const showPhoneError = (content) => {
+      common_vendor.index.showModal({ title: "未能绑定手机号", content, showCancel: false });
+    };
+    const authorizePhone = async ({ detail = {} }) => {
+      if (savingPhone.value) return;
+      const { errMsg = "", code } = detail;
+      if (errMsg.includes("no permission")) {
+        showPhoneError("当前小程序没有手机号验证权限，请联系管理员开通。你仍可使用其他无需手机号的功能。");
+        return;
+      }
+      if (errMsg.includes("user deny") || errMsg.includes("cancel") || (errMsg === "getPhoneNumber:ok" && !code)) {
+        showPhoneError("未取得手机号授权，请重新选择合同登记的家属手机号并允许授权。");
+        return;
+      }
+      if (errMsg !== "getPhoneNumber:ok") {
+        showPhoneError("微信手机号验证暂时不可用，请稍后重试。若问题持续，请联系管理员。");
+        return;
+      }
+      savingPhone.value = true;
+      try {
+        const res = await pages_api_login.bindPhone(code);
+        if (res.code === 401) return;
+        if (res.code === 200 && res.data === true) {
+          phoneState.value = "bound";
+          utils_index.tostTip("手机号已绑定");
+        } else if (res.code === 400 || res.msg === "微信手机号校验失败，请重新授权") {
+          showPhoneError("手机号验证失败，请重新授权。");
+        } else {
+          showPhoneError("手机号绑定服务暂时不可用，请稍后重试。若问题持续，请联系管理员。");
+        }
+      } catch {
+        showPhoneError("请检查网络后重新授权手机号。");
+      } finally {
+        savingPhone.value = false;
+      }
+    };
     const handleSub = async () => {
+      if (phoneState.value !== "bound" || savingPhone.value) return;
       if (!isClick.value) {
         isClick.value = true;
         const baseData = form.value.formData;
@@ -98,7 +154,11 @@ const _sfc_main = {
           nowDate: _ctx.nowDate
         }),
         f: common_vendor.o(handleSub),
-        g: capsuleBottom.value + "px"
+        g: capsuleBottom.value + "px",
+        phoneState: phoneState.value,
+        savingPhone: savingPhone.value,
+        authorizePhone: common_vendor.o(authorizePhone),
+        retryPhone: common_vendor.o(checkPhone)
       };
     };
   }

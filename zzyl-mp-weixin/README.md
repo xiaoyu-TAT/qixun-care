@@ -32,7 +32,8 @@
 | 操作 | 代码 | 验证结果 |
 | --- | --- | --- |
 | 打开首页 | [pages/index](pages/index/index.js) | 游客可查询已启用的房型。 |
-| 点击“我的”并登录 | [pages/login](pages/login/index.js) | 微信授权后取得会员令牌与昵称。 |
+| 点击“我的”并登录 | [pages/login](pages/login/index.js) | 通过微信登录码取得会员令牌与昵称，无须授权手机号。 |
+| 打开“绑定家人” | [绑定页](pages/family/binding.js) | 首次使用时，授权入住合同登记的家属手机号。已绑定可直接填写家人信息或更换手机号。 |
 | 打开“参观预约” | [预约接口](pages/api/appointment.js) | 查询当前会员当天的取消次数。未登录时由[请求封装](utils/request.js)处理 401。 |
 
 [页面清单](app.json)中还包含订单、账单等页面，当前后端尚未提供对应接口。

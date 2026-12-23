@@ -1,15 +1,27 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.zzyl.nursing.mapper.FamilyMemberMapper">
-    <!-- 同一微信用户并发首次登录也只建一条记录。再次授权仅同步手机号。 -->
-    <insert id="saveOrUpdate">
-        insert into family_member (open_id, phone, name) values (#{openId}, #{phone}, #{name})
-        on duplicate key update phone = #{phone}
+    <!-- 依赖 OpenID 唯一索引处理并发首次登录。后续登录不覆盖用户资料。 -->
+    <insert id="registerIfAbsent">
+        insert into family_member (open_id, name) values (#{openId}, #{name})
+        on duplicate key update id = id
     </insert>
 
     <select id="findByOpenId" resultType="FamilyMember">
         select id, name from family_member where open_id = #{openId}
     </select>
+
+    <select id="findOpenId" resultType="string">
+        select open_id from family_member where id = #{memberId}
+    </select>
+
+    <select id="hasPhone" resultType="boolean">
+        select exists(select 1 from family_member where id = #{memberId} and phone != '')
+    </select>
+
+    <update id="updatePhone">
+        update family_member set phone = #{phone} where id = #{memberId}
+    </update>
 
     <select id="cancelledToday" resultType="int">
         select count(*) from reservation
