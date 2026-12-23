@@ -1,0 +1,84 @@
+package ${packageName}.domain;
+
+#foreach ($import in $entityImports)
+import ${import};
+#end
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
+import com.zzyl.common.annotation.Excel;
+#if($entity.tree)
+import com.zzyl.common.core.domain.TreeEntity;
+#set($baseClass = "TreeEntity")
+#else
+import com.zzyl.common.core.domain.BaseEntity;
+#set($baseClass = "BaseEntity")
+#end
+import io.swagger.annotations.ApiModel;
+import io.swagger.annotations.ApiModelProperty;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
+
+/**
+ * ${entityName}对象 ${entity.tableName}
+ *
+ * @author ${author}
+ * @date ${datetime}
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@EqualsAndHashCode(callSuper = true)
+@ApiModel(value = "${entity.className}", description = "${entityName}")
+@TableName(value = "${entity.tableName}"#if(!$excluded.isEmpty()), excludeProperty = {#foreach($property in $excluded)"$property"#if($foreach.hasNext), #end#end}#end)
+public class ${entity.className} extends ${baseClass}
+{
+    private static final long serialVersionUID = 1L;
+#foreach ($column in $entity.columns)
+#if(!$entity.isSuperColumn($column.javaField))
+
+    @ApiModelProperty(value = "${column.columnComment}")
+#if($column.javaField == $entity.pkColumn.javaField)
+    @TableId(value = "${column.columnName}", type = IdType.#if($column.increment)AUTO#{else}INPUT#end)
+#else
+    @TableField("${column.columnName}")
+#end
+#set($temporal = $column.javaType == "LocalDateTime" || $column.javaType == "LocalDate" || $column.javaType == "LocalTime" || $column.javaType == "Date")
+#if($temporal)
+#set($pattern = "yyyy-MM-dd")
+#if($column.javaType == "LocalDateTime")
+#set($pattern = "yyyy-MM-dd HH:mm:ss")
+#elseif($column.javaType == "LocalTime")
+#set($pattern = "HH:mm:ss")
+#end
+    @JsonFormat(pattern = "$pattern")
+    @DateTimeFormat(pattern = "$pattern")
+#end
+#if($column.list)
+#set($parentheseIndex=$column.columnComment.indexOf("（"))
+#if($parentheseIndex != -1)
+#set($comment=$column.columnComment.substring(0, $parentheseIndex))
+#else
+#set($comment=$column.columnComment)
+#end
+#if($temporal)
+    @Excel(name = "${comment}", width = 30, dateFormat = "$pattern")
+#elseif($parentheseIndex != -1)
+    @Excel(name = "${comment}", readConverterExp = "$column.readConverterExp()")
+#else
+    @Excel(name = "${comment}")
+#end
+#end
+    private $column.javaType $column.javaField;
+#end
+#end
+#if($entity.sub)
+
+    @ApiModelProperty(value = "${subTable.functionName}信息")
+    @TableField(exist = false)
+    private List<${subClassName}> ${subclassName}List;
+#end
+}

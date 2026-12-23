@@ -106,6 +106,15 @@ public class GenConstants
     /** 时间类型 */
     public static final String TYPE_DATE = "Date";
 
+    /** 仅日期 */
+    public static final String TYPE_LOCAL_DATE = "LocalDate";
+
+    /** 仅时间 */
+    public static final String TYPE_LOCAL_TIME = "LocalTime";
+
+    /** 本地日期时间类型 */
+    public static final String TYPE_LOCAL_DATE_TIME = "LocalDateTime";
+
     /** 模糊查询 */
     public static final String QUERY_LIKE = "LIKE";
 
