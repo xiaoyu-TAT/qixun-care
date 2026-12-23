@@ -15,11 +15,12 @@ public final class AttachmentPaths
     public static final String PROJECT = PREFIX + "nursing-project/" + IMAGE;
     public static final String ROOM = PREFIX + "room-type/" + IMAGE;
     public static final String PHOTO = PREFIX + "elder-photo/" + IMAGE;
+    public static final String HEALTH_REPORT = PREFIX + "health-report/" + FILE + "pdf";
     public static final String IDENTITY = PREFIX + "identity/" + IMAGE;
     public static final String CONTRACT = PREFIX + "contract/" + FILE + "(?:pdf|jpg|jpeg|png|docx?)";
     public static final String LEGACY_IMAGE = "/profile/upload/(?:[0-9]+/)*[^/,?#\\\\]+[.](?i:png|jpg|jpeg)";
     private static final Set<String> CATEGORIES = Set.of("nursing-project", "room-type", "elder-photo",
-            "identity", "contract", "common");
+            "identity", "contract", "health-report", "common");
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("yyyy/MM");
 
     private AttachmentPaths() {}

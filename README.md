@@ -22,6 +22,28 @@ cd zzyl
 
 在“服务管理”里先添加护理项目，例如助餐。再创建护理计划，选择项目并填写执行时间、周期和频次。最后创建护理等级，绑定计划并设置护理费用。
 
+## 健康评估
+
+在“入退管理 → 健康评估”中选择“发起评估”。仅使用虚构身份和已脱敏的教学报告。上传带文字的 PDF，确认后由百度千帆生成报告总结、五档风险占比、八大系统评分和异常解读。分数、护理等级和入住建议仅作教学演示，需要人工复核，不会自动办理入住。
+
+首次启动的空库会自动创建评估表和菜单。已有库先确认已执行 12 号入住菜单脚本。在 `zzyl/` 目录启动数据库并执行[增量脚本](zzyl/sql/14-health-assessment.sql)，重新登录后应能看到“健康评估”。管理员可通过角色管理分配列表、详情和发起权限。
+
+```sh
+./dev.sh infra
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < sql/14-health-assessment.sql
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE" -e "SHOW TABLES LIKE \"health_assessment\"; SELECT perms FROM sys_menu WHERE perms LIKE \"nursing:healthAssessment:%\";"'
+```
+
+在本机 `zzyl/.env` 或后端进程环境中配置以下变量，修改后重启后端。请勿向前端提供密钥或将密钥提交到仓库。
+
+| 变量 | 用途 |
+| --- | --- |
+| `ZZYL_QIANFAN_API_KEY` | 千帆 V2 API Key。未配置时可以启动系统、查询历史评估，发起模型调用会提示缺少配置。 |
+| `ZZYL_QIANFAN_MODEL` | 选择账户已开通且支持 JSON 输出的模型，课程示例默认值为 `ernie-4.0-8k`。 |
+| `ZZYL_QIANFAN_BASE_URL` | 默认 `https://qianfan.baidubce.com/v2/`。客户端调用该地址下的 `chat/completions`。 |
+
+PDF 限 10 MB、50 页、32,000 个字符，需未加密且可提取文字。原件沿用项目附件配置，存入本地目录或私有 OSS。Redis 中的临时正文绑定上传人、证件号和附件，15 分钟内有效，评估成功后删除。上传前请人工去除身份信息，模型会收到报告正文。若模型超时或结果格式有误，可在有效期内重新评估。原件不会随缓存过期而删除。
+
 ## 许可
 
 若依上游代码的版权和 MIT 许可见[后端许可证](zzyl/LICENSE)及[前端许可证](zzyl-vue3/LICENSE)。

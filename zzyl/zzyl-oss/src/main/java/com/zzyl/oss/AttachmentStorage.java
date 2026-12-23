@@ -39,6 +39,7 @@ public class AttachmentStorage
             throw new ServiceException("请选择文件并指定有效的业务类型");
         }
         String[] allowed = "common".equals(category) ? MimeTypeUtils.DEFAULT_ALLOWED_EXTENSION
+                : "health-report".equals(category) ? new String[] {"pdf"}
                 : "contract".equals(category) ? CONTRACTS : IMAGES;
         FileUploadUtils.assertAllowed(file, allowed);
         String extension = FileUploadUtils.getExtension(file).toLowerCase(Locale.ROOT);

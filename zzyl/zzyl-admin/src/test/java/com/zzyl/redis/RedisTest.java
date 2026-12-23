@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zzyl.common.core.redis.RedisCache;
+import com.zzyl.common.exception.ServiceException;
+import com.zzyl.nursing.health.HealthReportStore;
 import com.zzyl.framework.config.RedisConfig;
 import com.zzyl.nursing.cache.NursingLookupCache;
 import com.zzyl.nursing.cache.NursingLookupCache.Region;
@@ -60,6 +62,28 @@ class RedisTest
     void cleanUp()
     {
         if (!keys.isEmpty()) redis.delete(keys);
+    }
+
+    @Test
+    void reportClaimIsExclusiveAndRetryKeepsDeadline()
+    {
+        String url = prefix + "report.pdf";
+        String card = "000000195901010010";
+        String key = "zzyl:healthReport:9:" + url;
+        keys.add(key);
+        HealthReportStore store = new HealthReportStore(null, redis);
+        redis.opsForValue().set(key, card + "模拟报告", Duration.ofSeconds(30));
+        assertThrows(ServiceException.class, () -> store.claim(8L, url, card));
+        assertThrows(ServiceException.class, () -> store.claim(9L, url, "000000195901010020"));
+        String text = store.claim(9L, url, card);
+        assertEquals("模拟报告", text);
+        assertThrows(ServiceException.class, () -> store.claim(9L, url, card));
+        store.finish(9L, url, card, text, false);
+        long ttl = redis.getExpire(key);
+        assertTrue(ttl > 0 && ttl <= 30);
+        assertEquals(text, store.claim(9L, url, card));
+        store.finish(9L, url, card, text, true);
+        assertFalse(redis.hasKey(key));
     }
 
     @Test
