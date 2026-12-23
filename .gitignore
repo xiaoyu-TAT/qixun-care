@@ -28,6 +28,8 @@ target/
 node_modules/
 dist/
 coverage/
+/zzyl/bin/__pycache__/
+/zzyl/.coverage
 .vite/
 playwright-report/
 test-results/
