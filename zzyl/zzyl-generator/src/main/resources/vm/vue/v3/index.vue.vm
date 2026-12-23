@@ -39,23 +39,32 @@
       </el-form-item>
 #elseif($column.htmlType == "datetime" && $column.queryType != "BETWEEN")
       <el-form-item label="${comment}" prop="${column.javaField}">
+#if($column.javaType == "LocalTime")
+        <el-time-picker clearable v-model="queryParams.${column.javaField}" value-format="HH:mm:ss" placeholder="请选择${comment}" />
+#else
         <el-date-picker clearable
           v-model="queryParams.${column.javaField}"
-          type="date"
-          value-format="YYYY-MM-DD"
+          type="date#if($column.javaType == 'LocalDateTime')time#end"
+          value-format="YYYY-MM-DD#if($column.javaType == 'LocalDateTime') HH:mm:ss#end"
           placeholder="请选择${comment}">
         </el-date-picker>
+#end
       </el-form-item>
 #elseif($column.htmlType == "datetime" && $column.queryType == "BETWEEN")
       <el-form-item label="${comment}" style="width: 308px">
+#if($column.javaType == "LocalTime")
+        <el-time-picker is-range v-model="daterange${AttrName}" value-format="HH:mm:ss"
+          range-separator="-" start-placeholder="开始时间" end-placeholder="结束时间" />
+#else
         <el-date-picker
           v-model="daterange${AttrName}"
-          value-format="YYYY-MM-DD"
-          type="daterange"
+          value-format="YYYY-MM-DD#if($column.javaType == 'LocalDateTime') HH:mm:ss#end"
+          type="#if($column.javaType == 'LocalDateTime')datetimerange#{else}daterange#end"
           range-separator="-"
           start-placeholder="开始日期"
           end-placeholder="结束日期"
         ></el-date-picker>
+#end
       </el-form-item>
 #end
 #end
@@ -120,10 +129,12 @@
 #end
 #if($column.pk)
       <el-table-column label="${comment}" align="center" prop="${javaField}" />
+#elseif($column.list && $column.htmlType == "datetime" && $column.javaType == "LocalTime")
+      <el-table-column label="${comment}" align="center" prop="${javaField}" width="120" />
 #elseif($column.list && $column.htmlType == "datetime")
       <el-table-column label="${comment}" align="center" prop="${javaField}" width="180">
         <template #default="scope">
-          <span>{{ parseTime(scope.row.${javaField}, '{y}-{m}-{d}') }}</span>
+          <span>{{ parseTime(scope.row.${javaField}, '{y}-{m}-{d}#if($column.javaType == "LocalDateTime") {h}:{i}:{s}#end') }}</span>
         </template>
       </el-table-column>
 #elseif($column.list && $column.htmlType == "imageUpload")
@@ -252,12 +263,16 @@
         </el-form-item>
 #elseif($column.htmlType == "datetime")
         <el-form-item label="${comment}" prop="${field}">
+#if($column.javaType == "LocalTime")
+          <el-time-picker clearable v-model="form.${field}" value-format="HH:mm:ss" placeholder="请选择${comment}" />
+#else
           <el-date-picker clearable
             v-model="form.${field}"
-            type="date"
-            value-format="YYYY-MM-DD"
+            type="date#if($column.javaType == 'LocalDateTime')time#end"
+            value-format="YYYY-MM-DD#if($column.javaType == 'LocalDateTime') HH:mm:ss#end"
             placeholder="请选择${comment}">
           </el-date-picker>
+#end
         </el-form-item>
 #elseif($column.htmlType == "textarea")
         <el-form-item label="${comment}" prop="${field}">
@@ -298,12 +313,16 @@
 #elseif($column.list && $column.htmlType == "datetime")
           <el-table-column label="$comment" prop="${javaField}" width="240">
             <template #default="scope">
+#if($column.javaType == "LocalTime")
+              <el-time-picker clearable v-model="scope.row.$javaField" value-format="HH:mm:ss" placeholder="请选择$comment" />
+#else
               <el-date-picker clearable
                 v-model="scope.row.$javaField"
-                type="date"
-                value-format="YYYY-MM-DD"
+                type="date#if($column.javaType == 'LocalDateTime')time#end"
+                value-format="YYYY-MM-DD#if($column.javaType == 'LocalDateTime') HH:mm:ss#end"
                 placeholder="请选择$comment">
               </el-date-picker>
+#end
             </template>
           </el-table-column>
 #elseif($column.list && ($column.htmlType == "select" || $column.htmlType == "radio") && "" != $column.dictType)
@@ -415,7 +434,7 @@ function getList() {
 #foreach ($column in $columns)
 #if($column.htmlType == "datetime" && $column.queryType == "BETWEEN")
 #set($AttrName=$column.javaField.substring(0,1).toUpperCase() + ${column.javaField.substring(1)})
-  if (null != daterange${AttrName} && '' != daterange${AttrName}) {
+  if (daterange${AttrName}.value?.length === 2) {
     queryParams.value.params["begin${AttrName}"] = daterange${AttrName}.value[0];
     queryParams.value.params["end${AttrName}"] = daterange${AttrName}.value[1];
   }

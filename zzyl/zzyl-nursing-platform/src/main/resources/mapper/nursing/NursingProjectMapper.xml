@@ -33,32 +33,6 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         order by order_no, id
     </select>
 
-    <select id="selectNursingProjectById" parameterType="Long" resultMap="NursingProjectResult">
-        <include refid="selectNursingProjectVo"/>
-        where id = #{id}
-    </select>
-
-    <insert id="insertNursingProject" parameterType="NursingProject" useGeneratedKeys="true" keyProperty="id">
-        insert into nursing_project
-            (name, order_no, unit, price, image, nursing_requirement, status, create_by, remark)
-        values
-            (#{name}, #{orderNo}, #{unit}, #{price}, #{image}, #{nursingRequirement}, #{status}, #{createBy}, #{remark})
-    </insert>
-
-    <update id="updateNursingProject" parameterType="NursingProject">
-        update nursing_project
-        set name = #{name}, order_no = #{orderNo}, unit = #{unit}, price = #{price},
-            image = #{image}, nursing_requirement = #{nursingRequirement}, status = #{status},
-            update_by = #{updateBy}, remark = #{remark}
-        where id = #{id}
-    </update>
-
-    <delete id="deleteNursingProjectByIds">
-        delete from nursing_project where id in
-        <foreach item="id" collection="array" open="(" separator="," close=")">
-            #{id}
-        </foreach>
-    </delete>
     <select id="selectAll" resultType="com.zzyl.nursing.vo.NursingProjectVo">
         select name as label, cast(id as char) as `value`, status from nursing_project order by order_no, id
     </select>

@@ -56,23 +56,6 @@
         select id, name, status from nursing_project order by order_no, id
     </select>
 
-    <insert id="insertNursingPlan" useGeneratedKeys="true" keyProperty="id">
-        insert into nursing_plan (sort_no, plan_name, status, create_by, remark)
-        values (#{sortNo}, #{planName}, #{status}, #{createBy}, #{remark})
-    </insert>
-
-    <update id="updateNursingPlan">
-        update nursing_plan
-        set sort_no = #{sortNo}, plan_name = #{planName}, status = #{status},
-            update_by = #{updateBy}, remark = #{remark}
-        where id = #{id}
-    </update>
-
-    <delete id="deleteNursingPlanByIds">
-        delete from nursing_plan where id in
-        <foreach item="id" collection="array" open="(" separator="," close=")">#{id}</foreach>
-    </delete>
-
     <delete id="deleteRemovedProjects">
         delete from nursing_project_plan where plan_id = #{planId}
         <if test="items.size() > 0">

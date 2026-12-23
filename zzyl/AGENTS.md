@@ -1,6 +1,6 @@
 # Zhongzhou Elder Care contributor guide
 
-These instructions cover the `zzyl/` backend and its sibling `zzyl-vue3/` frontend. Paths and commands in this file are relative to the backend [pom.xml](pom.xml). See the [setup guide](README.md) and [frontend guide](../zzyl-vue3/README.md) for local configuration.
+These instructions apply across the [workspace](../AGENTS.md), including the [administration site](../zzyl-vue3/AGENTS.md) and [WeChat mini program](../zzyl-mp-weixin/AGENTS.md). Paths and commands here are relative to the backend [pom.xml](pom.xml) unless stated otherwise. See the [setup guide](README.md) and [frontend guide](../zzyl-vue3/README.md) for local configuration.
 
 ## Collaboration
 
@@ -28,7 +28,7 @@ These instructions cover the `zzyl/` backend and its sibling `zzyl-vue3/` fronte
 
 | Category | Exclude from staging and commits |
 | --- | --- |
-| Credentials and overrides | Root `.env`, local `.env.local` and `.env.*.local` files, private Spring profiles, credentials, tokens, cookies, private keys, keystores, and secret-bearing configuration |
+| Credentials and overrides | Backend `.env`, local `.env.local` and `.env.*.local` files, private Spring profiles, [mini program local settings](../zzyl-mp-weixin/AGENTS.md#local-configuration), credentials, tokens, cookies, private keys, keystores, and secret-bearing configuration |
 | Runtime and personal data | `.local/`, uploads, logs, PID files, database dumps, backups, Redis snapshots, and real resident, family, employee, health, or identity data, including screenshots and exports |
 | Build and dependency output | `target/`, `node_modules/`, `dist/`, built JARs and WARs, compiled classes, Vite caches, coverage, test reports, and browser traces |
 | Local workspace files | `.idea/`, personal `.vscode/` settings, `*.iml`, `.DS_Store`, editor swap files, and temporary archives |
@@ -60,25 +60,31 @@ git diff --cached
 - Start [RuoYiApplication](zzyl-admin/src/main/java/com/zzyl/RuoYiApplication.java) in `zzyl-admin`. Set the IDEA working directory to the parent POM directory so Spring can load local settings.
 - Follow [SysPostController](zzyl-admin/src/main/java/com/zzyl/web/controller/system/SysPostController.java) for validation, authorization, and responses. Put business rules in services and database access in MyBatis mappers and [XML mappings](zzyl-system/src/main/resources/mapper/system/SysPostMapper.xml). Check transactional boundaries for multi-table writes.
 - Use `zzyl-system` for system management, `zzyl-framework` for security and infrastructure, `zzyl-common` for shared utilities, `zzyl-quartz` for scheduled jobs, and `zzyl-generator` for code generation. Verify the package, target module, and Vue 3 template before generating code. Preserve handwritten logic.
-- For paginated queries, accept `pageNum` and `pageSize`, call `startPage()` immediately before the query, and return `rows` and `total` via `getDataTable(list)`. Detail responses use `AjaxResult.data`. Follow existing `@Validated`, `@Log`, `toAjax(...)`, and server-side audit field conventions for writes.
+- Put nursing, check-in, and family member features in [zzyl-nursing-platform](zzyl-nursing-platform/). Use [zzyl-oss](zzyl-oss/) for attachment storage. Persist relative attachment references and keep provider credentials on the server.
+- Follow the [nursing project controller](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/controller/NursingProjectController.java) for constructor injection, `@Validated`, permissions, and API documentation. Preserve each endpoint's response type. Details use `data` in `R<T>` or `AjaxResult`. Follow existing `@Log`, `toAjax(...)`, and server-side audit field conventions for writes.
+- For PageHelper lists, accept `pageNum` and `pageSize`, call `startPage()` immediately before the intended query, and return `rows` and `total` via `getDataTable(list)`. Keep existing XML queries for joins. Use only one pagination mechanism per query, including when a MyBatis-Plus mapper accepts `IPage`.
+- Keep related writes in one service transaction. For [check-in](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/service/impl/CheckInServiceImpl.java), recheck bed availability and fees under the existing locks. Use [NursingLookupCache](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/cache/NursingLookupCache.java) for affected lookup entries so invalidation follows a successful commit.
+- Use `ServiceException` for business failures with safe Chinese messages. Follow the [error rules](../AGENTS.md#user-facing-errors) when mapping exceptions in the [global handler](zzyl-framework/src/main/java/com/zzyl/framework/web/exception/GlobalExceptionHandler.java) or a specialized handler. Never forward a dependency's exception message to the client.
 
 ## Frontend and API integration
 
 - Use Vue 3, JavaScript, Vite, Element Plus, Pinia, and npm in `../zzyl-vue3/`. Follow the [post management page](../zzyl-vue3/src/views/system/post/index.vue) and its [API module](../zzyl-vue3/src/api/system/post.js). Use `<script setup>` and reuse existing components, dictionaries, and pagination.
 - Use the [shared request client](../zzyl-vue3/src/utils/request.js) with paths such as `/system/post/list`. Configuration supplies the environment prefix. Vite strips `/dev-api` before forwarding requests.
 - Match `sys_menu.component` to the view path, such as `system/post/index`. Keep `sys_menu.perms`, `@PreAuthorize`, and `v-hasPermi` aligned, for example `system:post:add`. Enforce permissions on the server independently of button visibility.
+- Keep `/member` requests in the [member security chain](zzyl-admin/src/main/java/com/zzyl/web/core/config/MemberSecurityConfig.java). For member-specific operations, obtain the member ID from the authenticated principal as in [FamilyMemberController](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/member/FamilyMemberController.java). Keep admin and family sessions separate.
 
 ## Local services and data
 
 - Check `./dev.sh status` before starting services. Default loopback ports are 5173 for Vite, 8081 for Spring, 13307 for MySQL, and 16380 for Redis. Check IDE and terminal processes before resolving conflicts. Leave other projects running.
 - With Docker Desktop running, use `./dev.sh start` for the full stack or `./dev.sh infra` for MySQL and Redis. The script runs a packaged JAR. Use `./dev.sh restart` to rebuild and reload backend changes. Vite supports hot reload. `./dev.sh stop` also stops the project containers.
-- Preserve the root `.env` and its matching MySQL volume. Share only redacted diagnostics. The [system](sql/ry_20240629.sql) and [Quartz](sql/quartz.sql) initialization scripts contain table drops and run on an empty volume. For existing databases, provide separate incremental SQL under `sql/` with execution order and verification steps. Never replay initialization, remove volumes, or clear data without explicit authorization.
+- Preserve the backend `.env` and its matching MySQL volume. Share only redacted diagnostics. The [system](sql/ry_20240629.sql) and [Quartz](sql/quartz.sql) initialization scripts contain table drops and run on an empty volume. For existing databases, provide separate incremental SQL under `sql/` with execution order and verification steps. Never replay initialization, remove volumes, or clear data without explicit authorization.
 
 ## Verification by change
 
 | Change | Checks |
 | --- | --- |
-| Backend | Run `mvn package` or `mvn -pl zzyl-admin -am package` and verify affected endpoints. |
+| Backend | Start with a focused JUnit test such as [NursingProjectTest](zzyl-nursing-platform/src/test/java/com/zzyl/nursing/NursingProjectTest.java). Run `mvn -pl zzyl-nursing-platform -am test` for nursing changes. Run `mvn package` or `mvn -pl zzyl-admin -am package` and verify affected endpoints. |
+| Member API | Follow the [member test guide](miniapp.md). The admin module exercises simulated WeChat responses and permissions. Report live login and database checks separately. |
 | Frontend | Run `npm --prefix ../zzyl-vue3 ci` for first install or lockfile changes, then `npm --prefix ../zzyl-vue3 run build`. Exercise changed pages in a browser. |
 | Integration | Open the [login page](http://127.0.0.1:5173/login), check the business status of `/dev-api/captchaImage`, and test affected requests, pagination, menus, and permissions. |
 | Documentation and tooling | Check links, paths, and command names. For script or Compose changes, use `bash -n dev.sh` or `docker compose config --quiet` as applicable. |

@@ -3,14 +3,20 @@ package com.zzyl.nursing.vo;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import java.time.LocalDateTime;
 import com.zzyl.nursing.domain.CheckInConfig;
+import io.swagger.annotations.ApiModel;
+import io.swagger.annotations.ApiModelProperty;
 
 /** 按入住记录还原床位、期限和费用。 */
+@ApiModel("入住配置详情")
 public class CheckInConfigVo extends CheckInConfig
 {
+    @ApiModelProperty("入住开始时间（yyyy-MM-dd HH:mm:ss）")
     @JsonFormat(pattern = "uuuu-MM-dd HH:mm:ss")
     private LocalDateTime startDate;
+    @ApiModelProperty("入住结束时间（yyyy-MM-dd HH:mm:ss）")
     @JsonFormat(pattern = "uuuu-MM-dd HH:mm:ss")
     private LocalDateTime endDate;
+    @ApiModelProperty("床位编号")
     private String bedNumber;
 
     public LocalDateTime getStartDate() { return startDate; }

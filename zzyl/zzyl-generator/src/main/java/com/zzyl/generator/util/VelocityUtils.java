@@ -1,6 +1,7 @@
 package com.zzyl.generator.util;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -57,6 +58,7 @@ public class VelocityUtils
         velocityContext.put("datetime", DateUtils.getDate());
         velocityContext.put("pkColumn", genTable.getPkColumn());
         velocityContext.put("importList", getImportList(genTable));
+        velocityContext.put("excludedProperties", getExcludedProperties(genTable));
         velocityContext.put("permissionPrefix", getPermissionPrefix(moduleName, businessName));
         velocityContext.put("columns", genTable.getColumns());
         velocityContext.put("table", genTable);
@@ -118,7 +120,8 @@ public class VelocityUtils
         context.put("subTableFkclassName", StringUtils.uncapitalize(subTableFkClassName));
         context.put("subClassName", subClassName);
         context.put("subclassName", StringUtils.uncapitalize(subClassName));
-        context.put("subImportList", getImportList(genTable.getSubTable()));
+        context.put("subImportList", getImportList(subTable));
+        context.put("subExcludedProperties", getExcludedProperties(subTable));
     }
 
     /**
@@ -255,17 +258,39 @@ public class VelocityUtils
         }
         for (GenTableColumn column : columns)
         {
-            if (!column.isSuperColumn() && GenConstants.TYPE_DATE.equals(column.getJavaType()))
+            if (genTable.isSuperColumn(column.getJavaField()))
             {
-                importList.add("java.util.Date");
-                importList.add("com.fasterxml.jackson.annotation.JsonFormat");
+                continue;
             }
-            else if (!column.isSuperColumn() && GenConstants.TYPE_BIGDECIMAL.equals(column.getJavaType()))
+            String javaType = column.getJavaType();
+            if (StringUtils.equalsAny(javaType, GenConstants.TYPE_DATE, GenConstants.TYPE_LOCAL_DATE,
+                    GenConstants.TYPE_LOCAL_TIME, GenConstants.TYPE_LOCAL_DATE_TIME))
+            {
+                importList.add(GenConstants.TYPE_DATE.equals(javaType) ? "java.util.Date" : "java.time." + javaType);
+                importList.add("com.fasterxml.jackson.annotation.JsonFormat");
+                importList.add("org.springframework.format.annotation.DateTimeFormat");
+            }
+            else if (GenConstants.TYPE_BIGDECIMAL.equals(javaType))
             {
                 importList.add("java.math.BigDecimal");
             }
         }
         return importList;
+    }
+
+    /** 避免 MyBatis-Plus 把表中没有的基类属性拼入 SQL。 */
+    private static List<String> getExcludedProperties(GenTable table)
+    {
+        List<String> excluded = new ArrayList<>(Arrays.asList(GenConstants.BASE_ENTITY));
+        if (table.isTree())
+        {
+            excluded.addAll(Arrays.asList(GenConstants.TREE_ENTITY));
+        }
+        for (GenTableColumn column : table.getColumns())
+        {
+            excluded.remove(column.getJavaField());
+        }
+        return excluded;
     }
 
     /**

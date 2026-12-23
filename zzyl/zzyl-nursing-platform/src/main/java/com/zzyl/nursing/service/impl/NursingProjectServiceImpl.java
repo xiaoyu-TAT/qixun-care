@@ -1,6 +1,8 @@
 package com.zzyl.nursing.service.impl;
 
+import java.util.Arrays;
 import java.util.List;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.zzyl.nursing.vo.NursingProjectVo;
 import com.zzyl.common.exception.ServiceException;
 import com.zzyl.nursing.cache.NursingLookupCache;
@@ -19,14 +21,13 @@ import com.zzyl.nursing.service.INursingProjectService;
  * @date 2026-12-22
  */
 @Service
-public class NursingProjectServiceImpl implements INursingProjectService
+public class NursingProjectServiceImpl extends ServiceImpl<NursingProjectMapper, NursingProject> implements INursingProjectService
 {
-    private final NursingProjectMapper nursingProjectMapper;
     private final NursingLookupCache cache;
 
     public NursingProjectServiceImpl(NursingProjectMapper nursingProjectMapper, NursingLookupCache cache)
     {
-        this.nursingProjectMapper = nursingProjectMapper;
+        this.baseMapper = nursingProjectMapper;
         this.cache = cache;
     }
 
@@ -39,7 +40,7 @@ public class NursingProjectServiceImpl implements INursingProjectService
     @Override
     public NursingProject selectNursingProjectById(Long id)
     {
-        return nursingProjectMapper.selectNursingProjectById(id);
+        return getById(id);
     }
 
     /**
@@ -51,7 +52,7 @@ public class NursingProjectServiceImpl implements INursingProjectService
     @Override
     public List<NursingProject> selectNursingProjectList(NursingProject nursingProject)
     {
-        return nursingProjectMapper.selectNursingProjectList(nursingProject);
+        return baseMapper.selectNursingProjectList(nursingProject);
     }
 
     /**
@@ -65,7 +66,8 @@ public class NursingProjectServiceImpl implements INursingProjectService
     {
         try
         {
-            int rows = nursingProjectMapper.insertNursingProject(nursingProject);
+            nursingProject.setId(null);
+            int rows = save(nursingProject) ? 1 : 0;
             cache.invalidate(Region.PROJECT);
             return rows;
         }
@@ -86,7 +88,7 @@ public class NursingProjectServiceImpl implements INursingProjectService
     {
         try
         {
-            int rows = nursingProjectMapper.updateNursingProject(nursingProject);
+            int rows = updateById(nursingProject) ? 1 : 0;
             cache.invalidate(Region.PROJECT);
             return rows;
         }
@@ -107,7 +109,7 @@ public class NursingProjectServiceImpl implements INursingProjectService
     {
         try
         {
-            int rows = nursingProjectMapper.deleteNursingProjectByIds(ids);
+            int rows = baseMapper.deleteBatchIds(Arrays.asList(ids));
             cache.invalidate(Region.PROJECT);
             return rows;
         }
@@ -120,6 +122,6 @@ public class NursingProjectServiceImpl implements INursingProjectService
     @Override
     public List<NursingProjectVo> selectAll()
     {
-        return cache.list(Region.PROJECT, NursingProjectVo.class, nursingProjectMapper::selectAll);
+        return cache.list(Region.PROJECT, NursingProjectVo.class, baseMapper::selectAll);
     }
 }

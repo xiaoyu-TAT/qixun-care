@@ -2,6 +2,7 @@ package com.zzyl.web.core.config;
 
 import java.util.ArrayList;
 import java.util.List;
+import javax.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -9,6 +10,8 @@ import org.springframework.context.annotation.Configuration;
 import com.zzyl.common.config.RuoYiConfig;
 import io.swagger.annotations.ApiOperation;
 import io.swagger.models.auth.In;
+import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.Paths;
 import springfox.documentation.builders.ApiInfoBuilder;
 import springfox.documentation.builders.PathSelectors;
 import springfox.documentation.builders.RequestHandlerSelectors;
@@ -18,17 +21,19 @@ import springfox.documentation.service.AuthorizationScope;
 import springfox.documentation.service.Contact;
 import springfox.documentation.service.SecurityReference;
 import springfox.documentation.service.SecurityScheme;
+import springfox.documentation.oas.web.OpenApiTransformationContext;
+import springfox.documentation.oas.web.WebMvcOpenApiTransformationFilter;
 import springfox.documentation.spi.DocumentationType;
 import springfox.documentation.spi.service.contexts.SecurityContext;
 import springfox.documentation.spring.web.plugins.Docket;
 
 /**
- * Swagger2的接口配置
+ * OpenAPI 3 接口文档
  * 
  * @author ruoyi
  */
 @Configuration
-public class SwaggerConfig
+public class SwaggerConfig implements WebMvcOpenApiTransformationFilter
 {
     /** 系统基础配置 */
     @Autowired
@@ -64,8 +69,28 @@ public class SwaggerConfig
                 .build()
                 /* 设置安全模式，swagger可以设置访问token */
                 .securitySchemes(securitySchemes())
-                .securityContexts(securityContexts())
-                .pathMapping(pathMapping);
+                .securityContexts(securityContexts());
+    }
+
+    @Override
+    public boolean supports(DocumentationType type)
+    {
+        return DocumentationType.OAS_30.equals(type);
+    }
+
+    @Override
+    public OpenAPI transform(OpenApiTransformationContext<HttpServletRequest> context)
+    {
+        OpenAPI api = context.getSpecification();
+        // 直接访问后端时使用原始路由，只有经开发代理访问时才加上配置的前缀。
+        String prefix = context.request().map(request -> request.getHeader("X-Forwarded-Prefix")).orElse("");
+        if (!prefix.isEmpty() && prefix.equals(pathMapping) && api.getPaths() != null)
+        {
+            Paths paths = new Paths();
+            api.getPaths().forEach((path, item) -> paths.addPathItem(pathMapping + path, item));
+            api.setPaths(paths);
+        }
+        return api;
     }
 
     /**
@@ -115,7 +140,7 @@ public class SwaggerConfig
                 // 设置标题
                 .title("中州养老接口文档")
                 // 描述
-                .description("若依框架示例接口")
+                .description("护理、床位、入住办理及若依示例接口")
                 // 作者信息
                 .contact(new Contact(ruoyiConfig.getName(), null, null))
                 // 版本

@@ -1,6 +1,7 @@
 package com.zzyl.nursing.service;
 
 import java.util.List;
+import com.baomidou.mybatisplus.extension.service.IService;
 import com.zzyl.nursing.domain.NursingOption;
 import com.zzyl.nursing.domain.NursingLevel;
 
@@ -10,7 +11,7 @@ import com.zzyl.nursing.domain.NursingLevel;
  * @author zzyl
  * @date 2026-12-22
  */
-public interface INursingLevelService
+public interface INursingLevelService extends IService<NursingLevel>
 {
     /**
      * 查询护理等级

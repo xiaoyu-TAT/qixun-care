@@ -1,6 +1,7 @@
 package com.zzyl.generator.util;
 
 import java.util.Arrays;
+import java.util.Locale;
 import org.apache.commons.lang3.RegExUtils;
 import com.zzyl.common.constant.GenConstants;
 import com.zzyl.common.utils.StringUtils;
@@ -53,16 +54,41 @@ public class GenUtils
         }
         else if (arraysContains(GenConstants.COLUMNTYPE_TIME, dataType))
         {
-            column.setJavaType(GenConstants.TYPE_DATE);
+            if ("date".equals(dataType))
+            {
+                column.setJavaType(GenConstants.TYPE_LOCAL_DATE);
+            }
+            else if ("time".equals(dataType))
+            {
+                column.setJavaType(GenConstants.TYPE_LOCAL_TIME);
+            }
+            else
+            {
+                column.setJavaType(GenConstants.TYPE_LOCAL_DATE_TIME);
+            }
             column.setHtmlType(GenConstants.HTML_DATETIME);
         }
         else if (arraysContains(GenConstants.COLUMNTYPE_NUMBER, dataType))
         {
             column.setHtmlType(GenConstants.HTML_INPUT);
 
-            // 如果是浮点型 统一用BigDecimal
+            // 整数显示宽度不决定存储范围，MySQL 8 还可能省略宽度。
             String[] str = StringUtils.split(StringUtils.substringBetween(column.getColumnType(), "(", ")"), ",");
-            if (str != null && str.length == 2 && Integer.parseInt(str[1]) > 0)
+            // INT UNSIGNED 的上限为 4294967295，超出 Java Integer 范围。
+            if (StringUtils.equalsAny(dataType, "int", "integer")
+                    && StringUtils.containsIgnoreCase(column.getColumnType(), "unsigned"))
+            {
+                column.setJavaType(GenConstants.TYPE_LONG);
+            }
+            else if (StringUtils.equalsAny(dataType, "int", "integer", "tinyint", "smallint", "mediumint"))
+            {
+                column.setJavaType(GenConstants.TYPE_INTEGER);
+            }
+            else if ("bigint".equals(dataType))
+            {
+                column.setJavaType(GenConstants.TYPE_LONG);
+            }
+            else if (str != null && str.length == 2 && Integer.parseInt(str[1].trim()) > 0)
             {
                 column.setJavaType(GenConstants.TYPE_BIGDECIMAL);
             }
@@ -226,14 +252,8 @@ public class GenUtils
      */
     public static String getDbType(String columnType)
     {
-        if (StringUtils.indexOf(columnType, "(") > 0)
-        {
-            return StringUtils.substringBefore(columnType, "(");
-        }
-        else
-        {
-            return columnType;
-        }
+        String type = StringUtils.substringBefore(columnType.trim(), "(");
+        return StringUtils.substringBefore(type, " ").toLowerCase(Locale.ROOT);
     }
 
     /**

@@ -42,20 +42,4 @@
         order by p.sort_no, p.id
     </select>
 
-    <insert id="insertNursingLevel" useGeneratedKeys="true" keyProperty="id">
-        insert into nursing_level (name, plan_id, fee, status, description, remark, create_by)
-        values (#{name}, #{planId}, #{fee}, #{status}, #{description}, #{remark}, #{createBy})
-    </insert>
-
-    <update id="updateNursingLevel">
-        update nursing_level
-        set name = #{name}, plan_id = #{planId}, fee = #{fee}, status = #{status},
-            description = #{description}, remark = #{remark}, update_by = #{updateBy}
-        where id = #{id}
-    </update>
-
-    <delete id="deleteNursingLevelByIds">
-        delete from nursing_level where id in
-        <foreach item="id" collection="array" open="(" separator="," close=")">#{id}</foreach>
-    </delete>
 </mapper>

@@ -15,11 +15,20 @@ import org.springframework.web.bind.annotation.RestController;
 import com.zzyl.common.annotation.Log;
 import com.zzyl.common.core.controller.BaseController;
 import com.zzyl.common.core.domain.AjaxResult;
+import com.zzyl.common.core.domain.R;
 import com.zzyl.common.core.page.TableDataInfo;
 import com.zzyl.common.enums.BusinessType;
 import com.zzyl.nursing.dto.CheckInApplyDto;
 import com.zzyl.nursing.service.ICheckInService;
+import com.zzyl.nursing.vo.CheckInDetailVo;
+import com.zzyl.nursing.vo.CheckInListVo;
+import io.swagger.annotations.Api;
+import io.swagger.annotations.ApiImplicitParam;
+import io.swagger.annotations.ApiImplicitParams;
+import io.swagger.annotations.ApiOperation;
+import io.swagger.annotations.ApiParam;
 
+@Api(tags = "入住办理")
 @RestController
 @RequestMapping("/nursing/checkIn")
 public class CheckInController extends BaseController
@@ -31,35 +40,44 @@ public class CheckInController extends BaseController
         this.service = service;
     }
 
+    @ApiOperation("分页查询在住老人记录")
     @PreAuthorize("@ss.hasPermi('nursing:checkIn:list')")
     @GetMapping({"/pageQuery", "/list"})
-    public TableDataInfo pageQuery(String elderName, String idNumber)
+    @ApiImplicitParams({
+        @ApiImplicitParam(name = "pageNum", value = "页码", paramType = "query", dataTypeClass = Integer.class),
+        @ApiImplicitParam(name = "pageSize", value = "每页条数", paramType = "query", dataTypeClass = Integer.class)
+    })
+    public TableDataInfo<CheckInListVo> pageQuery(@ApiParam("老人姓名，支持模糊查询") String elderName,
+            @ApiParam("老人身份证号，精确匹配") String idNumber)
     {
         startPage();
         return getDataTable(service.pageQuery(elderName, idNumber));
     }
 
+    @ApiOperation("办理入住")
     @PreAuthorize("@ss.hasPermi('nursing:checkIn:add')")
     @Log(title = "入住办理", businessType = BusinessType.INSERT,
             isSaveRequestData = false, isSaveResponseData = false)
     @PostMapping("/apply")
-    public AjaxResult apply(@Valid @RequestBody CheckInApplyDto form)
+    public AjaxResult apply(@ApiParam("老人、家属、入住配置及签约信息") @Valid @RequestBody CheckInApplyDto form)
     {
         return toAjax(service.apply(form, getUsername()));
     }
 
+    @ApiOperation("查询入住详情")
     @PreAuthorize("@ss.hasPermi('nursing:checkIn:query')")
     @GetMapping("/detail/{id}")
-    public AjaxResult detail(@PathVariable("id") Long id)
+    public R<CheckInDetailVo> detail(@ApiParam("入住记录ID") @PathVariable("id") Long id)
     {
-        return success(service.detail(id));
+        return R.ok(service.detail(id));
     }
 
+    @ApiOperation("按床位查询当前入住详情")
     @PreAuthorize("@ss.hasPermi('nursing:checkIn:query')")
     @GetMapping("/bed/{bedId}")
-    public AjaxResult byBed(@PathVariable("bedId") Long bedId)
+    public R<CheckInDetailVo> byBed(@ApiParam("床位ID") @PathVariable("bedId") Long bedId)
     {
-        return success(service.activeByBed(bedId));
+        return R.ok(service.activeByBed(bedId));
     }
 
     // 避免记录含身份证号、电话和证件引用的错误入参。
