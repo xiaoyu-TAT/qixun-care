@@ -1,5 +1,6 @@
 package com.zzyl.nursing.controller;
 
+import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -13,10 +14,15 @@ import org.springframework.web.bind.annotation.RestController;
 import com.zzyl.common.annotation.Log;
 import com.zzyl.common.core.controller.BaseController;
 import com.zzyl.common.core.domain.AjaxResult;
+import com.zzyl.common.core.domain.R;
 import com.zzyl.common.enums.BusinessType;
 import com.zzyl.nursing.service.FacilityService;
 import com.zzyl.nursing.domain.Room;
+import io.swagger.annotations.Api;
+import io.swagger.annotations.ApiOperation;
+import io.swagger.annotations.ApiParam;
 
+@Api(tags = "房间管理")
 @RestController
 @RequestMapping("/elder/room")
 public class RoomController extends BaseController
@@ -28,56 +34,63 @@ public class RoomController extends BaseController
         this.service = service;
     }
 
+    @ApiOperation("查询房间及床位列表")
     @PreAuthorize("@ss.hasPermi('elder:floor:list')")
     @GetMapping("/list")
-    public AjaxResult list(Long floorId)
+    public R<List<Room>> list(@ApiParam("楼层ID，留空时查询全部楼层") Long floorId)
     {
-        return success(service.rooms(floorId));
+        return R.ok(service.rooms(floorId));
     }
 
+    @ApiOperation("查询指定楼层的房间及床位")
     @PreAuthorize("@ss.hasPermi('elder:floor:list')")
     @GetMapping("/getRoomsByFloorId/{floorId}")
-    public AjaxResult byFloor(@PathVariable("floorId") Long floorId)
+    public R<List<Room>> byFloor(@ApiParam("楼层ID") @PathVariable("floorId") Long floorId)
     {
-        return success(service.rooms(floorId));
+        return R.ok(service.rooms(floorId));
     }
 
+    @ApiOperation("查询入住计费用的房间信息和床位费")
     @PreAuthorize("@ss.hasAnyPermi('nursing:checkIn:add,elder:floor:list')")
     @GetMapping("/one/{id}")
-    public AjaxResult getRoomById(@PathVariable("id") Long id)
+    public R<Room> getRoomById(@ApiParam("房间ID") @PathVariable("id") Long id)
     {
-        return success(service.roomPrice(id));
+        return R.ok(service.roomPrice(id));
     }
 
+    @ApiOperation("查询房间详情")
     @PreAuthorize("@ss.hasAnyPermi('elder:floor:list,elder:room:query,elder:room:edit')")
     @GetMapping("/{id}")
-    public AjaxResult detail(@PathVariable("id") Long id)
+    public R<Room> detail(@ApiParam("房间ID") @PathVariable("id") Long id)
     {
-        return success(service.room(id));
+        return R.ok(service.room(id));
     }
 
+    @ApiOperation("新增房间")
     @PreAuthorize("@ss.hasPermi('elder:room:add')")
     @Log(title = "房间", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@Validated @RequestBody Room item)
+    public AjaxResult add(@ApiParam("房间信息") @Validated @RequestBody Room item)
     {
         item.setCreateBy(getUsername());
         return toAjax(service.saveRoom(item, false));
     }
 
+    @ApiOperation("修改房间")
     @PreAuthorize("@ss.hasPermi('elder:room:edit')")
     @Log(title = "房间", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@Validated @RequestBody Room item)
+    public AjaxResult edit(@ApiParam("含房间ID和所属楼层ID的房间信息") @Validated @RequestBody Room item)
     {
         item.setUpdateBy(getUsername());
         return toAjax(service.saveRoom(item, true));
     }
 
+    @ApiOperation("删除房间")
     @PreAuthorize("@ss.hasPermi('elder:room:remove')")
     @Log(title = "房间", businessType = BusinessType.DELETE)
     @DeleteMapping("/{id}")
-    public AjaxResult remove(@PathVariable("id") Long id)
+    public AjaxResult remove(@ApiParam("房间ID") @PathVariable("id") Long id)
     {
         return toAjax(service.deleteRoom(id));
     }

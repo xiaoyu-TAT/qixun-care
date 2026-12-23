@@ -2,20 +2,32 @@ package com.zzyl.nursing.vo;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import java.time.LocalDateTime;
+import io.swagger.annotations.ApiModel;
+import io.swagger.annotations.ApiModelProperty;
 
 /** 入住列表不加载家属、证件图片和合同内容。 */
+@ApiModel("在住老人列表项")
 public class CheckInListVo
 {
+    @ApiModelProperty("入住记录ID")
     private Long id;
+    @ApiModelProperty("老人姓名")
     private String elderName;
+    @ApiModelProperty("脱敏后的老人身份证号")
     private String elderIdCardNo;
+    @ApiModelProperty("床位编号")
     private String bedNumber;
+    @ApiModelProperty("护理等级名称")
     private String nursingLevelName;
+    @ApiModelProperty("入住开始时间（yyyy-MM-dd HH:mm:ss）")
     @JsonFormat(pattern = "uuuu-MM-dd HH:mm:ss")
     private LocalDateTime checkInStartTime;
+    @ApiModelProperty("入住结束时间（yyyy-MM-dd HH:mm:ss）")
     @JsonFormat(pattern = "uuuu-MM-dd HH:mm:ss")
     private LocalDateTime checkInEndTime;
+    @ApiModelProperty("入住办理人账号")
     private String applicat;
+    @ApiModelProperty("入住办理时间（yyyy-MM-dd HH:mm:ss）")
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createTime;
 

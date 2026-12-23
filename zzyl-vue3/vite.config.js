@@ -57,6 +57,7 @@ export default defineConfig(({ mode, command }) => {
           rewrite: (p) => p.replace(/^\/dev-api/, '')
         },
         '/dev-api': {
+          headers: { 'X-Forwarded-Prefix': '/dev-api' },
           target: baseUrl,
           changeOrigin: true,
           rewrite: (p) => p.replace(/^\/dev-api/, '')

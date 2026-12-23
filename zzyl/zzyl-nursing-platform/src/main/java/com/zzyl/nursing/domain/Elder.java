@@ -2,24 +2,40 @@ package com.zzyl.nursing.domain;
 
 import com.zzyl.common.core.domain.BaseEntity;
 import java.time.LocalDate;
+import io.swagger.annotations.ApiModel;
+import io.swagger.annotations.ApiModelProperty;
 
 /** 老人当前档案。 */
+@ApiModel("老人档案")
 public class Elder extends BaseEntity
 {
     private static final long serialVersionUID = 1L;
 
+    @ApiModelProperty("老人ID")
     private Long id;
+    @ApiModelProperty("老人姓名")
     private String name;
+    @ApiModelProperty("老人身份证号（18位）")
     private String idCardNo;
+    @ApiModelProperty("性别（0女，1男）")
     private Integer sex;
+    @ApiModelProperty("出生日期（yyyy-MM-dd）")
     private LocalDate birthday;
+    @ApiModelProperty("老人联系电话")
     private String phone;
+    @ApiModelProperty("家庭住址")
     private String address;
+    @ApiModelProperty("老人照片路径")
     private String image;
+    @ApiModelProperty("身份证人像面图片路径")
     private String idCardPortraitImg;
+    @ApiModelProperty("身份证国徽面图片路径")
     private String idCardNationalEmblemImg;
+    @ApiModelProperty("老人状态（1在住，2已退住，4退住中）")
     private Integer status;
+    @ApiModelProperty("床位ID")
     private Long bedId;
+    @ApiModelProperty("床位编号")
     private String bedNumber;
 
     public Long getId() { return id; }
