@@ -3,10 +3,10 @@
     :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy" @closed="emit('close')">
     <el-form ref="formRef" :model="form" :disabled="busy" label-position="top" @submit.prevent>
       <el-form-item label="老人姓名" prop="elderName" :rules="required('老人姓名')">
-        <el-input v-model.trim="form.elderName" placeholder="请输入模拟姓名" maxlength="50" autocomplete="off" />
+        <el-input v-model.trim="form.elderName" placeholder="请输入老人姓名" maxlength="50" autocomplete="off" />
       </el-form-item>
       <el-form-item label="身份证号" prop="idCard" :rules="cardRules">
-        <el-input v-model.trim="form.idCard" placeholder="请输入 18 位模拟证件号" maxlength="18" autocomplete="off"
+        <el-input v-model.trim="form.idCard" placeholder="请输入 18 位身份证号" maxlength="18" autocomplete="off"
           @input="clearUpload" />
       </el-form-item>
       <el-form-item label="体检机构" prop="physicalExamInstitution" :rules="required('体检机构')">
@@ -20,7 +20,7 @@
           <span>{{ file ? '点击更换报告' : '单个文件不超过 10 MB，须含可提取的文字' }}</span>
         </el-upload>
       </el-form-item>
-      <p>仅用于教学，请使用模拟资料。报告将保存到项目存储，提取的文字将发送至百度千帆。评估结果需人工复核。</p>
+      <p>本环境仅供教学，请使用脱敏资料，勿录入真实身份信息。系统会保存报告，并将提取的文字发送至百度千帆。评估结果须由专业人员复核。</p>
       <el-checkbox v-model="confirmed" :disabled="!file">已确认报告脱敏，同意上传并发送评估</el-checkbox>
       <el-alert v-if="failed" type="warning" :closable="false" show-icon
         title="请先核对评估列表，避免重复提交。如报告已过期，请重新选择文件。" />

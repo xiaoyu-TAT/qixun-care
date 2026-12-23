@@ -13,7 +13,8 @@ import com.zzyl.nursing.vo.CheckInListVo;
 
 public interface CheckInMapper
 {
-    List<CheckInListVo> pageQuery(@Param("elderName") String elderName, @Param("idNumber") String idNumber);
+    List<CheckInListVo> pageQuery(@Param("elderName") String elderName, @Param("idNumber") String idNumber,
+            @Param("includeImage") boolean includeImage);
     int occupy(@Param("bedId") Long bedId, @Param("operator") String operator);
     NursingLevel lockEnabledLevel(Long id);
     Elder lockElder(String idCardNo);

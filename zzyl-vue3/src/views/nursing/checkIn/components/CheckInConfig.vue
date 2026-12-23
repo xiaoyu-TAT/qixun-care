@@ -9,6 +9,13 @@
       <div v-for="fee in fees" :key="fee.field">
         <dt>{{ fee.title }}</dt><dd>{{ currency(config[fee.field]) }}{{ fee.field === 'deposit' ? '' : ' / 月' }}</dd>
       </div>
+      <div v-if="config.invoiceImage" class="wide">
+        <dt>入住发票</dt>
+        <dd>
+          <image-preview class="document-preview" :src="config.invoiceImage" alt="入住发票"
+            fit="contain" width="min(244px, 100%)" :height="160" />
+        </dd>
+      </div>
     </dl>
   </section>
   <div v-else v-loading="loading">

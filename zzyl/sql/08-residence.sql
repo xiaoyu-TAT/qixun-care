@@ -132,6 +132,7 @@ CREATE TABLE IF NOT EXISTS check_in_config (
     insurance_payment DECIMAL(10,2) NOT NULL DEFAULT 0 COMMENT '每月医保支付',
     government_subsidy DECIMAL(10,2) NOT NULL DEFAULT 0 COMMENT '每月政府补贴',
     other_fees DECIMAL(10,2) NOT NULL DEFAULT 0 COMMENT '每月其他费用',
+    invoice_image VARCHAR(255) COMMENT '入住费用发票图片引用',
     sort_order INT NOT NULL DEFAULT 0 COMMENT '排序编号',
     remark VARCHAR(255) COMMENT '备注',
     create_by VARCHAR(64) COMMENT '创建人',

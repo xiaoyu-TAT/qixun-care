@@ -56,4 +56,6 @@ defineExpose({
 .detail :deep(dt) { color: #677882; font-size: 13px; }
 .detail :deep(dd) { margin: 5px 0 0; color: #21353e; overflow-wrap: anywhere; }
 .detail :deep(.wide) { grid-column: 1 / -1; }
+.detail :deep(.document-preview) { border-radius: 0; }
+.detail :deep(.document-preview .el-image__inner:hover) { transform: none; }
 </style>

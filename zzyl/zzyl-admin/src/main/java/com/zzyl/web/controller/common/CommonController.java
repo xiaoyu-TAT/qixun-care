@@ -162,6 +162,10 @@ public class CommonController
                 required = "elder:roomType:add,elder:roomType:edit";
                 if (!write) required += ",elder:roomType:list,elder:roomType:query";
                 break;
+            case "invoice":
+                if (write) throw new AccessDeniedException("入住发票仅支持查看");
+                required = "nursing:checkIn:query";
+                break;
             case "identity":
             case "elder-photo":
             case "contract":

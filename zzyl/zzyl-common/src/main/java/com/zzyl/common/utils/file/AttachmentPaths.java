@@ -20,7 +20,7 @@ public final class AttachmentPaths
     public static final String CONTRACT = PREFIX + "contract/" + FILE + "(?:pdf|jpg|jpeg|png|docx?)";
     public static final String LEGACY_IMAGE = "/profile/upload/(?:[0-9]+/)*[^/,?#\\\\]+[.](?i:png|jpg|jpeg)";
     private static final Set<String> CATEGORIES = Set.of("nursing-project", "room-type", "elder-photo",
-            "identity", "contract", "health-report", "common");
+            "identity", "contract", "invoice", "health-report", "common");
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("yyyy/MM");
 
     private AttachmentPaths() {}

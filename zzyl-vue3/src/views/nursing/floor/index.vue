@@ -84,6 +84,11 @@
             <el-select v-model="form.roomTypeId" placeholder="请选择启用的房型" no-data-text="请先新增或启用房型">
               <el-option v-for="type in types" :key="type.id" :value="type.id" :label="type.name + ' · ' + type.bedCount + ' 床'" />
             </el-select>
+            <div v-if="selectedType" class="type-summary">
+              <image-preview v-if="selectedType.photo && canViewPhoto" :src="selectedType.photo"
+                :alt="selectedType.name" :width="125" :height="50" />
+              <span>¥{{ selectedType.price.toFixed(2) }} / 床 / 月</span>
+            </div>
           </el-form-item>
         </template>
         <el-form-item v-if="kind === 'bed'" label="床位编号" prop="bedNumber" :rules="required('床位编号')">
@@ -107,6 +112,7 @@ import { deleteFacility, getRoomBedList, listFloor, saveFacility } from '@/api/n
 import CheckInDetail from '../checkIn/CheckInDetail.vue'
 import SmartBeds from './SmartBeds.vue'
 import { listAllRoomTypes } from '@/api/nursing/roomType'
+import { checkPermi } from '@/utils/permission'
 
 const { proxy } = getCurrentInstance()
 const smart = ref(false)
@@ -121,6 +127,8 @@ const kind = ref('floor')
 const editor = ref()
 const detail = ref()
 const form = ref({})
+const selectedType = computed(() => types.value.find(type => type.id === form.value.roomTypeId))
+const canViewPhoto = computed(() => checkPermi(['elder:roomType:list', 'elder:roomType:query', 'elder:roomType:add', 'elder:roomType:edit']))
 const labels = { floor: '楼层', room: '房间', bed: '床位' }
 const sortKey = computed(() => kind.value === 'floor' ? 'code' : 'sort')
 const floor = computed(() => floors.value.find(item => item.id === active.value))
@@ -222,6 +230,7 @@ onActivated(() => {
 
 <style scoped>
 .view-switch { margin-bottom: 18px; }
+.type-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 10px; color: var(--el-text-color-secondary); }
 .floor-page { color: #253c42; }
 .actions, .summary, .room header, .room footer, .room-meta, .counts, .bed-row, .bed-number {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;

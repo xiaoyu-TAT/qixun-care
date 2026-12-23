@@ -1,7 +1,7 @@
 <template>
-  <div class="register">
+  <div class="register" :style="{ backgroundImage: `url('${background}')` }">
     <el-form ref="registerRef" :model="registerForm" :rules="registerRules" class="register-form">
-      <h3 class="title">{{ title }}</h3>
+      <h3 class="title"><img :src="logo" alt="" width="36" height="36" />{{ title }}</h3>
       <el-form-item prop="username">
         <el-input 
           v-model="registerForm.username" 
@@ -78,6 +78,8 @@
 <script setup>
 import { ElMessageBox } from "element-plus"
 import { getCodeImg, register } from "@/api/login"
+import logo from '@care-logo'
+import background from '@care-background'
 
 const title = import.meta.env.VITE_APP_TITLE
 const router = useRouter()
@@ -161,13 +163,16 @@ getCode()
   justify-content: center;
   align-items: center;
   height: 100%;
-  background-image: url("../assets/images/login-background.jpg");
-  background-size: cover;
+  background: #e8f0ef center / cover no-repeat;
 }
 .title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   margin: 0px auto 30px auto;
-  text-align: center;
-  color: #707070;
+  color: #009f8c;
+  font-size: 26px;
 }
 
 .register-form {

@@ -49,7 +49,7 @@ VITE_API_TARGET=http://127.0.0.1:8081
 
 ## 构建
 
-登录背景、浏览器图标和侧栏标志支持本机素材。在仓库根目录的 `Picture/08_UI资料/` 放入 `background-login.jpg` 和 `favicon.ico` 后重启 Vite。只有这两个文件会被引用，缺少时分别使用项目自带的图片。`Picture/` 已被 Git 忽略。本机打包会包含实际使用的两张图，发布构建产物前请确认图片的使用范围。
+登录页和注册页共用背景和标志，浏览器图标和侧栏也使用同一标志。在仓库根目录的 `Picture/08_UI资料/` 放入 `background-login.jpg` 和 `favicon.ico` 或 `favicon.png` 后重启 Vite。两种标志都存在时优先使用 `favicon.ico`，缺少素材时使用项目自带的图片。`Picture/` 已被 Git 忽略。本机打包会包含实际使用的两张图，发布构建产物前请确认图片的使用范围。
 
 - `npm run build` 和 `npm run build:prod` 生成生产包至 `dist/`，接口前缀为 `/prod-api`。
 - `npm run build:stage` 生成测试包，接口前缀为 `/stage-api`。

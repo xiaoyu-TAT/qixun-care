@@ -2,18 +2,21 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.zzyl.nursing.mapper.CheckInMapper">
     <select id="pageQuery" resultType="com.zzyl.nursing.vo.CheckInListVo">
-        select id, elder_name as elderName, concat(left(id_card_no, 3), '***********', right(id_card_no, 4)) as elderIdCardNo,
-               bed_number as bedNumber, nursing_level_name as nursingLevelName,
-               start_date as checkInStartTime, end_date as checkInEndTime,
-               create_by as applicat, create_time as createTime
-        from check_in where status = 0
+        select i.id, i.elder_name as elderName, concat(left(i.id_card_no, 3), '***********', right(i.id_card_no, 4)) as elderIdCardNo,
+               i.bed_number as bedNumber, i.nursing_level_name as nursingLevelName,
+               i.start_date as checkInStartTime, i.end_date as checkInEndTime,
+               i.create_by as applicat, i.create_time as createTime
+               <if test="includeImage">, e.image</if>
+        from check_in i
+        <if test="includeImage">join elder e on e.id = i.elder_id</if>
+        where i.status = 0
         <if test="elderName != null and elderName != ''">
-            and locate(trim(#{elderName}), elder_name) > 0
+            and locate(trim(#{elderName}), i.elder_name) > 0
         </if>
         <if test="idNumber != null and idNumber != ''">
-            and id_card_no = upper(trim(#{idNumber}))
+            and i.id_card_no = upper(trim(#{idNumber}))
         </if>
-        order by create_time desc, id desc
+        order by i.create_time desc, i.id desc
     </select>
 
     <!-- 只有把空床改成在住的事务才能继续办理，失败时由外层事务释放床位。 -->
@@ -75,7 +78,8 @@
                c.nursing_level_name as nursingLevelName, c.fee_start_date as feeStartDate,
                c.fee_end_date as feeEndDate, c.deposit, c.nursing_fee as nursingFee, c.bed_fee as bedFee,
                c.insurance_payment as insurancePayment, c.government_subsidy as governmentSubsidy,
-               c.other_fees as otherFees, c.sort_order as sortOrder, c.create_by as createBy,
+               c.other_fees as otherFees, c.invoice_image as invoiceImage,
+               c.sort_order as sortOrder, c.create_by as createBy,
                c.create_time as createTime, c.update_time as updateTime,
                i.start_date as startDate, i.end_date as endDate, i.bed_number as bedNumber
         from check_in_config c join check_in i on i.id = c.check_in_id

@@ -2,21 +2,30 @@
   <section v-if="readonly">
     <h3>基本信息</h3>
     <dl>
-      <div><dt>老人姓名</dt><dd>{{ elder.name }}</dd></div>
+      <div class="resident">
+        <dt>老人姓名</dt>
+        <dd>{{ elder.name }}</dd>
+        <dd v-if="elder.image" class="portrait">
+          <image-preview :src="elder.image" :alt="elder.name + '的照片'" :width="72" :height="72" />
+        </dd>
+      </div>
       <div><dt>身份证号</dt><dd>{{ elder.idCardNo }}</dd></div>
       <div><dt>性别</dt><dd>{{ elder.sex === 1 ? '男' : '女' }}</dd></div>
       <div><dt>出生日期</dt><dd>{{ elder.birthday }}</dd></div>
       <div><dt>年龄</dt><dd>{{ elder.age }} 岁</dd></div>
       <div><dt>联系方式</dt><dd>{{ elder.phone }}</dd></div>
       <div class="wide"><dt>家庭住址</dt><dd>{{ elder.address }}</dd></div>
-      <div v-for="photo in presentPhotos" :key="photo.field">
+      <div v-for="photo in identityPhotos" :key="photo.field">
         <dt>{{ photo.title }}</dt>
-        <dd><image-preview :src="elder[photo.field]" :width="88" :height="74" /></dd>
+        <dd>
+          <image-preview class="document-preview" :src="elder[photo.field]" :alt="photo.title"
+            fit="contain" width="min(205px, 100%)" :height="135" />
+        </dd>
       </div>
     </dl>
   </section>
   <div v-else class="form-grid dual basic">
-    <p class="full note">学习环境请使用模拟资料。照片支持 PNG、JPG、JPEG，每张限 2 MB。</p>
+    <p class="full note">本环境仅供教学，请使用脱敏资料，勿录入真实身份信息。照片支持 PNG、JPG、JPEG，每张限 2 MB。</p>
     <el-form-item label="老人姓名" prop="elder.name" :rules="required('老人姓名')">
       <el-input :model-value="elder.name" placeholder="请输入老人姓名" maxlength="50"
         @update:model-value="set('name', $event.trim())" />
@@ -59,7 +68,7 @@ import { changeIdCard, idCardPattern, phoneRule, photos, required } from '../fie
 defineProps({ readonly: Boolean, age: Number })
 const elder = defineModel({ type: Object, required: true })
 const manualBirthday = defineModel('manualBirthday', { type: Boolean })
-const presentPhotos = computed(() => photos.filter(p => elder.value[p.field]))
+const identityPhotos = computed(() => photos.filter(p => p.category === 'identity' && elder.value[p.field]))
 const cardRule = [...required('身份证号'), { pattern: idCardPattern, message: '请输入18位身份证号', trigger: 'blur' }]
 
 function set(key, value) {
@@ -73,6 +82,9 @@ function selectBirthday(value) {
 </script>
 
 <style scoped>
+.resident { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr; }
+.resident dt, .resident dd { grid-column: 2; }
+.resident .portrait { grid-column: 1; grid-row: 1 / 3; margin: 0 14px 0 0; line-height: 0; }
 .basic :deep(.el-upload--picture-card), .basic :deep(.el-upload-list__item) {
   width: 96px;
   height: 96px;

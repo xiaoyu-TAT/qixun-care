@@ -13,6 +13,8 @@ public class CheckInListVo
     private Long id;
     @ApiModelProperty("老人姓名")
     private String elderName;
+    @ApiModelProperty("有入住详情权限时返回的老人头像")
+    private String image;
     @ApiModelProperty("脱敏后的老人身份证号")
     private String elderIdCardNo;
     @ApiModelProperty("床位编号")
@@ -36,6 +38,9 @@ public class CheckInListVo
 
     public String getElderName() { return elderName; }
     public void setElderName(String elderName) { this.elderName = elderName; }
+
+    public String getImage() { return image; }
+    public void setImage(String image) { this.image = image; }
 
     public String getElderIdCardNo() { return elderIdCardNo; }
     public void setElderIdCardNo(String elderIdCardNo) { this.elderIdCardNo = elderIdCardNo; }
