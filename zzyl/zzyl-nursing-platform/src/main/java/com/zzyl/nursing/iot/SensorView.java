@@ -12,6 +12,7 @@ public class SensorView
     private Long id;
     private Integer bindingVersion;
     private String deviceName;
+    private boolean alerting;
     private String iotId;
     private String productName;
     private String productKey;

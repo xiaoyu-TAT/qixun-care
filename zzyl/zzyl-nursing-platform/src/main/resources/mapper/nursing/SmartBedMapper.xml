@@ -16,6 +16,9 @@
     </select>
 
     <sql id="sensorColumns">
+        exists (select 1 from alert_data a where a.device_id = d.id and a.binding_version = d.binding_version
+                and a.status = 0 and (a.type = 1 or a.elder_id = coalesce(d.bound_elder,
+                (select c.elder_id from check_in c where c.bed_id = d.bound_bed and c.status = 0)))) as alerting,
         d.id, d.binding_version as bindingVersion, d.device_name as deviceName, d.iot_id as iotId,
         d.product_key as productKey, d.product_name as productName, d.location_type as locationType,
         d.physical_location_type as physicalLocationType, d.binding_location as bindingLocation

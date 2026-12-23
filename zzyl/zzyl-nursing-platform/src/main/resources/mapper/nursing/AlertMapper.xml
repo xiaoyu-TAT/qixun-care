@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zzyl.nursing.iot.mapper.AlertMapper">
+    <sql id="snapshot">
+        x.device_id as deviceId, x.binding_version as bindingVersion, x.iot_id as iotId,
+        x.device_name as deviceName, x.product_key as productKey, x.product_name as productName,
+        x.function_id as functionId, x.access_location as accessLocation, x.location_type as locationType,
+        x.physical_location_type as physicalLocationType, x.device_description as deviceDescription,
+        x.data_value as dataValue, x.alarm_time as alarmTime
+    </sql>
+    <select id="samples" resultType="com.zzyl.nursing.iot.AlertRecord">
+        select <include refid="snapshot"/>, x.service_id as serviceId, coalesce(e.id, c.elder_id) as elderId
+        from device_data x
+        join (
+            select device_id, binding_version, service_id, function_id, max(alarm_time) as last_time
+            from device_data where alarm_time &gt;= #{start} and alarm_time &lt; #{end}
+            group by device_id, binding_version, service_id, function_id
+        ) p on p.device_id = x.device_id and p.binding_version = x.binding_version
+            and p.service_id = x.service_id and p.function_id = x.function_id and p.last_time = x.alarm_time
+        join device d on d.id = x.device_id and d.binding_version = x.binding_version
+        left join elder e on e.id = d.bound_elder and e.status = 1
+        left join check_in c on c.bed_id = d.bound_bed and c.status = 0 and c.start_date &lt;= x.alarm_time
+        where d.bound_elder is null or e.id is not null
+    </select>
+    <select id="lastPeriod" resultType="java.time.LocalDateTime">
+        select period_at from alert_data
+        where alert_rule_id = #{alertRuleId} and revision = #{revision} and device_id = #{deviceId}
+          and binding_version = #{bindingVersion} and elder_id = #{elderId}
+        order by period_at desc limit 1
+    </select>
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        insert into alert_data (alert_rule_id, revision, alert_rule_name, period_at, alarm_time, device_id,
+            binding_version, iot_id, device_name, product_key, product_name, function_id, function_name,
+            access_location, location_type, physical_location_type, device_description, elder_id,
+            data_value, alert_reason, type)
+        values (#{alertRuleId}, #{revision}, #{alertRuleName}, #{periodAt}, #{alarmTime}, #{deviceId},
+            #{bindingVersion}, #{iotId}, #{deviceName}, #{productKey}, #{productName}, #{functionId}, #{functionName},
+            #{accessLocation}, #{locationType}, #{physicalLocationType}, #{deviceDescription}, #{elderId},
+            #{dataValue}, #{alertReason}, #{type})
+    </insert>
+    <insert id="addRecipients">
+        insert into alert_recipient (alert_id, user_id)
+        select distinct #{id}, u.user_id from sys_user u
+        left join sys_user_role ur on ur.user_id = u.user_id
+        left join sys_role r on r.role_id = ur.role_id and r.status = '0' and r.del_flag = '0'
+        where u.status = '0' and u.del_flag = '0'
+          and (u.user_id = 1
+          <choose>
+            <when test="type == 0">
+                or (r.role_key = 'iot_nurse' and exists (
+                    select 1 from nursing_elder n where n.elder_id = #{elderId} and n.nursing_id = u.user_id
+                ))
+            </when>
+            <otherwise>or r.role_key = 'iot_repair'</otherwise>
+          </choose>)
+    </insert>
+    <select id="recipients" resultType="long">
+        select user_id from alert_recipient where alert_id = #{id}
+    </select>
+    <sql id="inbox">
+        select x.id, <include refid="snapshot"/>, x.alert_rule_id as alertRuleId, x.alert_rule_name as alertRuleName,
+               x.function_name as functionName, x.alert_reason as alertReason, x.type, x.status,
+               x.processing_result as processingResult, x.processor_id as processorId,
+               x.processor_name as processorName, x.processing_time as processingTime, x.create_time as createTime
+        from alert_data x join alert_recipient a on a.alert_id = x.id where a.user_id = #{user}
+    </sql>
+    <select id="list" resultType="com.zzyl.nursing.iot.AlertRecord">
+        <include refid="inbox"/>
+        <if test="query.id != null">and x.id = #{query.id}</if>
+        <if test="query.deviceName != null and query.deviceName != ''">and x.device_name like concat('%', #{query.deviceName}, '%')</if>
+        <if test="query.status != null">and x.status = #{query.status}</if>
+        <if test="query.type != null">and x.type = #{query.type}</if>
+        <if test="query.startTime != null">and x.create_time &gt;= #{query.startTime}</if>
+        <if test="query.endTime != null">and x.create_time &lt; date_add(#{query.endTime}, interval 1 second)</if>
+        order by x.id desc
+    </select>
+    <select id="find" resultType="com.zzyl.nursing.iot.AlertRecord">
+        <include refid="inbox"/> and x.id = #{id}
+    </select>
+    <update id="resolve">
+        update alert_data x join alert_recipient a on a.alert_id = x.id
+        set x.status = 1, x.processor_id = #{user}, x.processor_name = #{name},
+            x.processing_result = #{result}, x.processing_time = now()
+        where x.id = #{id} and a.user_id = #{user} and x.status = 0
+    </update>
+</mapper>

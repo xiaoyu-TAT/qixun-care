@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zzyl.nursing.iot.mapper.AlertRuleMapper">
+    <sql id="columns">
+        a.id, a.alert_rule_name as alertRuleName, a.product_key as productKey, a.product_name as productName,
+        a.module_id as moduleId, a.module_name as moduleName, a.function_id as functionId, a.function_name as functionName,
+        a.iot_id as iotId, coalesce(d.device_name, a.device_name) as deviceName, a.alert_data_type as alertDataType,
+        a.operator, a.`value`, a.duration, a.alert_effective_period as alertEffectivePeriod,
+        a.alert_silent_period as alertSilentPeriod, a.status, a.revision, a.create_by as createBy,
+        a.update_by as updateBy, a.create_time as createTime, a.update_time as updateTime
+        from alert_rule a left join device d on d.iot_id = a.iot_id
+    </sql>
+    <select id="list" resultType="com.zzyl.nursing.iot.AlertRule">
+        select <include refid="columns"/>
+        <where>
+            <if test="name != null and name != ''">and a.alert_rule_name like concat('%', #{name}, '%')</if>
+            <if test="product != null and product != ''">and a.product_key = #{product}</if>
+            <if test="function != null and function != ''">and a.function_name like concat('%', #{function}, '%')</if>
+            <if test="status != null">and a.status = #{status}</if>
+        </where>
+        order by a.id desc
+    </select>
+    <select id="find" resultType="com.zzyl.nursing.iot.AlertRule">
+        select <include refid="columns"/> where a.id = #{id}
+    </select>
+    <select id="lock" resultType="com.zzyl.nursing.iot.AlertRule">
+        select <include refid="columns"/> where a.id = #{id} for update
+    </select>
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        insert into alert_rule (alert_rule_name, product_key, product_name, module_id, module_name, function_id,
+            function_name, iot_id, device_name, alert_data_type, operator, `value`, duration, alert_effective_period,
+            alert_silent_period, status, create_by)
+        values (#{alertRuleName}, #{productKey}, #{productName}, #{moduleId}, #{moduleName}, #{functionId},
+            #{functionName}, #{iotId}, #{deviceName}, #{alertDataType}, #{operator}, #{value}, #{duration},
+            #{alertEffectivePeriod}, #{alertSilentPeriod}, #{status}, #{createBy})
+    </insert>
+    <update id="update">
+        update alert_rule set alert_rule_name = #{alertRuleName}, product_key = #{productKey},
+            product_name = #{productName}, module_id = #{moduleId}, module_name = #{moduleName},
+            function_id = #{functionId}, function_name = #{functionName}, iot_id = #{iotId},
+            device_name = #{deviceName}, alert_data_type = #{alertDataType}, operator = #{operator}, `value` = #{value},
+            duration = #{duration}, alert_effective_period = #{alertEffectivePeriod},
+            alert_silent_period = #{alertSilentPeriod}, status = #{status}, update_by = #{updateBy}, revision = revision + 1
+        where id = #{id}
+    </update>
+    <update id="status">
+        update alert_rule set status = #{status}, update_by = #{user}, revision = revision + 1
+        where id = #{id} and status != #{status}
+    </update>
+    <delete id="delete">delete from alert_rule where id = #{id}</delete>
+
+    <select id="staff" resultType="com.zzyl.nursing.iot.Receiver">
+        select distinct u.user_id as id, u.nick_name as name from sys_user u
+        join sys_user_role ur on ur.user_id = u.user_id join sys_role r on r.role_id = ur.role_id
+        where r.role_key = #{role} and u.status = '0' and u.del_flag = '0' and r.status = '0' and r.del_flag = '0'
+        order by id
+    </select>
+    <resultMap id="care" type="com.zzyl.nursing.iot.CareAssignment">
+        <id property="elderId" column="elderId"/>
+        <result property="elderName" column="elderName"/>
+        <result property="bedNumber" column="bedNumber"/>
+        <collection property="nurseIds" ofType="long" notNullColumn="nursingId">
+            <result column="nursingId"/>
+        </collection>
+    </resultMap>
+    <select id="assignments" resultMap="care">
+        select e.id as elderId, e.name as elderName, c.bed_number as bedNumber, n.nursing_id as nursingId
+        from elder e join check_in c on c.elder_id = e.id and c.status = 0 and c.bed_id = e.bed_id
+        left join nursing_elder n on n.elder_id = e.id where e.status = 1 order by e.id, n.nursing_id
+    </select>
+    <select id="lockResident" resultType="long">
+        select e.id from elder e join check_in c on c.elder_id = e.id and c.status = 0 and c.bed_id = e.bed_id
+        where e.id = #{id} and e.status = 1 for update
+    </select>
+    <delete id="clearNurses">delete from nursing_elder where elder_id = #{id}</delete>
+    <insert id="addNurses">
+        insert into nursing_elder (elder_id, nursing_id) values
+        <foreach collection="nurses" item="nurse" separator=",">(#{id}, #{nurse})</foreach>
+    </insert>
+</mapper>

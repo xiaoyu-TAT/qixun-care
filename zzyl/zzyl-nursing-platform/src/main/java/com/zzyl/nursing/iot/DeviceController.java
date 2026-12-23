@@ -31,7 +31,7 @@ public class DeviceController extends BaseController
     }
 
     @ApiOperation("获取已同步的产品")
-    @PreAuthorize("@ss.hasAnyPermi('nursing:device:list,nursing:device:add,nursing:device:edit,nursing:device:query')")
+    @PreAuthorize("@ss.hasAnyPermi('nursing:device:list,nursing:device:add,nursing:device:edit,nursing:device:query,nursing:alertRule:list,nursing:alertRule:add,nursing:alertRule:edit')")
     @GetMapping("/allProduct")
     public AjaxResult products()
     {
@@ -39,7 +39,7 @@ public class DeviceController extends BaseController
     }
 
     @ApiOperation("读取产品服务及其属性")
-    @PreAuthorize("@ss.hasPermi('nursing:device:query')")
+    @PreAuthorize("@ss.hasAnyPermi('nursing:device:query,nursing:alertRule:add,nursing:alertRule:edit')")
     @GetMapping("/queryProduct/{productKey}")
     public AjaxResult model(@PathVariable String productKey)
     {
