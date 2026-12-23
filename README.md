@@ -1,11 +1,12 @@
 # 中州养老
 
-基于若依 3.8.9 的前后端分离学习项目。服务管理提供护理项目、护理计划和护理等级，沿用系统的角色权限、操作日志和代码生成器。
+基于若依 3.8.9 的养老服务学习项目。管理端和家属微信小程序共用 Java 后端，分别使用后台权限和会员登录。
 
 | 目录 | 技术栈 | 开发说明 |
 | --- | --- | --- |
 | [zzyl](zzyl/) | Java、Spring Boot、MyBatis、MySQL、Redis | [后端与本地环境](zzyl/README.md) |
 | [zzyl-vue3](zzyl-vue3/) | Vue 3、Vite、Element Plus、Pinia | [前端开发](zzyl-vue3/README.md) |
+| [zzyl-mp-weixin](zzyl-mp-weixin/) | 微信小程序、JavaScript、WXML、WXSS | [导入微信开发者工具](zzyl-mp-weixin/README.md) |
 
 ## 本地启动
 
@@ -21,6 +22,18 @@ cd zzyl
 首次启动会生成本地配置 `zzyl/.env`，并在新的 MySQL 数据卷中初始化系统表、Quartz 表和护理业务表。已有数据库请按[护理业务数据库说明](zzyl/README.md#护理业务数据库)执行增量脚本，避免重复导入初始化脚本。此配置仅供本机开发，初始账号沿用若依示例数据。
 
 在“服务管理”里先添加护理项目，例如助餐。再创建护理计划，选择项目并填写执行时间、周期和频次。最后创建护理等级，绑定计划并设置护理费用。
+
+### 微信小程序
+
+首次克隆后，在仓库根目录运行以下命令，为上面启动的 8081 开发服务生成小程序配置。
+
+```sh
+python3 zzyl/bin/prepare-mini.py --base-url http://127.0.0.1:8081/member
+```
+
+使用 [18080 容器部署](zzyl/deploy/README.md)时，首次运行可省略 `--base-url` 参数。脚本只补齐缺少的文件，已有配置会保留。切换服务时修改本机 `zzyl-mp-weixin/utils/env.js`。
+
+在微信开发者工具中导入仓库根目录下的 [zzyl-mp-weixin](zzyl-mp-weixin/) 文件夹。该目录已包含小程序页面和组件，无需课程压缩包或 npm 构建。AppID 和开发者工具设置留在本机，AppSecret 只保存在后端。详见[配置与验证步骤](zzyl-mp-weixin/README.md)。
 
 ## 健康评估
 
@@ -58,7 +71,7 @@ PDF 限 10 MB、50 页、32,000 个字符，需未加密且可提取文字。原
 
 小程序使用独立的[安全配置](zzyl/zzyl-admin/src/main/java/com/zzyl/web/core/config/MemberSecurityConfig.java)。首页可匿名查看启用房型。点击“我的”登录后，服务端用微信登录码和手机号授权码确认身份，按 OpenID 新建家属或更新手机号，返回 `data.token` 和 `data.nickName`。参观预约页查询当天取消次数时，后端从登录身份取得会员 ID。管理账号与家属不能互用令牌。
 
-首次部署会创建 `family_member` 和 `reservation`。已有数据库需执行[第 15 号增量脚本](zzyl/sql/15-family-member.sql)。在[小程序联调说明](zzyl/miniapp.md)中选择开发环境或容器环境，配置服务端微信凭证，再导入本机课程小程序。没有微信凭证时仍能运行管理端、查看房型及执行模拟测试。
+首次部署会创建 `family_member` 和 `reservation`。已有数据库需执行[第 15 号增量脚本](zzyl/sql/15-family-member.sql)。按[后端联调说明](zzyl/miniapp.md)配置服务端微信凭证。没有微信凭证时仍能运行管理端、查看房型及执行模拟测试。
 
 ## 许可
 
