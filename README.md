@@ -34,12 +34,14 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE" -e "SHOW TABLES LIKE \"health_assessment\"; SELECT perms FROM sys_menu WHERE perms LIKE \"nursing:healthAssessment:%\";"'
 ```
 
-在本机 `zzyl/.env` 或后端进程环境中配置以下变量，修改后重启后端。请勿向前端提供密钥或将密钥提交到仓库。
+健康评估默认使用百度千帆 `ernie-5.5-flash-preview`。使用默认模型时，只需在本机 `zzyl/.env` 或后端进程环境中设置 `ZZYL_QIANFAN_API_KEY`。请勿向前端提供密钥或将密钥提交到仓库。
+
+如果已有配置指定了旧模型，请删除该配置项或将值改为 `ernie-5.5-flash-preview`。修改后在 `zzyl/` 目录执行 `./dev.sh restart` 使配置生效。
 
 | 变量 | 用途 |
 | --- | --- |
 | `ZZYL_QIANFAN_API_KEY` | 千帆 V2 API Key。未配置时可以启动系统、查询历史评估，发起模型调用会提示缺少配置。 |
-| `ZZYL_QIANFAN_MODEL` | 选择账户已开通且支持 JSON 输出的模型，课程示例默认值为 `ernie-4.0-8k`。 |
+| `ZZYL_QIANFAN_MODEL` | 可选。切换模型时填写账号已开通且支持 JSON 输出的模型 ID。若同时设置了 `baidu.qianfan.model`，后者优先。 |
 | `ZZYL_QIANFAN_BASE_URL` | 默认 `https://qianfan.baidubce.com/v2/`。客户端调用该地址下的 `chat/completions`。 |
 
 PDF 限 10 MB、50 页、32,000 个字符，需未加密且可提取文字。原件沿用项目附件配置，存入本地目录或私有 OSS。Redis 中的临时正文绑定上传人、证件号和附件，15 分钟内有效，评估成功后删除。上传前请人工去除身份信息，模型会收到报告正文。若模型超时或结果格式有误，可在有效期内重新评估。原件不会随缓存过期而删除。
