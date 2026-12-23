@@ -49,8 +49,8 @@ const _sfc_main = {
           isClick.value = false;
           return false;
         }
-        isClick.value = false;
         if (!utils_validate.validateIdentityCard(baseData.idCard)) {
+          isClick.value = false;
           utils_index.tostTip("身份证号格式错误");
           return false;
         }
@@ -63,11 +63,14 @@ const _sfc_main = {
               common_vendor.index.navigateTo({
                 url: "/pages/family/index"
               });
-              clearTimeout();
             }, 500);
-          } else {
-            utils_index.tostTip(res.msg);
+          } else if (res.code !== 401) {
+            utils_index.tostTip(res.msg || "绑定失败，请核对入住信息后重试。");
           }
+        }).catch(() => {
+          utils_index.tostTip("绑定失败，请检查网络后重试。");
+        }).finally(() => {
+          isClick.value = false;
         });
       }
     };

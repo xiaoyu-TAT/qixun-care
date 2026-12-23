@@ -14,60 +14,52 @@ const _sfc_main = {
     const elderImg = common_vendor.ref("");
     const elderName = common_vendor.ref("");
     const remark = common_vendor.ref("");
-    const deviceName = common_vendor.ref("");
-    const heartRate = common_vendor.ref({});
-    const productKey = common_vendor.ref("");
+    const readings = common_vendor.ref({});
     const iotId = common_vendor.ref("");
+    const toast = (title) => common_vendor.index.showToast({ title, icon: "none" });
     common_vendor.onLoad((options) => {
+      if (!options.item) return;
       const obj = JSON.parse(decodeURIComponent(options.item));
-      if (obj) {
-        deviceName.value = obj.deviceName;
-        productKey.value = obj.productKey;
-        iotId.value = obj.iotId;
-        elderImg.value = obj.image;
-        elderName.value = obj.name;
-        remark.value = obj.mremark;
+      iotId.value = obj.iotId;
+      elderImg.value = obj.image || "/static/head.png";
+      elderName.value = obj.name;
+      remark.value = obj.mremark;
+      bedNumber.value = obj.bedNumber || "";
+    });
+    common_vendor.onShow(async () => {
+      readings.value = {};
+      if (!iotId.value) return toast("请返回家人列表，确认已绑定手表。");
+      try {
+        const res = await pages_api_family.deviceDetail(iotId.value);
+        if (res.code !== 200) {
+          if (res.code !== 401) toast(res.msg || "手表数据加载失败，请稍后重试。");
+          return;
+        }
+        for (const item of res.data || []) {
+          const time = item.eventTime || "";
+          readings.value[item.functionId] = {
+            value: item.value,
+            date: time.slice(0, 10),
+            day: time.slice(5, 7) + "月" + time.slice(8, 10) + "日",
+            time: time.slice(11, 16)
+          };
+        }
+      } catch {
+        toast("手表数据加载失败，请检查网络后重试。");
       }
     });
-    common_vendor.onMounted(() => {
-      pages_api_family.deviceDetail(iotId.value).then((res) => {
-        console.log(res.data);
-        const data = res.data.filter((item) => item.functionId === "HeartRate");
-        const obj = data[0];
-        heartRate.value.updateTime = obj.eventTime;
-        heartRate.value.dataValue = parseInt(obj.value);
-      });
-    });
-    const handleDisabled = () => {
-      return common_vendor.index.showToast({
-        title: "程序员小哥哥正在开发中",
-        duration: 1e3,
-        icon: "none"
-      });
-    };
-    const getTime = (type, time) => {
-      const currentDate = time || /* @__PURE__ */ new Date();
-      let formattedDate = "";
-      if (type === "day") {
-        const month = (currentDate.getMonth() + 1).toString().padStart(2, "0");
-        const day = currentDate.getDate().toString().padStart(2, "0");
-        formattedDate = `${month}月${day}日`;
-      } else {
-        const hours = currentDate.getHours().toString().padStart(2, "0");
-        const minutes = currentDate.getMinutes().toString().padStart(2, "0");
-        formattedDate = `${hours}:${minutes}`;
-      }
-      return formattedDate;
-    };
-    const handleToDetail = () => {
+    const handleToDetail = (functionId) => {
+      if (!iotId.value) return;
+      const reading = readings.value[functionId];
+      const date = reading && reading.date || "";
       common_vendor.index.navigateTo({
-        url: `/subPages/wuDataDetail/index?date=${common_vendor.format(
-          new Date(heartRate.value.updateTime),
-          "yyyy-MM-dd"
-        )}&deviceName=${deviceName.value}&iotId=${iotId.value}`
+        url: `/subPages/wuDataDetail/index?date=${date}&iotId=${encodeURIComponent(iotId.value)}&functionId=${functionId}`
       });
     };
     return (_ctx, _cache) => {
+      const heart = readings.value.HeartRate || {};
+      const oxygen = readings.value.xueyang || {};
+      const temperature = readings.value.BodyTemp || {};
       return common_vendor.e({
         a: common_vendor.p({
           title: "健康数据",
@@ -78,31 +70,22 @@ const _sfc_main = {
         c: common_vendor.t(elderName.value),
         d: common_vendor.t(remark.value),
         e: common_vendor.t(bedNumber.value !== "" ? bedNumber.value + "床" : "--"),
-        f: heartRate.value.updateTime
-      }, heartRate.value.updateTime ? {
-        g: common_vendor.t(getTime("day", new Date(heartRate.value.updateTime))),
-        h: common_vendor.t(getTime("time", new Date(heartRate.value.updateTime)))
-      } : {}, {
-        i: common_vendor.t(heartRate.value.dataValue || "--"),
-        j: common_vendor.o(handleToDetail),
-        k: heartRate.value.updateTime
-      }, heartRate.value.updateTime ? {
-        l: common_vendor.t(getTime("day", new Date(heartRate.value.updateTime))),
-        m: common_vendor.t(getTime("time", new Date(heartRate.value.updateTime)))
-      } : {}, {
-        n: common_vendor.o(handleDisabled),
-        o: heartRate.value.updateTime
-      }, heartRate.value.updateTime ? {
-        p: common_vendor.t(getTime("day", new Date(heartRate.value.updateTime))),
-        q: common_vendor.t(getTime("time", new Date(heartRate.value.updateTime)))
-      } : {}, {
-        r: common_vendor.o(handleDisabled),
-        s: heartRate.value.updateTime
-      }, heartRate.value.updateTime ? {
-        t: common_vendor.t(getTime("day", new Date(heartRate.value.updateTime))),
-        v: common_vendor.t(getTime("time", new Date(heartRate.value.updateTime)))
-      } : {}, {
-        w: common_vendor.o(handleDisabled)
+        f: !!heart.date,
+        g: common_vendor.t(heart.day),
+        h: common_vendor.t(heart.time),
+        i: common_vendor.t(heart.value == null ? "--" : heart.value),
+        j: common_vendor.o(() => handleToDetail("HeartRate")),
+        n: common_vendor.o(() => toast("当前手表未提供血压数据。")),
+        o: !!oxygen.date,
+        p: common_vendor.t(oxygen.day),
+        q: common_vendor.t(oxygen.time),
+        oxygen: common_vendor.t(oxygen.value == null ? "--" : oxygen.value),
+        r: common_vendor.o(() => handleToDetail("xueyang")),
+        s: !!temperature.date,
+        t: common_vendor.t(temperature.day),
+        v: common_vendor.t(temperature.time),
+        temperature: common_vendor.t(temperature.value == null ? "--" : temperature.value),
+        w: common_vendor.o(() => handleToDetail("BodyTemp"))
       });
     };
   }
