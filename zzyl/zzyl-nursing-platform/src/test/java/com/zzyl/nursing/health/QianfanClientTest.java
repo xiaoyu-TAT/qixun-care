@@ -18,6 +18,10 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.mock.env.MockEnvironment;
 
 class QianfanClientTest
 {
@@ -34,6 +38,11 @@ class QianfanClientTest
 
     private QianfanClient localClient(int status, String response) throws IOException
     {
+        return new QianfanClient("test", startServer(status, response), "demo");
+    }
+
+    private String startServer(int status, String response) throws IOException
+    {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/v2/chat/completions", exchange -> {
             authorization = exchange.getRequestHeaders().getFirst("Authorization");
@@ -44,7 +53,7 @@ class QianfanClientTest
             exchange.close();
         });
         server.start();
-        return new QianfanClient("test", "http://127.0.0.1:" + server.getAddress().getPort() + "/v2", "demo");
+        return "http://127.0.0.1:" + server.getAddress().getPort() + "/v2";
     }
 
     private ObjectNode report()
@@ -67,6 +76,25 @@ class QianfanClientTest
     {
         return json.writeValueAsString(Map.of("choices", List.of(
             Map.of("finish_reason", reason, "message", Map.of("content", content)))));
+    }
+
+    @ParameterizedTest
+    @CsvSource({ ", , ernie-5.5-flash-preview", "custom, , custom", "custom, explicit, explicit" })
+    void resolvesModelFromIsolatedConfiguration(String envModel, String propertyModel, String expected) throws IOException
+    {
+        String url = startServer(200, completion(report().toString(), "stop"));
+        MockEnvironment env = new MockEnvironment().withProperty("ZZYL_QIANFAN_API_KEY", "test")
+            .withProperty("ZZYL_QIANFAN_BASE_URL", url);
+        if (envModel != null) env.setProperty("ZZYL_QIANFAN_MODEL", envModel);
+        if (propertyModel != null) env.setProperty("baidu.qianfan.model", propertyModel);
+        try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext())
+        {
+            context.setEnvironment(env);
+            context.register(QianfanClient.class);
+            context.refresh();
+            context.getBean(QianfanClient.class).analyze("模拟报告");
+            assertEquals(expected, request.path("model").asText());
+        }
     }
 
     @Test

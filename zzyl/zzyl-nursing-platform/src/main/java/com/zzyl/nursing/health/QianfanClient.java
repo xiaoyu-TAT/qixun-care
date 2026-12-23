@@ -37,7 +37,7 @@ public class QianfanClient
     public QianfanClient(
         @Value("${baidu.qianfan.api-key:${ZZYL_QIANFAN_API_KEY:}}") String apiKey,
         @Value("${baidu.qianfan.base-url:${ZZYL_QIANFAN_BASE_URL:https://qianfan.baidubce.com/v2/}}") String baseUrl,
-        @Value("${baidu.qianfan.model:${ZZYL_QIANFAN_MODEL:ernie-4.0-8k}}") String model) throws IOException
+        @Value("${baidu.qianfan.model:${ZZYL_QIANFAN_MODEL:ernie-5.5-flash-preview}}") String model) throws IOException
     {
         this.apiKey = apiKey.trim();
         this.baseUrl = baseUrl.trim();
