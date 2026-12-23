@@ -46,6 +46,12 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 
 PDF 限 10 MB、50 页、32,000 个字符，需未加密且可提取文字。原件沿用项目附件配置，存入本地目录或私有 OSS。Redis 中的临时正文绑定上传人、证件号和附件，15 分钟内有效，评估成功后删除。上传前请人工去除身份信息，模型会收到报告正文。若模型超时或结果格式有误，可在有效期内重新评估。原件不会随缓存过期而删除。
 
+## 第十章 · 自动化部署和日志排查
+
+在 `zzyl/` 运行 `./bin/check-java.sh`，用阿里 P3C 检查各模块的 Java 源码，报告保存在 `target/p3c.xml`。首次运行从 Maven Central 下载工具并校验摘要。报告中的规约问题供人工复核，现有项目的告警不会阻止打包。若 PMD 输出数据流迭代超限，相关方法还需人工复查。也可在 IDEA 中安装 Alibaba Java Coding Guidelines，在项目上执行编码规约扫描。
+
+按[部署说明](zzyl/deploy/README.md)运行 `./deploy/deploy.sh`，或使用 [Jenkins 流水线](Jenkinsfile)选择 `dev`、`main` 分支。部署环境使用独立的 MySQL、Redis 和附件卷，通过 [Nginx](http://127.0.0.1:18080/login) 访问。需要集中检索日志时，可启动[本机 ELK](zzyl/deploy/logging/README.md)。
+
 ## 许可
 
 若依上游代码的版权和 MIT 许可见[后端许可证](zzyl/LICENSE)及[前端许可证](zzyl-vue3/LICENSE)。
