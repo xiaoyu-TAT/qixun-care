@@ -5,7 +5,7 @@
         id, iot_id as iotId, node_id as nodeId, device_name as deviceName,
         product_key as productKey, product_name as productName, location_type as locationType,
         physical_location_type as physicalLocationType, binding_location as bindingLocation,
-        device_description as deviceDescription, remark, managed,
+        device_description as deviceDescription, remark, managed, binding_time as bindingTime, binding_version as bindingVersion,
         create_by as createBy, update_by as updateBy, create_time as createTime, update_time as updateTime
     </sql>
     <select id="list" resultType="com.zzyl.nursing.iot.Device">
@@ -74,12 +74,14 @@
     </select>
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         insert into device (iot_id, node_id, device_name, product_key, product_name,
-            location_type, physical_location_type, binding_location, device_description, remark, managed, create_by)
+            location_type, physical_location_type, binding_location, device_description, remark, managed, create_by, binding_time)
         values (#{iotId}, #{nodeId}, #{deviceName}, #{productKey}, #{productName},
-            #{locationType}, #{physicalLocationType}, #{bindingLocation}, #{deviceDescription}, #{remark}, #{managed}, #{createBy})
+            #{locationType}, #{physicalLocationType}, #{bindingLocation}, #{deviceDescription}, #{remark}, #{managed}, #{createBy}, now())
     </insert>
     <update id="update">
-        update device set device_name = #{deviceName}, location_type = #{locationType},
+        update device set
+            <if test="rebound">binding_time = now(), binding_version = binding_version + 1,</if>
+            device_name = #{deviceName}, location_type = #{locationType},
             physical_location_type = #{physicalLocationType}, binding_location = #{bindingLocation},
             device_description = #{deviceDescription}, remark = #{remark}, update_by = #{updateBy}
         where id = #{id}

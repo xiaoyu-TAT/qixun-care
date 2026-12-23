@@ -22,6 +22,14 @@ public class IotSettings
     private String appId;
     @Value("${ZZYL_IOT_INSTANCE_ID:}")
     private String instanceId;
+    @Value("${ZZYL_IOT_AMQP_KEY:}")
+    private String amqpKey;
+    @Value("${ZZYL_IOT_AMQP_CODE:}")
+    private String amqpCode;
+    @Value("${ZZYL_IOT_AMQP_QUEUE:DefaultQueue}")
+    private String queue;
+    @Value("${ZZYL_IOT_AMQP_ENABLED:true}")
+    private boolean amqpEnabled;
     @Value("${ZZYL_IOT_DOOR_SERVICE:}")
     private String doorService;
     @Value("${ZZYL_IOT_DOOR_COMMAND:}")

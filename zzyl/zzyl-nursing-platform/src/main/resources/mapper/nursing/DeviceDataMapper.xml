@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zzyl.nursing.iot.mapper.DeviceDataMapper">
+    <insert id="insertBatch">
+        insert into device_data (device_id, binding_version, iot_id, device_name, product_key, product_name,
+            service_id, function_id, access_location, location_type, physical_location_type,
+            binding_location, device_description, data_value, alarm_time)
+        values
+        <foreach collection="items" item="p" separator=",">
+            (#{device.id}, #{device.bindingVersion}, #{device.iotId}, #{device.deviceName},
+             #{device.productKey}, #{device.productName}, #{p.serviceId}, #{p.functionId}, #{device.remark},
+             #{device.locationType}, #{device.physicalLocationType}, #{device.bindingLocation},
+             #{device.deviceDescription}, #{p.value}, #{p.eventTime})
+        </foreach>
+        on duplicate key update id = id
+    </insert>
+
+    <sql id="conditions">
+        <where>
+            <if test="deviceName != null and deviceName != ''">and device_name like concat('%', #{deviceName}, '%')</if>
+            <if test="iotId != null and iotId != ''">and iot_id = #{iotId}</if>
+            <if test="productKey != null and productKey != ''">and product_key = #{productKey}</if>
+            <if test="serviceId != null and serviceId != ''">and service_id = #{serviceId}</if>
+            <if test="functionId != null and functionId != ''">and function_id = #{functionId}</if>
+            <if test="startTime != null">and alarm_time &gt;= #{startTime}</if>
+            <if test="endTime != null">and alarm_time &lt; date_add(#{endTime}, interval 1 second)</if>
+        </where>
+    </sql>
+    <select id="list" resultType="com.zzyl.nursing.iot.DeviceData">
+        select id, device_id as deviceId, binding_version as bindingVersion, iot_id as iotId, device_name as deviceName,
+            product_key as productKey, product_name as productName, service_id as serviceId, function_id as functionId,
+            access_location as accessLocation, location_type as locationType, physical_location_type as physicalLocationType,
+            binding_location as bindingLocation, device_description as deviceDescription,
+            data_value as dataValue, alarm_time as alarmTime, create_time as createTime
+        from device_data <include refid="conditions"/> order by alarm_time desc, id desc
+    </select>
+    <select id="series" resultType="com.zzyl.nursing.iot.PropertyReading">
+        select service_id as serviceId, function_id as functionId, data_value as value, alarm_time as eventTime
+        from device_data <include refid="conditions"/> order by alarm_time desc, id desc limit 1000
+    </select>
+</mapper>

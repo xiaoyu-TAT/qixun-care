@@ -20,6 +20,10 @@ public class Device
     private String deviceDescription;
     private String remark;
     private boolean managed;
+    private LocalDateTime bindingTime;
+    private Integer bindingVersion;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private boolean rebound;
     private String createBy;
     private String updateBy;
     private LocalDateTime createTime;
