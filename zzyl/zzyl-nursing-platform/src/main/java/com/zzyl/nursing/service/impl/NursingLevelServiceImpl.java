@@ -1,6 +1,8 @@
 package com.zzyl.nursing.service.impl;
 
+import java.util.Arrays;
 import java.util.List;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -13,27 +15,26 @@ import com.zzyl.nursing.mapper.NursingLevelMapper;
 import com.zzyl.nursing.service.INursingLevelService;
 
 @Service
-public class NursingLevelServiceImpl implements INursingLevelService
+public class NursingLevelServiceImpl extends ServiceImpl<NursingLevelMapper, NursingLevel> implements INursingLevelService
 {
-    private final NursingLevelMapper mapper;
     private final NursingLookupCache cache;
 
     public NursingLevelServiceImpl(NursingLevelMapper mapper, NursingLookupCache cache)
     {
-        this.mapper = mapper;
+        this.baseMapper = mapper;
         this.cache = cache;
     }
 
     @Override
     public NursingLevel selectNursingLevelById(Long id)
     {
-        return mapper.selectNursingLevelById(id);
+        return baseMapper.selectNursingLevelById(id);
     }
 
     @Override
     public List<NursingLevel> selectNursingLevelList(NursingLevel level)
     {
-        return mapper.selectNursingLevelList(level);
+        return baseMapper.selectNursingLevelList(level);
     }
 
     @Override
@@ -42,14 +43,14 @@ public class NursingLevelServiceImpl implements INursingLevelService
         return cache.list(Region.LEVEL, NursingLevel.class, () -> {
             NursingLevel enabled = new NursingLevel();
             enabled.setStatus(1);
-            return mapper.selectNursingLevelList(enabled);
+            return baseMapper.selectNursingLevelList(enabled);
         });
     }
 
     @Override
     public List<NursingOption> selectPlanOptions()
     {
-        return cache.list(Region.PLAN, NursingOption.class, mapper::selectPlanOptions);
+        return cache.list(Region.PLAN, NursingOption.class, baseMapper::selectPlanOptions);
     }
 
     @Override
@@ -68,7 +69,11 @@ public class NursingLevelServiceImpl implements INursingLevelService
     {
         try
         {
-            int rows = editing ? mapper.updateNursingLevel(level) : mapper.insertNursingLevel(level);
+            if (!editing)
+            {
+                level.setId(null);
+            }
+            int rows = (editing ? updateById(level) : save(level)) ? 1 : 0;
             cache.invalidate(Region.LEVEL);
             return rows;
         }
@@ -87,7 +92,7 @@ public class NursingLevelServiceImpl implements INursingLevelService
     {
         try
         {
-            int rows = mapper.deleteNursingLevelByIds(ids);
+            int rows = baseMapper.deleteBatchIds(Arrays.asList(ids));
             cache.invalidate(Region.LEVEL);
             return rows;
         }

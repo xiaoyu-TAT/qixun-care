@@ -36,7 +36,7 @@ class NursingProjectTest
         NursingProject item = new NursingProject();
         item.setName(" 助餐 ");
         assertEquals("助餐", item.getName());
-        when(mapper.insertNursingProject(item)).thenThrow(new DuplicateKeyException("duplicate"));
+        when(mapper.insert(item)).thenThrow(new DuplicateKeyException("duplicate"));
         assertEquals("护理项目名称已存在",
             assertThrows(ServiceException.class, () -> service.insertNursingProject(item)).getMessage());
     }
@@ -48,7 +48,7 @@ class NursingProjectTest
         item.setId(84L);
         item.setName("助餐");
         when(mapper.selectNursingProjectList(any())).thenReturn(List.of(item));
-        when(mapper.selectNursingProjectById(84L)).thenReturn(item);
+        when(mapper.selectById(84L)).thenReturn(item);
         MockMvc mvc = MockMvcBuilders.standaloneSetup(new NursingProjectController(service)).build();
         try
         {

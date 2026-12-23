@@ -41,7 +41,7 @@ class NursingPlanTest
     {
         NursingPlan plan = new NursingPlan();
         plan.setId(12L);
-        when(mapper.updateNursingPlan(plan)).thenReturn(1);
+        when(mapper.updateById(plan)).thenReturn(1);
         service.updateNursingPlan(plan);
         verify(mapper, never()).deleteRemovedProjects(any(), any());
 
@@ -59,7 +59,7 @@ class NursingPlanTest
         NursingProjectPlan item = new NursingProjectPlan();
         item.setProjectId(5L);
         plan.setNursingProjectPlanList(List.of(item, item));
-        when(mapper.updateNursingPlan(plan)).thenReturn(1);
+        when(mapper.updateById(plan)).thenReturn(1);
         assertThrows(ServiceException.class, () -> service.updateNursingPlan(plan));
         verify(mapper, never()).deleteRemovedProjects(any(), any());
     }
@@ -73,7 +73,7 @@ class NursingPlanTest
         item.setPlanId(99L);
         item.setProjectId(5L);
         plan.setNursingProjectPlanList(List.of(item));
-        when(mapper.insertNursingPlan(plan)).thenAnswer(invocation -> {
+        when(mapper.insert(plan)).thenAnswer(invocation -> {
             plan.setId(12L);
             return 1;
         });
@@ -127,7 +127,7 @@ class NursingPlanTest
         NursingLevelMapper levels = mock(NursingLevelMapper.class);
         NursingLevel level = new NursingLevel();
         level.setPlanId(12L);
-        when(levels.insertNursingLevel(level)).thenThrow(new DuplicateKeyException("duplicate"));
+        when(levels.insert(level)).thenThrow(new DuplicateKeyException("duplicate"));
         assertThrows(ServiceException.class, () -> new NursingLevelServiceImpl(levels, mock(NursingLookupCache.class)).insertNursingLevel(level));
     }
 }

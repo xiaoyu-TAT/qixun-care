@@ -1,7 +1,9 @@
 package com.zzyl.nursing.service.impl;
 
 import java.util.HashSet;
+import java.util.Arrays;
 import java.util.List;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import java.util.Set;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
@@ -17,33 +19,32 @@ import com.zzyl.nursing.mapper.NursingPlanMapper;
 import com.zzyl.nursing.service.INursingPlanService;
 
 @Service
-public class NursingPlanServiceImpl implements INursingPlanService
+public class NursingPlanServiceImpl extends ServiceImpl<NursingPlanMapper, NursingPlan> implements INursingPlanService
 {
-    private final NursingPlanMapper mapper;
     private final NursingLookupCache cache;
 
     public NursingPlanServiceImpl(NursingPlanMapper mapper, NursingLookupCache cache)
     {
-        this.mapper = mapper;
+        this.baseMapper = mapper;
         this.cache = cache;
     }
 
     @Override
     public NursingPlan selectNursingPlanById(Long id)
     {
-        return mapper.selectNursingPlanById(id);
+        return baseMapper.selectNursingPlanById(id);
     }
 
     @Override
     public List<NursingPlan> selectNursingPlanList(NursingPlan plan)
     {
-        return mapper.selectNursingPlanList(plan);
+        return baseMapper.selectNursingPlanList(plan);
     }
 
     @Override
     public List<NursingOption> selectProjectOptions()
     {
-        return cache.list(Region.PROJECT, NursingOption.class, mapper::selectProjectOptions);
+        return cache.list(Region.PROJECT, NursingOption.class, baseMapper::selectProjectOptions);
     }
 
     @Override
@@ -52,7 +53,8 @@ public class NursingPlanServiceImpl implements INursingPlanService
     {
         try
         {
-            int rows = mapper.insertNursingPlan(plan);
+            plan.setId(null);
+            int rows = save(plan) ? 1 : 0;
             saveProjects(plan, plan.getCreateBy(), false);
             cache.invalidate(Region.PLAN);
             return rows;
@@ -69,7 +71,7 @@ public class NursingPlanServiceImpl implements INursingPlanService
     {
         try
         {
-            int rows = mapper.updateNursingPlan(plan);
+            int rows = updateById(plan) ? 1 : 0;
             if (rows == 0)
             {
                 throw new ServiceException("护理计划不存在");
@@ -102,13 +104,13 @@ public class NursingPlanServiceImpl implements INursingPlanService
         }
         if (editing)
         {
-            mapper.deleteRemovedProjects(plan.getId(), items);
+            baseMapper.deleteRemovedProjects(plan.getId(), items);
         }
         if (!items.isEmpty())
         {
             try
             {
-                mapper.saveProjects(plan.getId(), items, operator);
+                baseMapper.saveProjects(plan.getId(), items, operator);
             }
             catch (DataIntegrityViolationException e)
             {
@@ -124,7 +126,7 @@ public class NursingPlanServiceImpl implements INursingPlanService
         // 关联明细由外键级联删除，等级正在使用的计划禁止删除。
         try
         {
-            int rows = mapper.deleteNursingPlanByIds(ids);
+            int rows = baseMapper.deleteBatchIds(Arrays.asList(ids));
             cache.invalidate(Region.PLAN);
             return rows;
         }
@@ -137,6 +139,6 @@ public class NursingPlanServiceImpl implements INursingPlanService
     @Override
     public List<NursingPlan> selectAllPlans()
     {
-        return cache.list(Region.PLAN, NursingPlan.class, mapper::selectAllPlans);
+        return cache.list(Region.PLAN, NursingPlan.class, baseMapper::selectAllPlans);
     }
 }
