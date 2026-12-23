@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zzyl.nursing.iot.mapper.DeviceMapper">
+    <sql id="columns">
+        id, iot_id as iotId, node_id as nodeId, device_name as deviceName,
+        product_key as productKey, product_name as productName, location_type as locationType,
+        physical_location_type as physicalLocationType, binding_location as bindingLocation,
+        device_description as deviceDescription, remark, managed,
+        create_by as createBy, update_by as updateBy, create_time as createTime, update_time as updateTime
+    </sql>
+    <select id="list" resultType="com.zzyl.nursing.iot.Device">
+        select <include refid="columns"/> from device
+        <where>
+            <if test="deviceName != null and deviceName != ''">and device_name like concat('%', #{deviceName}, '%')</if>
+            <if test="productKey != null and productKey != ''">and product_key = #{productKey}</if>
+            <if test="locationType != null">and location_type = #{locationType}</if>
+        </where>
+        order by id desc
+    </select>
+    <select id="find" resultType="com.zzyl.nursing.iot.Device">
+        select <include refid="columns"/> from device where iot_id = #{iotId}
+    </select>
+    <select id="lockById" resultType="com.zzyl.nursing.iot.Device">
+        select <include refid="columns"/> from device where id = #{id} for update
+    </select>
+    <select id="lockByIotId" resultType="com.zzyl.nursing.iot.Device">
+        select <include refid="columns"/> from device where iot_id = #{iotId} for update
+    </select>
+    <sql id="binding">
+        <choose>
+            <when test="type == -1">
+                select e.id, e.name as label, cast(e.id as char) as path, -1 as physicalLocationType
+                from elder e join check_in c on c.elder_id = e.id and c.status = 0 and c.bed_id = e.bed_id
+                where e.status = 1
+            </when>
+            <when test="type == 0">
+                select f.id, f.name as label, cast(f.id as char) as path, 0 as physicalLocationType
+                from floor f where 1 = 1
+            </when>
+            <when test="type == 1">
+                select r.id, concat_ws(',', f.name, r.code) as label, concat_ws(',', f.id, r.id) as path,
+                       1 as physicalLocationType
+                from room r join floor f on f.id = r.floor_id where 1 = 1
+            </when>
+            <otherwise>
+                select b.id, concat_ws(',', f.name, r.code, b.bed_number) as label,
+                       concat_ws(',', f.id, r.id, b.id) as path, 2 as physicalLocationType
+                from bed b join room r on r.id = b.room_id join floor f on f.id = r.floor_id where 1 = 1
+            </otherwise>
+        </choose>
+    </sql>
+    <select id="bindings" resultType="com.zzyl.nursing.iot.Binding">
+        <include refid="binding"/> order by label, id
+    </select>
+    <select id="lockLocation" resultType="com.zzyl.nursing.iot.Binding">
+        <include refid="binding"/>
+        <choose>
+            <when test="type == -1">and e.id = #{id}</when>
+            <when test="type == 0">and f.id = #{id}</when>
+            <when test="type == 1">and r.id = #{id}</when>
+            <otherwise>and b.id = #{id}</otherwise>
+        </choose>
+        for update
+    </select>
+    <select id="conflict" resultType="string">
+        select case when device_name = #{deviceName} then '名称'
+                    when node_id = #{nodeId} then '标识码' else '位置' end
+        from device
+        where (device_name = #{deviceName} or node_id = #{nodeId}
+               or (location_type = #{locationType} and physical_location_type = #{physicalLocationType}
+                   and binding_location = #{bindingLocation} and product_key = #{productKey}))
+        <if test="id != null">and id != #{id}</if>
+        limit 1
+    </select>
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        insert into device (iot_id, node_id, device_name, product_key, product_name,
+            location_type, physical_location_type, binding_location, device_description, remark, managed, create_by)
+        values (#{iotId}, #{nodeId}, #{deviceName}, #{productKey}, #{productName},
+            #{locationType}, #{physicalLocationType}, #{bindingLocation}, #{deviceDescription}, #{remark}, #{managed}, #{createBy})
+    </insert>
+    <update id="update">
+        update device set device_name = #{deviceName}, location_type = #{locationType},
+            physical_location_type = #{physicalLocationType}, binding_location = #{bindingLocation},
+            device_description = #{deviceDescription}, remark = #{remark}, update_by = #{updateBy}
+        where id = #{id}
+    </update>
+    <delete id="delete">delete from device where iot_id = #{iotId}</delete>
+    <insert id="recordCommand">
+        insert into device_command (iot_id, command_name, success, create_by)
+        values (#{iotId}, '开门', #{success}, #{user})
+    </insert>
+    <select id="commands" resultType="com.zzyl.nursing.iot.CommandRecord">
+        select command_name as commandName, success, create_time as createTime, create_by as createBy
+        from device_command where iot_id = #{iotId} and create_time &gt;= #{since}
+        order by create_time desc, id desc
+    </select>
+</mapper>
