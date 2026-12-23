@@ -29,3 +29,11 @@
 node_modules/
 *.log
 *.jks
+
+# 切换分支时，完整项目的本机配置和构建产物可能留在工作区
+/zzyl/
+/zzyl-vue3/
+/zzyl-mp-weixin/
+/Picture/
+.codex-local/
+project-docs/

@@ -4,6 +4,8 @@
 
 ## 快速导入
 
+建议在完整项目目录之外单独克隆，避免两套工程的本机配置相互影响。
+
 ```sh
 git clone --depth 1 --single-branch --branch feature/mp-weixin https://github.com/xiaoyu-TAT/zzyl.git zzyl-mp-weixin
 ```
