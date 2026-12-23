@@ -8,6 +8,9 @@ export function getRoomBedList(floorId) {
   return request({ url: '/elder/room/getRoomsByFloorId/' + floorId, method: 'get' })
 }
 
+export const listSmartFloors = () => request({ url: '/elder/floor/getAllFloorsWithDevice' })
+export const listSmartRooms = id => request({ url: '/elder/room/getRoomsWithDeviceByFloorId/' + id })
+
 export function saveFacility(kind, data) {
   return request({ url: '/elder/' + kind, method: data.id ? 'put' : 'post', data })
 }

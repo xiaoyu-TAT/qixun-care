@@ -48,9 +48,12 @@ import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 class MemberSecurityTest
 {
     private static final String LOGIN = "/member/user/login";
+    private static final String PHONE = "/member/user/phone";
     private static final String COUNT = "/member/reservation/cancelled-count";
     private static final String ROOMS = "/member/roomTypes";
-    private static final String BODY = "{\"code\":\"wx-code\",\"phoneCode\":\"phone-code\",\"nickName\":\"微信用户\"}";
+    private static final String BODY = "{\"code\":\"wx-code\"}";
+    private static final String PHONE_BODY = "{\"phoneCode\":\"phone-code\",\"memberId\":31,"
+        + "\"openId\":\"other\",\"phone\":\"00000000002\"}";
 
     @TestConfiguration
     @EnableWebMvc
@@ -84,7 +87,6 @@ class MemberSecurityTest
     void loginAndCountUseVerifiedIdentityAndClearItAfterTheRequest() throws Exception
     {
         when(wechat.getOpenId("wx-code")).thenReturn("identity");
-        when(wechat.getPhone("phone-code", "identity")).thenReturn("00000001234");
         FamilyMember member = new FamilyMember();
         member.setId(21L);
         member.setName("原昵称");
@@ -94,7 +96,8 @@ class MemberSecurityTest
             .andExpect(jsonPath("$.code").value(200)).andExpect(jsonPath("$.data.nickName").value("原昵称"))
             .andExpect(jsonPath("$.data.phone").doesNotExist()).andExpect(jsonPath("$.data.openId").doesNotExist())
             .andReturn().getResponse().getContentAsByteArray();
-        verify(members).saveOrUpdate(eq("identity"), eq("00000001234"), endsWith("1234"));
+        verify(wechat).getOpenId("wx-code");
+        verifyNoMoreInteractions(wechat);
         String token = new ObjectMapper().readTree(response).at("/data/token").asText();
         for (String header : List.of(token, "Bearer " + token))
         {
@@ -125,16 +128,95 @@ class MemberSecurityTest
     }
 
     @Test
-    void missingOrRejectedPhoneCodeDoesNotWriteMember() throws Exception
+    void missingOrRejectedLoginCodeDoesNotWriteMember() throws Exception
     {
         mvc.perform(post(LOGIN).servletPath(LOGIN).contentType(MediaType.APPLICATION_JSON).content("{}"))
-            .andExpect(jsonPath("$.code").value(400));
+            .andExpect(jsonPath("$.code").value(400)).andExpect(jsonPath("$.msg").value("请重新进行微信登录。"));
         verifyNoInteractions(wechat);
-        when(wechat.getOpenId("wx-code")).thenReturn("identity");
-        when(wechat.getPhone("phone-code", "identity")).thenThrow(new ServiceException("请重新授权"));
+        when(wechat.getOpenId("wx-code")).thenThrow(new ServiceException("请重新登录"));
         mvc.perform(post(LOGIN).servletPath(LOGIN).contentType(MediaType.APPLICATION_JSON).content(BODY))
             .andExpect(jsonPath("$.code").value(500)).andExpect(jsonPath("$.data").doesNotExist());
         verifyNoInteractions(members);
+    }
+
+    @Test
+    void legacyFieldsNeverTriggerPhoneBindingOrChangeTheNickname() throws Exception
+    {
+        when(wechat.getOpenId("wx-code")).thenReturn("identity");
+        FamilyMember member = new FamilyMember();
+        member.setId(21L);
+        member.setName("原昵称");
+        when(members.findByOpenId("identity")).thenReturn(member);
+        String legacy = "{\"code\":\"wx-code\",\"phoneCode\":\"unused\",\"nickName\":\"微信用户\"}";
+        mvc.perform(post(LOGIN).servletPath(LOGIN).contentType(MediaType.APPLICATION_JSON).content(legacy))
+            .andExpect(jsonPath("$.code").value(200)).andExpect(jsonPath("$.data.nickName").value("原昵称"));
+        verify(wechat).getOpenId("wx-code");
+        verifyNoMoreInteractions(wechat);
+    }
+
+    @Test
+    void phoneEndpointsRequireLoginAndRejectMissingPhoneCode(@Autowired MemberTokenService tokens) throws Exception
+    {
+        mvc.perform(get(PHONE).servletPath(PHONE)).andExpect(status().isUnauthorized());
+        mvc.perform(post(PHONE).servletPath(PHONE)).andExpect(status().isUnauthorized());
+        FamilyMember member = new FamilyMember();
+        member.setId(21L);
+        mvc.perform(post(PHONE).servletPath(PHONE).header("Authorization", tokens.issue(member))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"phone\":\"00000000001\"}"))
+            .andExpect(jsonPath("$.code").value(400)).andExpect(jsonPath("$.msg").value("请重新授权手机号。"));
+        verifyNoInteractions(wechat, members);
+    }
+
+    @Test
+    void onlyBindTheVerifiedNumberToTheAuthenticatedMember(@Autowired MemberTokenService tokens) throws Exception
+    {
+        FamilyMember member = new FamilyMember();
+        member.setId(21L);
+        String token = tokens.issue(member);
+        when(members.findOpenId(21L)).thenReturn("identity");
+        when(wechat.getPhone("phone-code", "identity")).thenReturn("00000000001");
+        when(members.updatePhone(21L, "00000000001")).thenReturn(1);
+        mvc.perform(get(PHONE).servletPath(PHONE).header("Authorization", token).param("memberId", "31"))
+            .andExpect(jsonPath("$.data").value(false));
+        verify(members).hasPhone(21L);
+        mvc.perform(post(PHONE).servletPath(PHONE).header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON).content(PHONE_BODY))
+            .andExpect(jsonPath("$.code").value(200)).andExpect(jsonPath("$.data").value(true));
+        verify(members).updatePhone(21L, "00000000001");
+        verify(wechat).getPhone("phone-code", "identity");
+    }
+
+    @Test
+    void invalidAuthorizationsNeverWritePhone(@Autowired MemberTokenService tokens) throws Exception
+    {
+        FamilyMember member = new FamilyMember();
+        member.setId(21L);
+        String token = tokens.issue(member);
+        mvc.perform(post(PHONE).servletPath(PHONE).header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON).content(PHONE_BODY))
+            .andExpect(jsonPath("$.code").value(401));
+        verifyNoInteractions(wechat);
+        when(members.findOpenId(21L)).thenReturn("identity");
+        when(wechat.getPhone("phone-code", "identity")).thenThrow(new ServiceException("请重新授权"));
+        mvc.perform(post(PHONE).servletPath(PHONE).header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON).content(PHONE_BODY))
+            .andExpect(jsonPath("$.code").value(500)).andExpect(jsonPath("$.data").doesNotExist());
+        verify(members, never()).updatePhone(any(), any());
+    }
+
+    @Test
+    void hideUnexpectedFailuresFromTheMember(@Autowired MemberTokenService tokens) throws Exception
+    {
+        String message = "服务暂时不可用，请稍后重试。若问题持续，请联系管理员。";
+        when(wechat.getOpenId("wx-code")).thenThrow(new IllegalStateException("内部错误详情"));
+        mvc.perform(post(LOGIN).servletPath(LOGIN).contentType(MediaType.APPLICATION_JSON).content(BODY))
+            .andExpect(jsonPath("$.code").value(500)).andExpect(jsonPath("$.msg").value(message));
+        FamilyMember member = new FamilyMember();
+        member.setId(21L);
+        when(members.findOpenId(21L)).thenThrow(new IllegalStateException("内部错误详情"));
+        mvc.perform(post(PHONE).servletPath(PHONE).header("Authorization", tokens.issue(member))
+                .contentType(MediaType.APPLICATION_JSON).content(PHONE_BODY))
+            .andExpect(jsonPath("$.code").value(500)).andExpect(jsonPath("$.msg").value(message));
     }
 
     @Test

@@ -11,9 +11,11 @@
 | 18080 容器部署 | 优先使用 `ZZYL_ENV_FILE` 指定的文件，其次为 `.local/deploy.env`，最后为 `.env` | 首次按[部署说明](deploy/README.md)构建镜像。仅更新配置时运行 `./deploy/deploy.sh up` |
 | 8081 本机开发 | `.env` | `./dev.sh restart` |
 
+如果后端日志出现微信登录错误编号 `40125`，请核对当前小程序的 AppSecret。管理员可登录[微信公众平台](https://mp.weixin.qq.com/)，在“开发管理 → 开发设置 → 开发者 ID”中核对 AppID 并获取对应的小程序密钥。若只能重置，先确认使用原密钥的服务并安排同步更新。替换当前后端配置中的 `ZZYL_WECHAT_APP_SECRET` 后重启服务，再点击“微信快速登录”获取新的临时码。
+
 ## 数据库准备
 
-新库自动创建 `family_member` 和 `reservation`。已有库按[数据库升级说明](README.md#数据库升级)核对缺少的脚本。开发库缺少家属和预约表时，在 MySQL 启动后执行以下命令。
+新库自动创建 `family_member` 和 `reservation`，允许家属先用微信登录，稍后再绑定手机号。已有库按[数据库升级说明](README.md#数据库升级)核对缺少的脚本。开发库缺少家属和预约表时，在 MySQL 启动后执行以下命令。
 
 ```sh
 docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < sql/15-family-member.sql
@@ -25,17 +27,25 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 docker exec -i zzyl-deploy-mysql-1 sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < sql/15-family-member.sql
 ```
 
+**旧版家属表升级**。在目标库执行 `SHOW COLUMNS FROM family_member LIKE 'phone';`。若字段为 `varchar(20)` 且 `Null` 为 `NO`，先备份，再执行 [21-member-phone-optional.sql](sql/21-member-phone-optional.sql)。在本机开发库可运行以下命令。部署库请使用上面的部署容器命令并将输入文件换成 21 号脚本。复查 `Null` 为 `YES` 后再启动新版后端。已有手机号和会员关系会保留。
+
+```sh
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < sql/21-member-phone-optional.sql
+```
+
 ## 验证登录
 
 1. 首页调用 `GET /member/roomTypes?status=1`。无须登录即可查看启用房型，图片接口只提供关联的房型图片。
-2. 在“我的”进行微信登录与手机号授权。小程序把 `wx.login` 返回的 `code`、手机号授权的 `phoneCode` 和 `nickName` 作为 JSON 发到 `POST /member/user/login`。服务端校验两个临时码后，按 OpenID 创建家属或同步授权手机号。首次登录生成昵称，后续登录保留原昵称。成功响应中 `code` 为数字 `200`，`data.token` 和 `data.nickName` 分别为会员令牌与昵称。未配置时查看调试器的响应消息，不要分享含临时码或令牌的截图。
+2. 在“我的”点击“微信快速登录”。小程序只将 `wx.login` 返回的 `code` 作为 JSON 字段发到 `POST /member/user/login`。服务端通过 `code2Session` 获取 OpenID 并按该标识注册或查找家属。首次登录生成昵称，手机号为空。再次登录保留原昵称和已绑定的手机号。成功响应中 `code` 为数字 `200`，`data.token` 和 `data.nickName` 分别为会员令牌与昵称。不要分享含临时码或令牌的截图。
 3. 打开“参观预约”。`GET /member/reservation/cancelled-count` 按数据库当天统计当前会员的取消次数。请求头 `Authorization` 可直接携带登录返回的令牌，也可使用 Bearer 格式。令牌有效期沿用 `token.expireTime`，默认 30 分钟。到期后接口返回 HTTP 401 和业务码 401，小程序会清理登录缓存。
+4. 打开“绑定家人”。`GET /member/user/phone` 只返回当前会员的绑定状态，`data` 为布尔值。未绑定时，点击“微信授权绑定手机号”，将微信授权码作为 `phoneCode` 发到 `POST /member/user/phone`。服务端根据会员身份读取 OpenID，向微信验证后保存手机号，成功返回 `data: true`。取消授权或小程序缺少手机号权限时，其他无需手机号的功能仍可使用。
+5. 已绑定手机号后填写家人信息。服务端会核对当前有效入住合同的家属手机号。更换手机号后，查看家人及健康数据时会按新号码重新核对。
 
 会员身份保存在 Spring Security 的线程上下文中，请求结束后由安全链清理。管理端继续使用原有 Redis 会话。
 
 ## 自动化测试
 
-运行 `mvn -pl zzyl-admin -am package` 可验证[微信模拟响应](zzyl-nursing-platform/src/test/java/com/zzyl/nursing/wechat/WechatServiceTest.java)、[会员权限与图片访问](zzyl-admin/src/test/java/com/zzyl/security/MemberSecurityTest.java)，无需微信凭证。
+运行 `node --test bin/test-mini-login.cjs` 可验证小程序登录和手机号授权的交互。运行 `mvn -pl zzyl-admin -am package` 可验证[微信模拟响应](zzyl-nursing-platform/src/test/java/com/zzyl/nursing/wechat/WechatServiceTest.java)、[会员权限与图片访问](zzyl-admin/src/test/java/com/zzyl/security/MemberSecurityTest.java)，无需微信凭证。
 
 若要单独验证[会员数据持久化](zzyl-admin/src/test/java/com/zzyl/security/MemberPersistenceIT.java)，请先启动本机开发库并确认已建表，再运行以下命令。测试仅在事务内插入模拟记录并回滚，自增序号可能出现间隔。
 

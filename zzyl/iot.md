@@ -1,0 +1,165 @@
+# 第 12 至 15 章 · 智能监测
+
+这四章用一条设备上报串起整个功能。以烟雾报警器为例，在 IoTDA 定义室温属性，把设备绑定到房间，模拟上报室温，然后到管理端查看历史曲线、房间当前值和需要处理的报警。本文的命令都在 `zzyl/` 目录执行。
+
+| 章节 | 管理端入口 | 动手检查 |
+| --- | --- | --- |
+| 12　产品与设备 | [智能监测 → 设备管理](http://127.0.0.1:5173/iot/device) | 同步产品，注册设备或绑定已有设备，打开详情查看运行状态 |
+| 13　上报与历史 | [智能监测 → 设备数据](http://127.0.0.1:5173/iot/data) | 按设备、指标和时间检索，查看明细和趋势 |
+| 14　智能床位与索引 | [在住管理 → 床位预览](http://127.0.0.1:5173/liveIn/floor) | 切换到“智能床位”，从楼层找到房间、床位和随身设备 |
+| 15　报警与通知 | [报警规则](http://127.0.0.1:5173/iot/alertRule) · [报警记录](http://127.0.0.1:5173/iot/alertData) | 创建规则，设置接收人，用模拟上报触发通知并处理报警 |
+
+## 启动与数据库
+
+先按[后端说明](README.md#本地运行)准备 JDK 17、Docker 和管理端依赖。运行 `./dev.sh status` 查看服务状态。新库执行 `./dev.sh start` 时，[Compose](compose.yaml) 会按文件顺序初始化。已有库先核对已执行的脚本，保留数据库卷和原有 `.env`，只导入缺少的增量。下例适用于已经执行至 15 号脚本的本机开发库。
+
+```sh
+./dev.sh infra
+for file in sql/16-iot-device.sql sql/17-iot-data.sql sql/18-smart-bed.sql sql/19-iot-alert.sql sql/20-member-watch.sql
+do
+  docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --default-character-set=utf8mb4 -u"$MYSQL_USER" zzyl' < "$file" || break
+done
+```
+
+| 文件 | 升级后可核对的内容 |
+| --- | --- |
+| [16](sql/16-iot-device.sql) | 设备、服务调用记录、智能监测菜单和权限 |
+| [17](sql/17-iot-data.sql) | 设备绑定时间、绑定版本和 `device_data` 上报记录 |
+| [18](sql/18-smart-bed.sql) | 楼层、房间、床位和老人关联，智能床位权限 |
+| [19](sql/19-iot-alert.sql) | 规则、事件、接收人、护理分工，Quartz 任务 `iotAlertTask.evaluate` |
+| [20](sql/20-member-watch.sql) | 会员与本次入住关联表 `family_watch_link`，依赖 [15](sql/15-family-member.sql) |
+
+补齐配置后运行 `./dev.sh start`。若应用已启动，使用 `./dev.sh restart` 重建并加载后端，再重新登录以刷新菜单和权限。管理端通过 Vite 的 `/dev-api` 访问后端，手机端使用独立的 `/member` 登录。
+
+## 第 12 章　产品、物模型和设备
+
+产品定义同一类设备，物模型约定服务、属性标识和数据类型。每台注册设备有自己的设备 ID 和密钥。IoTDA 负责设备连接、最近一次状态和消息转发，养老系统保存具体房间、床位、在住老人及其绑定时间。
+
+| 课程产品 | 服务标识 | 上报的属性 |
+| --- | --- | --- |
+| 烟雾报警器 | `somke_services` | `IndoorTemperature`、`CurrentHumidity`、`SmokeSensorState` |
+| 睡眠监测带 | `sleep_services` | `BedTime`、`BedExitCount`、`SleepPhaseState`、`HeartRate`、`RespiratoryRate` |
+| 智能定位报警手表 | `watch_services` | `HeartRate`、`BodyTemp`、`xueyang`、`BatteryPercentage` |
+
+上报使用 MQTT 和 JSON。烟感服务保留课程模型的 `somke` 拼写，字段区分大小写。设备密钥只用于对应设备连接。产品同步和管理调用使用[应用侧 SDK](https://support.huaweicloud.com/intl/zh-cn/sdkreference-iothub/iot_10_10002.html)。订阅消息还有单独的 AMQP 凭证。
+
+### 本机接入配置
+
+在 IoTDA 的目标实例和资源空间核对产品、设备和接入地址。在“规则 → 数据转发”中启用设备属性上报转发，目标为 AMQP 队列。应用订阅的队列名必须一致。参考[华为云 AMQP 说明](https://support.huaweicloud.com/usermanual-iothub/iot_01_00100_2.html)。
+
+后端从本机 `.env` 读取以下变量，完整字段见 [IotSettings](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/iot/IotSettings.java)。把凭证保存在本机私有配置中，前端环境变量、日志、截图和提交都不应包含密钥。
+
+| 变量 | 取值 |
+| --- | --- |
+| `ZZYL_IOT_REGION`、`ZZYL_IOT_PROJECT_ID` | 区域及其 IAM 项目 ID，上海一的区域为 `cn-east-3` |
+| `ZZYL_IOT_ENDPOINT` | 应用侧接入域名，仅主机名，含 `iotda-app` |
+| `ZZYL_IOT_APP_ID`、`ZZYL_IOT_INSTANCE_ID` | 资源空间 ID 和实例 ID |
+| `ZZYL_IOT_AK`、`ZZYL_IOT_SK` | 专用 IAM 编程访问凭证，权限限制在对应项目、资源空间和实际使用的产品、设备、影子及命令操作 |
+| `ZZYL_IOT_AMQP_KEY`、`ZZYL_IOT_AMQP_CODE` | 消息队列的接入键和接入码 |
+| `ZZYL_IOT_AMQP_QUEUE`、`ZZYL_IOT_AMQP_ENABLED` | 默认 `DefaultQueue`，配置齐全时启用消费。仅做本地隔离测试时可设为 `false` |
+| `ZZYL_IOT_DOOR_SERVICE`、`ZZYL_IOT_DOOR_COMMAND`、`ZZYL_IOT_DOOR_RESULT` | 可选的门禁服务、命令及结果字段，结果字段默认 `result`。三款监测设备都不具备开门功能 |
+
+课程账号使用区域项目策略，资源范围限定到对应 IoTDA 资源空间。使用的操作为 `iotda:products:queryList`、`iotda:products:query`、`iotda:devices:register`、`iotda:devices:query`、`iotda:devices:modify`、`iotda:devices:delete`、`iotda:shadow:query` 和 `iotda:commands:send`。可对照[华为云资源权限表](https://support.huaweicloud.com/usermanual-iothub/iot_01_0233.html)核对授权。
+
+### 绑定和注册
+
+1. 在设备管理中点击“同步产品”。后端分批拉取指定资源空间的产品，完成后更新 Redis 目录。
+2. 点击“注册设备”。云端已经有设备时选择“绑定已有设备”，填入对应设备 ID、产品和设备标识码。注册新设备时立即保存页面仅显示一次的密钥。
+3. 固定设备可以选择楼层、房间或床位。随身设备选择当前在住老人。相同产品在同一位置只能绑定一台，后端事务和唯一索引同时约束。无在住老人时可先练习房间烟感和床位睡眠带。
+4. 设备详情中的“运行状态”读取设备影子。“服务调用”保留命令结果。换绑后，新视图只读取本次绑定的值。**删除本系统注册的设备会同步删除云端注册并使原密钥失效**。解绑从控制台导入的设备会保留云端注册。
+
+## 第 13 章　消费与历史查询
+
+设备经 MQTT TLS 端口 8883 上报，IoTDA 将属性报告转发至 AMQP。[消费端](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/iot/IotAmqpConsumer.java)通过 TLS 端口 5671 接收消息。日志出现“已连接”代表订阅成功，仍需检查数据表或设备数据页确认实际入库。
+
+- Spring 启动时将接收循环交给已有的 [threadPoolTaskExecutor](zzyl-framework/src/main/java/com/zzyl/framework/config/ThreadPoolConfig.java)。接收循环长时间占用一个工作线程，请求线程可以继续处理页面访问。一个 JMS 会话顺序读取和确认消息，避免多个线程共用会话或提前确认。
+- [解析器](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/iot/PropertyReportParser.java)展开一条消息内的多个服务和属性，把设备上报的 UTC 时间换算为上海时间。未绑定的设备、产品不匹配或早于本次绑定的读数会被忽略。
+- [入库服务](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/iot/ReportService.java)批量写入，通过设备、服务、属性和上报时间去重。事务成功后才确认消息。数据库写入失败时关闭会话，重新连接后可以接收重投。
+- 在设备详情的“运行状态”点击“查看数据”，可以选择近 1 小时、24 小时、7 天或自定范围。明细走 `GET /nursing/data/list` 分页，数值趋势走 `GET /nursing/data/series`，按时间升序绘制最近 1,000 点。文本和日期类属性查看明细。
+
+### 用测试设备上报一次
+
+[模拟上报脚本](bin/report_iot.py)使用 Python 3.11 及以上版本和 Paho MQTT 2.1。首次使用时准备本地环境，离线预览无需云端凭证。
+
+```sh
+python3 -m venv .local/iot-venv
+.local/iot-venv/bin/python -m pip install paho-mqtt==2.1.0
+.local/iot-venv/bin/python bin/report_iot.py smoke sleep watch --preview
+```
+
+真实上报只使用课程测试设备，避免和在线硬件共用设备 ID。按需在 `.local/iot/` 下准备 `smoke.json`、`sleep.json`、`watch.json`。文件各有两个字符串字段 `iotId` 和 `secret`，分别填写设备 ID 和该设备的密钥。仅允许本机当前用户读取。脚本根据 `.env` 的应用接入域名推导同实例的设备接入域名，适用于本课程的华为云接入地址。
+
+```sh
+.local/iot-venv/bin/python bin/report_iot.py smoke sleep
+```
+
+这条命令发送烟感和睡眠带两组模拟值，收到平台确认后退出。两台设备都已绑定时，设备数据页可查到同一轮的 3 项和 5 项属性。手表完成在住老人绑定后，可单独运行 `.local/iot-venv/bin/python bin/report_iot.py watch`。短时间反复使用同一设备 ID 出现连接失败时，等数秒再试。脚本退出后设备显示离线属于正常现象。
+
+## 第 14 章　智能床位和索引
+
+在床位预览切换“智能床位”。[智能床位服务](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/iot/SmartBedService.java)将固定设备按位置分组，把随身设备挂到老人的当前床位。按接入层级分别匹配编号，避免房间和床位编号相同时显示串位。页面可见时每 30 秒刷新，也能手动刷新。
+
+[最新值缓存](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/iot/LatestReadings.java)按设备主键和绑定版本批量读取 Redis，未命中的设备再集中查询 MySQL，快照两分钟过期。每次新上报提交后，按各属性的最大上报时间更新快照。迟到的数据不会替换更新读数，新住户也不会看到入住前的床位读数。
+
+### 对比执行计划
+
+在已执行 17 号脚本的 MySQL 8 上运行[索引练习](sql/explain/iot-device-data.sql)。它建立会话临时表，写入十台虚拟设备各 1,000 条记录，执行结束释放临时表。
+
+```sh
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --default-character-set=utf8mb4 -u"$MYSQL_USER" zzyl' < sql/explain/iot-device-data.sql
+```
+
+InnoDB 的 B+ 树按索引列顺序排列。联合索引 `uk_report` 的前三列是设备、服务和属性，最后一列是上报时间。固定前三列后，同一小时的索引项彼此相邻。二级索引的叶子记录包含主键，查询未覆盖的属性值时还要根据主键读取数据行。
+
+| 查询条件 | 一次本地执行的 `EXPLAIN` 结果 | 如何理解 |
+| --- | --- | --- |
+| 三列等值，时间大于等于 08:00 且小于 09:00 | `range`，`uk_report`，预计 60 行 | 直接确定时间区间，可以反向读取最新数据 |
+| 同样三列等值，对时间列使用 `DATE_FORMAT` | `ref`，`uk_report`，预计 1,000 行 | 前三列仍能定位，时间列失去直接限定范围的能力 |
+| 按设备、版本、服务和属性分组取最大时间 | `ix_data_latest`，`Using index` | 查询需要的列均包含在索引内 |
+| 设备名称包含某段文字 | `ALL` | 该表需扫描记录做子串匹配 |
+
+同时看 `type`、`key`、`key_len`、`rows` 和 `Extra`。这里的行数是优化器估算，会随数据分布和统计信息变化。创建新索引也会增加写入和存储成本。
+
+## 第 15 章　报警与通知
+
+1. 在“报警规则”选择产品、设备、指标、比较符、阈值、持续分钟数、生效时段、沉默时间和异常类型。可选择跨午夜时段。以下示例仅供模拟练习，不能用作医疗或消防判断。
+2. 系统管理员接收两类报警。设备异常发给启用的维修工，老人异常发给该老人的负责护理员。先在用户管理分配对应角色，再在报警规则的“接收人设置”中为在住老人指定护理员。已有账号需要重新登录获取新权限。
+3. 用课程烟感设备创建一条启用的设备异常规则，选择 `IndoorTemperature >= 55`，持续 1 分钟，全天有效，沉默 5 分钟。以接收人登录，打开“报警记录”，确认“实时通知已连接”。同样的规则已存在时直接使用即可。
+4. 执行 `.local/iot-venv/bin/python bin/report_iot.py smoke --temperature 58`。本分钟内暂缓上报普通值，避免最后一次读数覆盖这次异常。下一分钟第 5 秒后检查弹窗、报警记录和床位高亮。
+5. 点击弹窗定位对应事件，填写处理结果并提交。多个接收人共享同一处理结果。处理后执行 `.local/iot-venv/bin/python bin/report_iot.py smoke` 恢复常规模拟值。语音提醒默认关闭，可在支持语音的浏览器中手动启用。
+
+[分钟任务](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/task/IotAlertTask.java)检查上一个完整自然分钟，每台设备、每个指标取最后一次上报。[规则判断](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/iot/AlertEngine.java)按规则版本、设备绑定版本和关联老人区分连续计数。持续两分钟要求两个相邻分钟各有符合条件的上报，缺报不能补作连续命中。沉默时间内同一规则不重复通知。任务只判断指定分钟，晚于该次判断才到达的上报会进入历史表，当前实现不自动回补旧分钟的报警。
+
+浏览器使用短时一次性票据连接 `/ws/alerts`，开发和部署分别通过 Vite 与 [Nginx](deploy/zzyl-vue.conf) 转发。看板收到刷新通知后按权限查询。个人弹窗定向推送给该条记录的接收人。断线期间可手动查询报警记录。当前课程版使用单个后端实例。
+
+## 家属端验证
+
+参照[小程序导入说明](../zzyl-mp-weixin/README.md)和[会员登录说明](miniapp.md)连接 `http://127.0.0.1:8081/member`。本机已有的环境文件由准备脚本保留。家属使用微信 OpenID 登录，在“绑定家人”中按需授权手机号，再输入老人姓名、证件号和关系。手机号须与当前有效入住合同的丙方一致。
+
+绑定手表后，家人页可进入健康数据，分别查看心率、体温和血氧。日图按小时、周图按天展示平均值。缺测时段留空，当前手表没有血压读数。家属只可查看本次入住及当前手表绑定期间的健康异常，不能查看设备故障、内部处理意见或处理报警。解绑后原关联失效。
+
+## 复测与排查
+
+```sh
+docker compose config --quiet
+mvn -pl zzyl-nursing-platform -am test
+mvn -pl zzyl-admin -am package
+npm --prefix ../zzyl-vue3 run build
+.local/iot-venv/bin/python -m pip install pytest
+.local/iot-venv/bin/python -m pytest -q bin/test_report_iot.py
+```
+
+单独运行 [MemberWatchIT](zzyl-admin/src/test/java/com/zzyl/security/MemberWatchIT.java) 时，先准备具有相同增量表结构和本机测试凭证的独立 MySQL、Redis。下例端口用于隔离测试，按实际测试环境替换。该测试使用模拟微信响应，合成业务数据随数据库事务回滚。
+
+```sh
+mvn -pl zzyl-admin -am -Dtest=MemberWatchIT -Dsurefire.failIfNoSpecifiedTests=false \
+  -DZZYL_DB_PORT=13327 -DZZYL_REDIS_PORT=16400 test
+```
+
+| 现象 | 先检查 |
+| --- | --- |
+| 同步产品失败或列表为空 | 核对区域、项目 ID、资源空间、应用侧接入域名和 IAM 权限 |
+| MQTT 已确认，历史表没变化 | 检查设备是否已绑定、上报时间是否早于绑定时间、转发规则和队列是否匹配，排查是否还有其他程序消费同一队列 |
+| 看不到智能床位 | 核对 `elder:floor:smart` 权限和设备所属楼层，切换到“智能床位” |
+| 有异常值但没有弹窗 | 在任务管理确认 `iotAlertTask.evaluate` 已启用，查该分钟最后一次读数、生效时段、沉默期、接收人和实时连接状态 |
+| 会员请求返回 403 | 核对有效合同、授权手机号、当前入住和手表绑定状态 |

@@ -2,7 +2,7 @@
 
 后端基于 [RuoYi-Vue 3.8.9](https://github.com/yangzongzhuan/RuoYi-Vue/tree/v3.8.9) 和 Spring Boot 2.5.15。[护理业务模块](zzyl-nursing-platform/) 提供护理、入住、评估和家属接口，由 `zzyl-admin` 加载。[管理端](../zzyl-vue3/README.md)和[微信小程序](../zzyl-mp-weixin/README.md)与后端目录并列。
 
-[运行与调试](#本地运行) · [数据库升级](#数据库升级) · [健康评估](#健康评估) · [微信登录](miniapp.md) · [部署](deploy/README.md)
+[运行与调试](#本地运行) · [数据库升级](#数据库升级) · [健康评估](#健康评估) · [微信登录](miniapp.md) · [智能监测](iot.md) · [部署](deploy/README.md)
 
 ## 本地运行
 
@@ -88,6 +88,8 @@
 | 13 | [合同调度任务](sql/13-contract-jobs.sql) | 重启后在定时任务列表查看合同任务 |
 | 14 | [健康评估](sql/14-health-assessment.sql) | 已有 `health_assessment` 表和评估菜单，依赖 12 的父菜单 |
 | 15 | [家属与预约](sql/15-family-member.sql) | 已有 `family_member`、`reservation` 两张表 |
+| 16–20 | [智能监测与家属健康数据](iot.md#启动与数据库) | 设备管理、历史上报、智能床位、报警和会员绑定 |
+| 21 | [家属手机号允许为空](sql/21-member-phone-optional.sql) | 仅旧版家属表需要，按[会员升级说明](miniapp.md#数据库准备)核对 `family_member.phone` 允许为空 |
 
 本机开发库可在数据库客户端执行对应文件，或通过 Compose 导入。以下示例为已升级到 13 的开发库添加健康评估，并查询表名和三项菜单权限。
 

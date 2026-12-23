@@ -27,12 +27,10 @@ const _sfc_main = {
     const errorTipText = common_vendor.ref({
       text: "您确定要解除绑定吗？"
     });
-    let params = common_vendor.reactive({
-      pageNum: 1,
-      pageSize: 10
-    });
-    const pageNum = common_vendor.ref(1);
+    const pageSize = 10;
+    const pageNum = common_vendor.ref(0);
     const pages = common_vendor.ref(0);
+    let requestId = 0;
     const isSendRequest = common_vendor.ref(false);
     const capsuleBottom = common_vendor.ref();
     common_vendor.onLoad(() => {
@@ -43,61 +41,49 @@ const _sfc_main = {
       });
     });
     common_vendor.onShow(() => {
-      itemData.value = [];
-      getNewData();
+      handleToRefresh();
     });
-    const getNewData = async () => {
-      params = {
-        ...params,
-        pageNum: pageNum.value
-      };
-      if (isSendRequest.value) {
-        return;
-      }
+    const getNewData = async (page) => {
+      const id = ++requestId;
+      isSendRequest.value = true;
       moreStatus.value = "loading";
       loading.value = false;
-      await pages_api_family.getElderList(params).then((res) => {
+      await pages_api_family.getElderList({ pageNum: page, pageSize }).then((res) => {
+        if (id !== requestId) return;
         if (res.code === 200) {
-          const {
-            data
-          } = res;
-          const items = data == null ? [] : data;
-          moreStatus.value = items.length < 10 ? "no-more" : "more";
-          params.page == 1 ? itemData.value = void 0 : null;
-          itemData.value = itemData.value ? [...itemData.value, ...items] : items;
-          pages.value = Number(data.pages);
-          if (data.pages === pageNum.value) {
-            isSendRequest.value = true;
-            moreStatus.value = "noMore";
-          }
-          common_vendor.index.stopPullDownRefresh();
+          const items = res.data || [];
+          pageNum.value = page;
+          itemData.value = page === 1 ? items : itemData.value.concat(items);
+          pages.value = Math.ceil(res.total / pageSize);
+          moreStatus.value = pageNum.value >= pages.value ? "noMore" : "more";
           netStatus.value = true;
           loading.value = true;
+        } else if (res.code !== 401) {
+          moreStatus.value = "more";
+          if (page === 1) netStatus.value = false;
+          utils_index.tostTip(res.msg || "家人列表加载失败，请稍后重试。");
         }
-      }).catch((err) => {
+      }).catch(() => {
+        if (id !== requestId) return;
         common_vendor.index.showToast({
-          title: err.msg,
+          title: "家人列表加载失败，请检查网络后重试。",
           duration: 1e3,
           icon: "none"
         });
         netStatus.value = false;
+      }).finally(() => {
+        if (id !== requestId) return;
+        isSendRequest.value = false;
+        common_vendor.index.stopPullDownRefresh();
       });
     };
     const handleToRefresh = () => {
-      params.value.pageNum = 1;
-      getNewData();
+      itemData.value = [];
+      getNewData(1);
     };
     const onReachBottom = () => {
-      if (pageNum.value >= pages.value) {
-        moreStatus.value = "noMore";
-        return false;
-      }
-      moreStatus.value = "loading";
-      const times = setTimeout(() => {
-        pageNum.value++;
-        getNewData();
-        clearTimeout(times);
-      }, 1e3);
+      if (isSendRequest.value || pageNum.value >= pages.value) return;
+      getNewData(pageNum.value + 1);
     };
     const subUnbind = async () => {
       await pages_api_family.elderdeleteById(oldManId.value).then((res) => {
@@ -105,12 +91,12 @@ const _sfc_main = {
           utils_index.tostTip("解绑成功");
           setTimeout(() => {
             operate.value.popup.close();
-            params.page = 1;
-            getNewData();
-            clearTimeout();
+            handleToRefresh();
           }, 1e3);
+        } else if (res.code !== 401) {
+          utils_index.tostTip(res.msg || "解绑失败，请刷新后重试。");
         }
-      });
+      }).catch(() => utils_index.tostTip("解绑失败，请检查网络后重试。"));
     };
     const handleUnbind = (id) => {
       oldManId.value = id;

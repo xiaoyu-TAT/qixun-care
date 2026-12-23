@@ -1,6 +1,6 @@
 {
   "navigationStyle": "custom",
-  "navigationBarTitleText": "心率",
+  "navigationBarTitleText": "健康趋势",
   "backgroundColor": "#f4f3f7",
   "enablePullDownRefresh": false,
   "usingComponents": {

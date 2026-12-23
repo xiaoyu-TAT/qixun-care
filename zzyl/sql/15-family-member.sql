@@ -1,10 +1,10 @@
--- 已有库只执行本脚本。微信身份区分大小写，手机号可能更换，不能用作用户主键。
+-- 微信身份区分大小写，首次登录无需手机号。早期已建表的库按 21-member-phone-optional.sql 升级。
 SET NAMES utf8mb4;
 CREATE TABLE IF NOT EXISTS family_member (
     id BIGINT NOT NULL AUTO_INCREMENT,
     open_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     name VARCHAR(64) NOT NULL,
-    phone VARCHAR(20) NOT NULL,
+    phone VARCHAR(20) DEFAULT NULL,
     create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),

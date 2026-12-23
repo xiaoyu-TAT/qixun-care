@@ -1,0 +1,155 @@
+package com.zzyl.nursing.iot;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.zzyl.common.constant.CacheConstants;
+import com.zzyl.common.core.domain.model.LoginUser;
+import com.zzyl.common.core.redis.RedisCache;
+import com.zzyl.common.utils.SecurityUtils;
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.server.ServerHttpRequest;
+import org.springframework.http.server.ServerHttpResponse;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.web.socket.*;
+import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
+import org.springframework.web.socket.handler.TextWebSocketHandler;
+import org.springframework.web.socket.server.HandshakeInterceptor;
+
+@Component
+@Slf4j
+@RequiredArgsConstructor
+public class AlertSocket extends TextWebSocketHandler implements HandshakeInterceptor, SubProtocolCapable
+{
+    private static final String PROTOCOL = "zzyl.alerts";
+    private static final String ACCESS = "alertAccess";
+    private final RedisCache sessions;
+    private final ObjectMapper json;
+    private final Map<String, Access> tickets = new ConcurrentHashMap<>();
+    private final Map<String, WebSocketSession> clients = new ConcurrentHashMap<>();
+
+    @RequiredArgsConstructor
+    private static class Access
+    {
+        private final Long userId;
+        private final String loginKey;
+        private final long expires;
+    }
+
+    // 仅在本机内存中保留一次性连接票据。URL 和消息中都不携带管理端令牌。
+    public String issue(LoginUser login)
+    {
+        long now = System.currentTimeMillis();
+        tickets.values().removeIf(item -> item.expires <= now);
+        String ticket = "ticket." + UUID.randomUUID();
+        tickets.put(ticket, new Access(login.getUserId(), CacheConstants.LOGIN_TOKEN_KEY + login.getToken(), now + 30000));
+        return ticket;
+    }
+
+    @Override
+    public List<String> getSubProtocols()
+    {
+        return List.of(PROTOCOL);
+    }
+
+    @Override
+    public boolean beforeHandshake(ServerHttpRequest request, ServerHttpResponse response,
+                                   WebSocketHandler handler, Map<String, Object> attributes)
+    {
+        List<String> protocols = request.getHeaders().getValuesAsList("Sec-WebSocket-Protocol");
+        if (protocols.size() == 2 && PROTOCOL.equals(protocols.get(0)))
+        {
+            Access access = tickets.remove(protocols.get(1));
+            if (access != null && access.expires > System.currentTimeMillis() && current(access) != null)
+            {
+                attributes.put(ACCESS, access);
+                return true;
+            }
+        }
+        response.setStatusCode(HttpStatus.FORBIDDEN);
+        return false;
+    }
+
+    @Override
+    public void afterHandshake(ServerHttpRequest request, ServerHttpResponse response,
+                               WebSocketHandler handler, Exception error)
+    {
+    }
+
+    @Override
+    public void afterConnectionEstablished(WebSocketSession session)
+    {
+        clients.put(session.getId(), new ConcurrentWebSocketSessionDecorator(session, 5000, 65536));
+    }
+
+    @Override
+    public void afterConnectionClosed(WebSocketSession session, CloseStatus status)
+    {
+        clients.remove(session.getId());
+    }
+
+    @Override
+    protected void handleTextMessage(WebSocketSession session, TextMessage message) throws IOException
+    {
+        WebSocketSession client = clients.get(session.getId());
+        if (client == null || !"ping".equals(message.getPayload()) || current((Access) session.getAttributes().get(ACCESS)) == null)
+        {
+            session.close(CloseStatus.POLICY_VIOLATION);
+            return;
+        }
+        client.sendMessage(new TextMessage("pong"));
+    }
+
+    private LoginUser current(Access access)
+    {
+        LoginUser user = sessions.getCacheObject(access.loginKey);
+        return user != null && access.userId.equals(user.getUserId()) ? user : null;
+    }
+
+    @TransactionalEventListener
+    public void notifyUsers(AlertChange change)
+    {
+        for (WebSocketSession client : clients.values())
+        {
+            try
+            {
+                LoginUser user = current((Access) client.getAttributes().get(ACCESS));
+                if (user == null)
+                {
+                    client.close(CloseStatus.POLICY_VIOLATION);
+                    continue;
+                }
+                AlertRecord event = change.getRecord();
+                int type = change.isResolved() ? 2 : 1;
+                if (SecurityUtils.hasPermi(user.getPermissions(), "elder:floor:smart"))
+                {
+                    // 看板仅刷新对应的状态，读数仍由有权限的床位接口提供。
+                    send(client, Map.of("notifyType", type, "isAllConsumer", true, "deviceId", event.getDeviceId(),
+                        "physicalLocationType", event.getPhysicalLocationType(), "deviceDescription", event.getDeviceDescription()));
+                }
+                if (change.getRecipients().contains(user.getUserId())
+                        && SecurityUtils.hasPermi(user.getPermissions(), "nursing:alertData:list"))
+                {
+                    send(client, Map.of("notifyType", type, "isAllConsumer", false,
+                        "alertId", event.getId(), "type", event.getType()));
+                }
+            }
+            catch (IOException | RuntimeException e)
+            {
+                clients.remove(client.getId());
+                log.warn("S 报警推送中断，异常类型={}", e.getClass().getSimpleName());
+            }
+        }
+    }
+
+    private void send(WebSocketSession client, Map<String, Object> message) throws IOException
+    {
+        client.sendMessage(new TextMessage(json.writeValueAsString(message)));
+    }
+}

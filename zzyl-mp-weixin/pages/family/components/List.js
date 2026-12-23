@@ -59,7 +59,7 @@ const _sfc_main = {
       }, __props.itemData && __props.itemData.length > 0 ? common_vendor.e({
         b: common_vendor.f(__props.itemData, (item, index, i0) => {
           return common_vendor.e({
-            a: item.image,
+            a: item.image || "/static/head.png",
             b: common_vendor.t(item.name),
             c: common_vendor.t(item.mremark),
             d: common_vendor.t(item.bedNumber !== void 0 ? item.typeName + "-" + item.bedNumber + "床" : "--"),

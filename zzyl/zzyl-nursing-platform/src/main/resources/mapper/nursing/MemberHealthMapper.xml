@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zzyl.nursing.iot.mapper.MemberHealthMapper">
+    <!-- 重新核对授权手机号与本次有效入住合同的丙方，退住或联系方式变化后不沿用原访问权。 -->
+    <sql id="stay">
+        join contract k on m.phone != '' and k.third_party_phone = m.phone and k.status = 1
+            and k.start_date &lt;= now() and k.end_date &gt;= now()
+        join check_in c on c.id = k.check_in_id and c.status = 0
+        join elder e on e.id = c.elder_id and e.id = k.elder_id and e.bed_id = c.bed_id and e.status = 1
+    </sql>
+    <insert id="bind">
+        insert into family_watch_link (member_id, check_in_id, remark)
+        select m.id, c.id, trim(#{form.remark})
+        from family_member m <include refid="stay"/>
+        where m.id = #{member} and e.name = trim(#{form.name}) and e.id_card_no = #{form.idCard}
+    </insert>
+    <delete id="unbind">
+        delete from family_watch_link where member_id = #{member} and id = #{id}
+    </delete>
+    <sql id="authorizedStay">
+        from family_member m <include refid="stay"/>
+        join family_watch_link link on link.member_id = m.id and link.check_in_id = c.id
+    </sql>
+    <select id="family" resultType="com.zzyl.nursing.iot.MemberElder">
+        select link.id as mid, e.id as elderId, e.name, link.remark as mremark, c.bed_number as bedNumber,
+            t.name as typeName, d.iot_id as iotId, d.device_name as deviceName, d.product_key as productKey
+        <include refid="authorizedStay"/>
+        join bed b on b.id = c.bed_id join room r on r.id = b.room_id join room_type t on t.id = r.room_type_id
+        left join device d on d.id = (select max(w.id) from device w where w.bound_elder = e.id and w.product_name like '%手表%')
+        where m.id = #{member} order by link.id desc
+    </select>
+    <select id="scope" resultType="com.zzyl.nursing.iot.HealthScope">
+        select d.id as deviceId, d.binding_version as bindingVersion, e.id as elderId,
+            greatest(d.binding_time, c.start_date) as since
+        <include refid="authorizedStay"/>
+        join device d on d.bound_elder = e.id
+        where m.id = #{member} and d.iot_id = #{iotId}
+    </select>
+
+    <sql id="currentDevice">
+        device_id = #{scope.deviceId} and binding_version = #{scope.bindingVersion} and alarm_time &gt;= #{scope.since}
+    </sql>
+    <select id="properties" resultType="com.zzyl.nursing.iot.PropertyReading">
+        select x.service_id as serviceId, x.function_id as functionId, x.data_value as value, x.alarm_time as eventTime
+        from device_data x join (
+            select service_id, function_id, max(alarm_time) as last_time from device_data
+            where <include refid="currentDevice"/> and service_id = 'watch_services'
+            group by service_id, function_id
+        ) p on x.service_id = p.service_id and x.function_id = p.function_id and x.alarm_time = p.last_time
+        where x.device_id = #{scope.deviceId} and x.binding_version = #{scope.bindingVersion}
+        order by x.function_id
+    </select>
+    <select id="statistics" resultType="com.zzyl.nursing.iot.HealthPoint">
+        select
+        <choose>
+            <when test="week">datediff(alarm_time, #{from})</when>
+            <otherwise>hour(alarm_time)</otherwise>
+        </choose> as slot,
+        round(avg(cast(data_value as decimal(18,6))), 2) as dataValue
+        from device_data where <include refid="currentDevice"/>
+            and service_id = 'watch_services' and function_id = #{function}
+            and alarm_time &gt;= #{from} and alarm_time &lt; #{to}
+            and data_value regexp '^-?[0-9]{1,12}([.][0-9]{1,6})?$'
+        group by slot order by slot
+    </select>
+    <select id="alerts" resultType="com.zzyl.nursing.iot.AlertRecord">
+        select data_value as dataValue, alert_reason as alertReason, create_time as createTime
+        from alert_data where <include refid="currentDevice"/>
+            and type = 0 and elder_id = #{scope.elderId} and function_id = #{function}
+            and alarm_time &gt;= #{from} and alarm_time &lt; #{to}
+        order by alarm_time desc, id desc
+    </select>
+</mapper>

@@ -88,3 +88,38 @@
   padding: 0;
   margin-left: 20rpx;
 }
+.phone-card {
+  padding: 36rpx 32rpx;
+  color: var(--neutral-color-main);
+  font-size: 28rpx;
+}
+.phone-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  line-height: 48rpx;
+}
+.phone-note {
+  margin-top: 16rpx;
+  line-height: 44rpx;
+  color: var(--neutral-color-font);
+}
+.phone-action {
+  margin-top: 36rpx;
+  font-size: 30rpx;
+  font-weight: 700;
+}
+.phone-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.phone-change {
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  color: var(--essential-color-red);
+  font-size: 28rpx;
+}
+.phone-change::after {
+  border: 0;
+}

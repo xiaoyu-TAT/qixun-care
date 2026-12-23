@@ -34,7 +34,7 @@ const elderBloodPreshPing = (params) => utils_request.request({
   params
 });
 const getUnusualDataApi = (params) => utils_request.request({
-  url: `/user/queryDeviceDataListByDay`,
+  url: "/user/pageQueryAlertData",
   method: "get",
   params
 });

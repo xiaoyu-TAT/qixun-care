@@ -51,6 +51,11 @@ export default defineConfig(({ mode, command }) => {
       strictPort: true,
       proxy: {
         // https://cn.vitejs.dev/config/#server-proxy
+        '/dev-api/ws/alerts': {
+          target: baseUrl,
+          ws: true,
+          rewrite: (p) => p.replace(/^\/dev-api/, '')
+        },
         '/dev-api': {
           target: baseUrl,
           changeOrigin: true,

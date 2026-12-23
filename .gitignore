@@ -1,4 +1,5 @@
 # Local settings, generated credentials and runtime data
+/service.txt
 .env
 .env.*
 !/zzyl-vue3/.env.development
@@ -27,6 +28,8 @@ target/
 node_modules/
 dist/
 coverage/
+/zzyl/bin/__pycache__/
+/zzyl/.coverage
 .vite/
 playwright-report/
 test-results/

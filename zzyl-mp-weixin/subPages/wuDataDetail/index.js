@@ -17,54 +17,48 @@ const _sfc_main = {
   __name: "index",
   setup(__props) {
     const type = common_vendor.ref("day");
-    const chartData = common_vendor.ref({
-      categories: [
-        "00:00",
-        "03:00",
-        "06:00",
-        "09:00",
-        "12:00",
-        "15:00",
-        "18:00",
-        "21:00"
-      ],
-      series: [{
-        name: "心率",
-        data: []
-      }]
-    });
-    const isCanScroll = common_vendor.ref(true);
+    const metrics = {
+      HeartRate: { name: "心率", unit: "次/分钟" },
+      BodyTemp: { name: "体温", unit: "℃" },
+      xueyang: { name: "血氧", unit: "%" }
+    };
+    const dayMillis = 86400000;
+    const zone = 8 * 3600000;
+    const metric = common_vendor.ref(metrics.HeartRate);
+    const chartData = common_vendor.ref(null);
+    const pending = common_vendor.ref(false);
     const unusualData = common_vendor.ref([]);
-    const currentData = common_vendor.ref("");
-    const currentDay = common_vendor.ref();
-    const leftTopTime = common_vendor.ref("");
-    const weekLeftTopTime = common_vendor.ref("");
-    const pageObj = common_vendor.ref({
-      pageNum: 1,
-      pageSize: 10
-    });
-    const params = common_vendor.ref({
-      functionId: "HeartRate"
-    });
+    const currentData = common_vendor.ref("--");
+    const currentDay = common_vendor.ref(new Date(Date.now() + zone).toISOString().slice(0, 10));
+    const selected = common_vendor.ref("--");
+    const range = common_vendor.ref("");
+    const notice = common_vendor.ref("");
+    const params = { functionId: "HeartRate" };
+    let requestId = 0;
+    const alertsLoaded = common_vendor.ref(false);
+    let next = 0;
+    let loading = false;
+    const toast = (title) => common_vendor.index.showToast({ title, icon: "none" });
     common_vendor.onLoad((options) => {
-      currentDay.value = options.date;
-      params.value.startTime = common_vendor.startOfDay(new Date(currentDay.value)).getTime();
-      params.value.endTime = common_vendor.endOfDay(new Date(currentDay.value)).getTime();
-      params.value.iotId = options.iotId;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(options.date)) currentDay.value = options.date;
+      params.iotId = options.iotId;
+      if (Object.prototype.hasOwnProperty.call(metrics, options.functionId)) params.functionId = options.functionId;
+      metric.value = metrics[params.functionId];
     });
-    common_vendor.onMounted(() => {
-      getHeartData();
-    });
+    common_vendor.onMounted(() => handleType("day"));
     const opts = common_vendor.ref({
       color: ["#FE6A3D", "#6F8FFF"],
       padding: [15, 10, 10, 0],
       duration: 1e3,
       update: true,
+      dataLabel: false,
       legend: {
         show: false
       },
       xAxis: {
         disableGrid: true,
+        // uCharts 取整后，24 个小时每三小时标一次，7 天则逐日标注。
+        labelCount: 9,
         axisLineColor: "#F4F4F4",
         rotateAngle: 45,
         rotateLabel: true,
@@ -74,19 +68,12 @@ const _sfc_main = {
         gridColor: "#F4F4F4",
         gridType: "solid",
         dashLength: 2,
-        showTitle: true,
+        showTitle: false,
         splitNumber: 5,
         data: [{
-          title: "次",
-          titleFontColor: "#878787",
-          titleFontSize: 11,
-          titleOffsetY: -5,
-          titleOffsetX: -10,
           axisLine: false,
           fontColor: "#878787",
-          fontSize: 11,
-          min: 0,
-          max: 150
+          fontSize: 11
         }]
       },
       extra: {
@@ -102,147 +89,99 @@ const _sfc_main = {
         }
       }
     });
-    const handleType = (val) => {
-      type.value = val;
-      isCanScroll.value = true;
-      unusualData.value = [];
-      const n = 1;
-      if (val === "day") {
-        chartData.value.categories = [
-          "00:00",
-          "03:00",
-          "06:00",
-          "09:00",
-          "12:00",
-          "15:00",
-          "18:00",
-          "21:00"
-        ];
-        params.value.endTime = common_vendor.endOfDay(new Date(currentDay.value)).getTime();
-        params.value.startTime = common_vendor.startOfDay(new Date(currentDay.value)).getTime();
-      } else {
-        params.value.endTime = common_vendor.endOfDay(new Date(currentDay.value)).getTime();
-        params.value.startTime = common_vendor.startOfDay(new Date(currentDay.value)).getTime() - 864e5 * 6;
-        chartData.value.categories = [
-          getTime("day", new Date(new Date(currentDay.value))),
-          getTime("day", new Date(new Date(currentDay.value).getTime() - 864e5)),
-          getTime(
-            "day",
-            new Date(new Date(currentDay.value).getTime() - 864e5 * 2 * n)
-          ),
-          getTime(
-            "day",
-            new Date(new Date(currentDay.value).getTime() - 864e5 * 3 * n)
-          ),
-          getTime(
-            "day",
-            new Date(new Date(currentDay.value).getTime() - 864e5 * 4 * n)
-          ),
-          getTime(
-            "day",
-            new Date(new Date(currentDay.value).getTime() - 864e5 * 5 * n)
-          ),
-          getTime(
-            "day",
-            new Date(new Date(currentDay.value).getTime() - 864e5 * 6 * n)
-          )
-        ].reverse();
-      }
-      chartData.value.series[0].data = [];
-      getHeartData();
+    const dayLabel = (date) => date.slice(5, 7) + "月" + date.slice(8, 10) + "日";
+    const selectPoint = (index) => {
+      const chart = chartData.value;
+      if (!chart || !Number.isInteger(index) || index < 0 || index >= chart.categories.length) return;
+      const value = chart.series[0].data[index];
+      currentData.value = value == null ? "--" : value;
+      selected.value = chart.categories[index];
     };
     const handleClick = (e) => {
-      if (e.currentIndex.index === -1)
-        return;
-      currentData.value = chartData.value.series[0].data.length ? chartData.value.series[0].data[e.currentIndex.index] : "--";
-      if (type.value === "day") {
-        leftTopTime.value = chartData.value.categories.length ? chartData.value.categories[e.currentIndex.index] : 0;
-      } else {
-        weekLeftTopTime.value = chartData.value.categories.length ? chartData.value.categories[e.currentIndex.index] : "--";
-      }
+      if (!pending.value && e.currentIndex) selectPoint(e.currentIndex.index);
     };
     const handleChangeDay = (e) => {
-      if (type.value === "day") {
-        params.value.startTime = common_vendor.startOfDay(new Date(e.detail.value)).getTime();
-        params.value.endTime = common_vendor.endOfDay(new Date(e.detail.value)).getTime();
-      } else {
-        params.value.endTime = common_vendor.endOfDay(new Date(e.detail.value)).getTime();
-        params.value.startTime = common_vendor.startOfDay(new Date(e.detail.value)).getTime() - 864e5 * 6;
-      }
       currentDay.value = e.detail.value;
       handleType(type.value);
     };
-    const getHeartData = () => {
-      (type.value === "day" ? pages_api_family.elderBloodPresh : pages_api_family.elderBloodPreshPing)({
-        ...params.value
-      }).then((res) => {
-        const data = res.data;
-        if (type.value === "day") {
-          const result = data.length ? [
-            data[0].dataValue,
-            data[3].dataValue,
-            data[6].dataValue,
-            data[9].dataValue,
-            data[12].dataValue,
-            data[15].dataValue,
-            data[18].dataValue,
-            data[21].dataValue
-          ] : [];
-          chartData.value.series[0].data = result;
-          currentData.value = data.length ? Math.round(Number(data[0].dataValue)) : "--";
-          leftTopTime.value = chartData.value.categories[7];
-        } else {
-          const arr = data.map((item) => item.dataValue);
-          chartData.value.series[0].data = arr;
-          currentData.value = arr.length ? Math.round(Number(arr[arr.length - 1])) || "--" : "--";
-          leftTopTime.value = `${chartData.value.categories[0]}-${chartData.value.categories[6]}`;
-          weekLeftTopTime.value = chartData.value.categories[6];
-        }
-        getUnusualData();
-      });
-    };
-    const getUnusualData = (val) => {
-      if (!isCanScroll.value)
-        return;
-      pages_api_family.getUnusualDataApi({
-        ...params.value,
-        ...val,
-        ...pageObj.value
-      }).then(
-        (res) => {
-          const data = res.data.records;
-          unusualData.value = unusualData.value.concat(data);
-          if (data.length < 10) {
-            isCanScroll.value = false;
-          }
-        }
+    const handleType = async (val) => {
+      const id = ++requestId;
+      type.value = val;
+      next = 0;
+      alertsLoaded.value = false;
+      loading = false;
+      unusualData.value = [];
+      // 组件异步测量画布，切换时保留布局，避免销毁仍有测量回调的旧节点。
+      pending.value = true;
+      selected.value = currentData.value = "--";
+      notice.value = "正在加载…";
+      const daily = val === "day";
+      // 统计日按机构所在的上海时区划分，家属手机在其他时区也使用同一时间范围。
+      const last = Date.parse(currentDay.value + "T00:00:00Z");
+      const first = last - (daily ? 0 : 6) * dayMillis;
+      params.startTime = first - zone;
+      params.endTime = last + dayMillis - zone - 1;
+      const categories = Array.from({ length: daily ? 24 : 7 }, (_, i) =>
+        daily ? String(i).padStart(2, "0") + ":00" : dayLabel(new Date(first + i * dayMillis).toISOString())
       );
-    };
-    const nextPage = () => {
-      pageObj.value.pageNum = pageObj.value.pageNum + 1;
-      getUnusualData({
-        pageNum: pageObj.value.pageNum
-      });
-    };
-    const getTime = (type2, time) => {
-      const currentDate = time || /* @__PURE__ */ new Date();
-      let formattedDate = "";
-      if (type2 === "day") {
-        const month = (currentDate.getMonth() + 1).toString().padStart(2, "0");
-        const day = currentDate.getDate().toString().padStart(2, "0");
-        formattedDate = `${month}月${day}日`;
-      } else {
-        const hours = currentDate.getHours().toString().padStart(2, "0");
-        const minutes = currentDate.getMinutes().toString().padStart(2, "0");
-        const seconds = currentDate.getSeconds().toString().padStart(2, "0");
-        formattedDate = `${hours}:${minutes}:${seconds}`;
+      range.value = daily ? dayLabel(currentDay.value) : categories[0] + "至" + categories[6];
+      const query = daily ? pages_api_family.elderBloodPresh : pages_api_family.elderBloodPreshPing;
+      try {
+        const res = await query({ ...params });
+        if (id !== requestId) return;
+        if (res.code !== 200) {
+          chartData.value = null;
+          notice.value = res.code === 401 ? "" : res.msg || "健康数据加载失败，请重新选择日期。";
+          return;
+        }
+        const values = categories.map(() => null);
+        for (const item of res.data || []) {
+          if (item.slot >= 0 && item.slot < values.length && item.dataValue != null) values[item.slot] = item.dataValue;
+        }
+        let latest = values.length - 1;
+        while (latest >= 0 && values[latest] == null) latest--;
+        if (latest >= 0) {
+          chartData.value = { categories, series: [{ name: metric.value.name, data: values }] };
+          selectPoint(latest);
+        } else {
+          chartData.value = null;
+        }
+        notice.value = latest < 0 ? "暂无上报数据，可切换日期查看。" : "";
+        next = 1;
+        nextPage();
+      } catch {
+        if (id !== requestId) return;
+        chartData.value = null;
+        notice.value = "健康数据加载失败，请检查网络后重试。";
+      } finally {
+        if (id === requestId) pending.value = false;
       }
-      return formattedDate;
+    };
+    const nextPage = async () => {
+      if (loading || !next) return;
+      const id = requestId;
+      loading = true;
+      try {
+        const res = await pages_api_family.getUnusualDataApi({ ...params, pageNum: next, pageSize: 10 });
+        if (id !== requestId) return;
+        if (res.code !== 200) {
+          if (res.code !== 401) toast(res.msg || "异常记录加载失败，请重新选择日期。");
+          return;
+        }
+        const rows = res.data.records;
+        alertsLoaded.value = true;
+        unusualData.value = unusualData.value.concat(rows);
+        next = rows.length && unusualData.value.length < res.data.total ? next + 1 : 0;
+      } catch {
+        if (id === requestId) toast("异常记录加载失败，请检查网络后重试。");
+      } finally {
+        if (id === requestId) loading = false;
+      }
     };
     return (_ctx, _cache) => {
       return common_vendor.e({
         a: common_vendor.p({
-          title: "心率",
+          title: metric.value.name,
           isShowBack: true,
           src: "../../static/back@2x.png"
         }),
@@ -250,14 +189,17 @@ const _sfc_main = {
         c: common_vendor.o(($event) => handleType("day")),
         d: common_vendor.n(type.value === "week" ? "active" : ""),
         e: common_vendor.o(($event) => handleType("week")),
-        f: common_vendor.t(getTime("day", new Date(currentDay.value))),
+        f: common_vendor.t(dayLabel(currentDay.value)),
         g: currentDay.value,
         h: common_vendor.o(handleChangeDay),
-        i: common_vendor.t(type.value === "week" ? weekLeftTopTime.value : leftTopTime.value),
-        j: common_vendor.t(type.value === "week" ? leftTopTime.value : getTime("day", new Date(currentDay.value))),
+        i: common_vendor.t(selected.value),
+        j: common_vendor.t(range.value),
         k: common_vendor.t(currentData.value),
+        unit: common_vendor.t(metric.value.unit),
+        pending: pending.value,
+        summary: common_vendor.t(notice.value || (type.value === "day" ? "按小时" : "按天") + "显示平均值，缺测时段留空。"),
         l: common_vendor.o(handleClick),
-        m: common_vendor.p({
+        m: chartData.value && common_vendor.p({
           type: "area",
           opts: opts.value,
           chartData: chartData.value,
@@ -269,12 +211,12 @@ const _sfc_main = {
           return {
             a: common_vendor.t(item.dataValue),
             b: common_vendor.t(item.alertReason),
-            c: common_vendor.t(item.createTime),
+            c: common_vendor.t((item.createTime || "").replace("T", " ")),
             d: index
           };
         })
       } : {
-        p: common_vendor.p({
+        p: alertsLoaded.value && common_vendor.p({
           emptyInfo: "暂无异常数据哦~"
         })
       }, {

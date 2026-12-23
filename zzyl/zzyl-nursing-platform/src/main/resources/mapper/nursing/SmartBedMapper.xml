@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zzyl.nursing.iot.mapper.SmartBedMapper">
+    <!-- 楼层和房间按现有设施关系解析，随身设备跟随在住老人。 -->
+    <sql id="locations">
+        from device d
+        left join elder e on e.id = d.bound_elder and e.status = 1
+        left join bed b on b.id = coalesce(d.bound_bed, e.bed_id)
+        left join room r on r.id = coalesce(d.bound_room, b.room_id)
+    </sql>
+    <select id="floors" resultType="com.zzyl.nursing.iot.SmartFloor">
+        select distinct f.id, f.name, f.code
+        <include refid="locations"/>
+        join floor f on f.id = coalesce(d.bound_floor, r.floor_id)
+        order by f.code, f.id
+    </select>
+
+    <sql id="sensorColumns">
+        exists (select 1 from alert_data a where a.device_id = d.id and a.binding_version = d.binding_version
+                and a.status = 0 and (a.type = 1 or a.elder_id = coalesce(d.bound_elder,
+                (select c.elder_id from check_in c where c.bed_id = d.bound_bed and c.status = 0)))) as alerting,
+        d.id, d.binding_version as bindingVersion, d.device_name as deviceName, d.iot_id as iotId,
+        d.product_key as productKey, d.product_name as productName, d.location_type as locationType,
+        d.physical_location_type as physicalLocationType, d.binding_location as bindingLocation
+    </sql>
+    <select id="sensors" resultType="com.zzyl.nursing.iot.SensorView">
+        select <include refid="sensorColumns"/> <include refid="locations"/>
+        where r.floor_id = #{floorId} order by d.id
+    </select>
+    <select id="floorSensors" resultType="com.zzyl.nursing.iot.SensorView">
+        select <include refid="sensorColumns"/> from device d where d.bound_floor is not null order by d.id
+    </select>
+
+    <resultMap id="room" type="com.zzyl.nursing.iot.SmartRoom" autoMapping="true">
+        <id property="id" column="id"/>
+        <collection property="bedVoList" ofType="com.zzyl.nursing.iot.SmartBed" notNullColumn="bedId">
+            <id property="id" column="bedId"/>
+            <result property="bedNumber" column="bedNumber"/>
+            <result property="bedStatus" column="bedStatus"/>
+            <result property="elderId" column="elderId"/>
+            <result property="ename" column="ename"/>
+            <result property="checkInTime" column="checkInTime"/>
+        </collection>
+    </resultMap>
+    <select id="rooms" resultMap="room" resultOrdered="true">
+        select r.id, r.floor_id as floorId, r.code, f.name as floorName, t.name as typeName, t.price,
+               b.id as bedId, b.bed_number as bedNumber, b.bed_status as bedStatus,
+               c.elder_id as elderId, c.elder_name as ename, c.start_date as checkInTime
+        from room r join floor f on f.id = r.floor_id join room_type t on t.id = r.room_type_id
+        left join bed b on b.room_id = r.id
+        left join check_in c on c.bed_id = b.id and c.status = 0 and b.bed_status = 1
+        where r.floor_id = #{floorId}
+        order by r.sort, r.id, b.sort, b.id
+    </select>
+</mapper>
