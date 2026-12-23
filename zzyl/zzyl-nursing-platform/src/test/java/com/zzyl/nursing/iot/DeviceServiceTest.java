@@ -2,6 +2,8 @@ package com.zzyl.nursing.iot;
 
 import com.zzyl.common.exception.ServiceException;
 import com.zzyl.nursing.iot.mapper.DeviceMapper;
+import java.time.LocalDateTime;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -72,6 +74,42 @@ class DeviceServiceTest
         assertThrows(ServiceException.class, () -> service.register(form, "tester"));
         verify(cloud, never()).register(any());
         verify(mapper, never()).insert(any());
+    }
+
+    @Test
+    void changesTheVersionOnlyWhenTheBindingChanges()
+    {
+        Device device = new Device();
+        device.setProductKey("p1");
+        device.setNodeId("watch01");
+        device.setDeviceName("原名称");
+        device.setPhysicalLocationType(-1);
+        device.setBindingLocation(9L);
+        form.setId(1L);
+        when(mapper.lockById(1L)).thenReturn(device);
+        service.edit(form, "tester");
+        assertFalse(device.isRebound());
+
+        form.setBindingLocation(10L);
+        when(mapper.lockLocation(-1, 10L)).thenReturn(new Binding(10L, "模拟老人乙", "10", -1));
+        service.edit(form, "tester");
+        assertTrue(device.isRebound());
+        verify(mapper, times(2)).update(device);
+    }
+
+    @Test
+    void excludesReadingsFromThePreviousResidentInTheCloudShadow()
+    {
+        Device device = new Device();
+        LocalDateTime start = LocalDateTime.of(2026, 3, 2, 10, 0);
+        device.setBindingTime(start);
+        when(mapper.find("p1_watch01")).thenReturn(device);
+        when(cloud.shadow("p1_watch01")).thenReturn(List.of(
+            new PropertyReading("watch", "HeartRate", "62", start.minusMinutes(1)),
+            new PropertyReading("watch", "BodyTemp", "36", start.plusMinutes(1))));
+        List<PropertyReading> items = service.properties("p1_watch01");
+        assertEquals(1, items.size());
+        assertEquals("BodyTemp", items.get(0).getFunctionId());
     }
 
     @Test

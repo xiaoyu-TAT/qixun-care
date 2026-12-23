@@ -6,7 +6,7 @@ import com.zzyl.nursing.iot.mapper.DeviceDataMapper;
 import com.zzyl.nursing.iot.mapper.DeviceMapper;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.concurrent.ScheduledExecutorService;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import javax.jms.BytesMessage;
 import javax.jms.JMSException;
 import javax.jms.TextMessage;
@@ -87,7 +87,7 @@ class ReportTest
     {
         ReportService service = mock(ReportService.class);
         IotAmqpConsumer consumer = new IotAmqpConsumer(mock(IotSettings.class), parser, service,
-            mock(ScheduledExecutorService.class));
+            mock(ThreadPoolTaskExecutor.class));
         BytesMessage bytes = mock(BytesMessage.class);
         when(bytes.getBody(byte[].class)).thenReturn(message.getBytes(StandardCharsets.UTF_8));
         consumer.process(bytes);

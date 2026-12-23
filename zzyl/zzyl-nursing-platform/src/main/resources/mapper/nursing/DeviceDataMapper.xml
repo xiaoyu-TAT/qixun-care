@@ -17,6 +17,8 @@
 
     <sql id="conditions">
         <where>
+            <if test="deviceId != null">and device_id = #{deviceId}</if>
+            <if test="bindingVersion != null">and binding_version = #{bindingVersion}</if>
             <if test="deviceName != null and deviceName != ''">and device_name like concat('%', #{deviceName}, '%')</if>
             <if test="iotId != null and iotId != ''">and iot_id = #{iotId}</if>
             <if test="productKey != null and productKey != ''">and product_key = #{productKey}</if>

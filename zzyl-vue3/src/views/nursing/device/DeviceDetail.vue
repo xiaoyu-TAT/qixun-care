@@ -26,6 +26,11 @@
           <el-table-column label="上报时间" width="168">
             <template #default="{ row }">{{ row.eventTime ? parseTime(row.eventTime) : '暂无上报' }}</template>
           </el-table-column>
+          <el-table-column v-if="checkPermi(['nursing:data:list'])" label="操作" align="center" width="98">
+            <template #default="{ row }">
+              <el-button link type="primary" @click="showHistory(row)">查看数据</el-button>
+            </template>
+          </el-table-column>
         </el-table>
       </el-tab-pane>
       <el-tab-pane name="commands" label="服务调用">
@@ -46,11 +51,14 @@
         </el-table>
       </el-tab-pane>
     </el-tabs>
+    <history-dialog v-if="record" :record="record" @close="record = null" />
   </el-drawer>
 </template>
 
 <script setup>
 import { ref } from 'vue'
+import { checkPermi } from '@/utils/permission'
+import HistoryDialog from '../deviceData/HistoryDialog.vue'
 import { getDevice, getProduct, getProperties, getCommands } from '@/api/nursing/device'
 import { describeProperties, displayValue } from '../iot/readings'
 
@@ -64,6 +72,12 @@ const readings = ref([])
 const commands = ref([])
 const hours = ref(24)
 const querying = ref(false)
+const record = ref(null)
+
+function showHistory(row) {
+  record.value = { ...row, deviceName: device.deviceName, deviceId: device.id,
+    bindingVersion: device.bindingVersion, iotId: device.iotId }
+}
 
 async function load() {
   busy.value = true

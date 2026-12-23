@@ -10,6 +10,8 @@ import org.springframework.format.annotation.DateTimeFormat;
 @Setter
 public class DataQuery
 {
+    private Long deviceId;
+    private Integer bindingVersion;
     private String deviceName;
     private String iotId;
     private String productKey;

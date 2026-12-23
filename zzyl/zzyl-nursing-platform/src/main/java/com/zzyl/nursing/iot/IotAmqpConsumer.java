@@ -1,7 +1,7 @@
 package com.zzyl.nursing.iot;
 
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.Future;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import java.util.concurrent.TimeUnit;
 import javax.jms.BytesMessage;
 import javax.jms.Connection;
@@ -24,11 +24,11 @@ public class IotAmqpConsumer implements SmartLifecycle
     private final IotSettings settings;
     private final PropertyReportParser parser;
     private final ReportService service;
-    private final ScheduledExecutorService executor;
-    private volatile ScheduledFuture<?> task;
+    private final ThreadPoolTaskExecutor executor;
+    private volatile Future<?> task;
 
     public IotAmqpConsumer(IotSettings settings, PropertyReportParser parser, ReportService service,
-                           @Qualifier("scheduledExecutorService") ScheduledExecutorService executor)
+                           @Qualifier("threadPoolTaskExecutor") ThreadPoolTaskExecutor executor)
     {
         this.settings = settings;
         this.parser = parser;
@@ -42,7 +42,7 @@ public class IotAmqpConsumer implements SmartLifecycle
         if (isRunning() || !settings.isAmqpEnabled() || settings.getEndpoint().isBlank()
                 || settings.getAmqpKey().isBlank() || settings.getAmqpCode().isBlank()
                 || settings.getQueue().isBlank() || settings.getInstanceId().isBlank()) return;
-        task = executor.scheduleWithFixedDelay(this::consume, 0, 15, TimeUnit.SECONDS);
+        task = executor.submit(this::listen);
     }
 
     @Override
@@ -58,7 +58,32 @@ public class IotAmqpConsumer implements SmartLifecycle
         return task != null && !task.isDone();
     }
 
-    private void consume()
+    private void listen()
+    {
+        while (!Thread.currentThread().isInterrupted())
+        {
+            try
+            {
+                consume();
+                return;
+            }
+            catch (JMSException | RuntimeException e)
+            {
+                if (!isRunning()) return;
+                log.warn("S IoTDA 队列接收中断，15 秒后重连，异常类型={}", e.getClass().getSimpleName());
+                try
+                {
+                    TimeUnit.SECONDS.sleep(15);
+                }
+                catch (InterruptedException stop)
+                {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }
+    }
+
+    private void consume() throws JMSException
     {
         // 重连时必须重新生成带当前毫秒时间戳的用户名，不能复用旧连接的凭证。
         try (Connection connection = connect();
@@ -72,11 +97,6 @@ public class IotAmqpConsumer implements SmartLifecycle
                 Message message = consumer.receive(2000);
                 if (message != null) process(message);
             }
-        }
-        catch (JMSException | RuntimeException e)
-        {
-            if (isRunning())
-                log.warn("S IoTDA 队列接收中断，15 秒后重连，异常类型={}", e.getClass().getSimpleName());
         }
     }
 
@@ -97,7 +117,10 @@ public class IotAmqpConsumer implements SmartLifecycle
     {
         String body = null;
         if (message instanceof BytesMessage)
-            body = new String(message.getBody(byte[].class), StandardCharsets.UTF_8);
+        {
+            byte[] bytes = message.getBody(byte[].class);
+            if (bytes != null) body = new String(bytes, StandardCharsets.UTF_8);
+        }
         else if (message instanceof TextMessage)
             body = ((TextMessage) message).getText();
 

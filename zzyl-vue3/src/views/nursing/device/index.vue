@@ -58,7 +58,7 @@
 </template>
 
 <script setup name="Device">
-import { getCurrentInstance, ref } from 'vue'
+import { getCurrentInstance, onDeactivated, ref } from 'vue'
 import { listDevices, listProducts, syncProducts, removeDevice, openDoor } from '@/api/nursing/device'
 import { useMonitorList } from '../iot/useMonitorList'
 import DeviceEditor from './DeviceEditor.vue'
@@ -111,5 +111,6 @@ async function open(row) {
   else proxy.$modal.msgError('开门失败，请检查门禁状态后再试。')
 }
 
+onDeactivated(() => { detail.value = null })
 reload()
 </script>

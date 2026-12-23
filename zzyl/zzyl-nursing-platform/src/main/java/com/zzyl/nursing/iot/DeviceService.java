@@ -5,6 +5,7 @@ import com.zzyl.nursing.iot.mapper.DeviceMapper;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -78,7 +79,10 @@ public class DeviceService
             throw new ServiceException("设备标识码和所属产品无法修改，请重新选择设备。");
         }
         String oldName = device.getDeviceName();
+        int oldType = device.getPhysicalLocationType();
+        Long oldLocation = device.getBindingLocation();
         bind(device, form);
+        device.setRebound(oldType != device.getPhysicalLocationType() || !oldLocation.equals(device.getBindingLocation()));
         device.setUpdateBy(user);
         try
         {
@@ -135,8 +139,10 @@ public class DeviceService
 
     public List<PropertyReading> properties(String iotId)
     {
-        require(mapper.find(iotId));
-        return cloud.shadow(iotId);
+        Device device = require(mapper.find(iotId));
+        return cloud.shadow(iotId).stream()
+            .filter(value -> !value.getEventTime().isBefore(device.getBindingTime()))
+            .collect(Collectors.toList());
     }
 
     public List<Map<String, Object>> model(String productKey)
