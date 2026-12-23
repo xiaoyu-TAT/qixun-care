@@ -26,6 +26,7 @@ const _sfc_main = {
     const zone = 8 * 3600000;
     const metric = common_vendor.ref(metrics.HeartRate);
     const chartData = common_vendor.ref(null);
+    const pending = common_vendor.ref(false);
     const unusualData = common_vendor.ref([]);
     const currentData = common_vendor.ref("--");
     const currentDay = common_vendor.ref(new Date(Date.now() + zone).toISOString().slice(0, 10));
@@ -50,11 +51,14 @@ const _sfc_main = {
       padding: [15, 10, 10, 0],
       duration: 1e3,
       update: true,
+      dataLabel: false,
       legend: {
         show: false
       },
       xAxis: {
         disableGrid: true,
+        // uCharts 取整后，24 个小时每三小时标一次，7 天则逐日标注。
+        labelCount: 9,
         axisLineColor: "#F4F4F4",
         rotateAngle: 45,
         rotateLabel: true,
@@ -64,14 +68,9 @@ const _sfc_main = {
         gridColor: "#F4F4F4",
         gridType: "solid",
         dashLength: 2,
-        showTitle: true,
+        showTitle: false,
         splitNumber: 5,
         data: [{
-          title: "",
-          titleFontColor: "#878787",
-          titleFontSize: 11,
-          titleOffsetY: -5,
-          titleOffsetX: -10,
           axisLine: false,
           fontColor: "#878787",
           fontSize: 11
@@ -99,7 +98,7 @@ const _sfc_main = {
       selected.value = chart.categories[index];
     };
     const handleClick = (e) => {
-      if (e.currentIndex) selectPoint(e.currentIndex.index);
+      if (!pending.value && e.currentIndex) selectPoint(e.currentIndex.index);
     };
     const handleChangeDay = (e) => {
       currentDay.value = e.detail.value;
@@ -112,7 +111,8 @@ const _sfc_main = {
       alertsLoaded.value = false;
       loading = false;
       unusualData.value = [];
-      chartData.value = null;
+      // 组件异步测量画布，切换时保留布局，避免销毁仍有测量回调的旧节点。
+      pending.value = true;
       selected.value = currentData.value = "--";
       notice.value = "正在加载…";
       const daily = val === "day";
@@ -125,13 +125,12 @@ const _sfc_main = {
         daily ? String(i).padStart(2, "0") + ":00" : dayLabel(new Date(first + i * dayMillis).toISOString())
       );
       range.value = daily ? dayLabel(currentDay.value) : categories[0] + "至" + categories[6];
-      opts.value.xAxis.labelCount = daily ? 8 : 7;
-      opts.value.yAxis.data[0].title = metric.value.unit;
       const query = daily ? pages_api_family.elderBloodPresh : pages_api_family.elderBloodPreshPing;
       try {
         const res = await query({ ...params });
         if (id !== requestId) return;
         if (res.code !== 200) {
+          chartData.value = null;
           notice.value = res.code === 401 ? "" : res.msg || "健康数据加载失败，请重新选择日期。";
           return;
         }
@@ -144,12 +143,18 @@ const _sfc_main = {
         if (latest >= 0) {
           chartData.value = { categories, series: [{ name: metric.value.name, data: values }] };
           selectPoint(latest);
+        } else {
+          chartData.value = null;
         }
         notice.value = latest < 0 ? "暂无上报数据，可切换日期查看。" : "";
         next = 1;
         nextPage();
       } catch {
-        if (id === requestId) notice.value = "健康数据加载失败，请检查网络后重试。";
+        if (id !== requestId) return;
+        chartData.value = null;
+        notice.value = "健康数据加载失败，请检查网络后重试。";
+      } finally {
+        if (id === requestId) pending.value = false;
       }
     };
     const nextPage = async () => {
@@ -191,6 +196,7 @@ const _sfc_main = {
         j: common_vendor.t(range.value),
         k: common_vendor.t(currentData.value),
         unit: common_vendor.t(metric.value.unit),
+        pending: pending.value,
         summary: common_vendor.t(notice.value || (type.value === "day" ? "按小时" : "按天") + "显示平均值，缺测时段留空。"),
         l: common_vendor.o(handleClick),
         m: chartData.value && common_vendor.p({
