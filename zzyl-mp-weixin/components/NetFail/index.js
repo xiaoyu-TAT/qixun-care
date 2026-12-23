@@ -10,8 +10,8 @@ const _sfc_main = {
   },
   setup(__props) {
     const props = __props;
-    const capsuleBottom = ref();
-    onLoad(() => {
+    const capsuleBottom = common_vendor.ref();
+    common_vendor.onLoad(() => {
       common_vendor.index.getSystemInfo({
         success: () => {
           capsuleBottom.value = common_vendor.index.getMenuButtonBoundingClientRect().bottom + 18;

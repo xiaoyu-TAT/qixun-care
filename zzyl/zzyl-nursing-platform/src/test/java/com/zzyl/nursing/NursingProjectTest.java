@@ -1,6 +1,7 @@
 package com.zzyl.nursing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -39,6 +40,20 @@ class NursingProjectTest
         when(mapper.insert(item)).thenThrow(new DuplicateKeyException("duplicate"));
         assertEquals("护理项目名称已存在",
             assertThrows(ServiceException.class, () -> service.insertNursingProject(item)).getMessage());
+    }
+
+    @Test
+    void publicProjectLookupRechecksStatusButAdminCanStillReadDisabledItems()
+    {
+        NursingProject item = new NursingProject();
+        item.setId(8L);
+        item.setStatus(1);
+        when(mapper.selectById(8L)).thenReturn(item);
+        assertEquals(item, service.selectEnabledProjectById(8L));
+        item.setStatus(0);
+        assertNull(service.selectEnabledProjectById(8L));
+        assertNull(service.selectEnabledProjectById(9L));
+        assertEquals(item, service.selectNursingProjectById(8L));
     }
 
     @Test

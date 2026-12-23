@@ -22,38 +22,34 @@ const _sfc_main = {
       type: String,
       default: "noMore"
     },
-    loading: {
-      type: Boolean,
-      default: false
-    },
-    isHistory: {
-      type: Boolean,
-      default: false
+    loadMore: Function,
+    keyword: {
+      type: String,
+      default: ""
     }
   },
-  emits: ["handleList", "handleBlur"],
+  emits: ["handleList"],
   setup(__props, { emit }) {
-    common_vendor.ref("暂无相关内容哦～");
     const contentText = common_vendor.ref({
       // 加载状态说明
-      contentdown: "上拉加载更多",
+      contentdown: "点击或上拉加载更多",
       contentrefresh: "努力加载中...",
       contentnomore: "- 没有更多了 -"
     });
-    const handleList = (val) => {
-      emit("handleBlur", val);
-      emit("handleList", val);
-    };
     return (_ctx, _cache) => {
       return common_vendor.e({
         a: __props.itemData.length > 0
       }, __props.itemData.length > 0 ? common_vendor.e({
         b: common_vendor.f(__props.itemData, (item, index, i0) => {
+          const start = item.name.toLowerCase().indexOf(__props.keyword.toLowerCase());
+          const end = start + __props.keyword.length;
           return {
             a: "4aba5fa0-0-" + i0,
-            b: item.strName,
-            c: index,
-            d: common_vendor.o(($event) => handleList(item.name), index)
+            prefix: start < 0 ? item.name : item.name.slice(0, start),
+            match: start < 0 ? "" : item.name.slice(start, end),
+            suffix: start < 0 ? "" : item.name.slice(end),
+            c: item.id,
+            d: common_vendor.o(() => emit("handleList", item.name), index)
           };
         }),
         c: common_vendor.p({
@@ -62,6 +58,7 @@ const _sfc_main = {
         }),
         d: __props.itemData.length > 6
       }, __props.itemData.length > 6 ? {
+        load: common_vendor.o(__props.loadMore),
         e: common_vendor.p({
           status: __props.moreStatus,
           ["content-text"]: contentText.value

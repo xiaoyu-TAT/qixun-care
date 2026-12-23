@@ -29,6 +29,14 @@
 .serviceBox.data-v-8d98c490 {
   padding-bottom: 140rpx;
 }
+.serviceBox .unavailable.data-v-8d98c490 {
+  padding: 35vh 60rpx 0;
+  font-size: var(--font-size-14);
+  text-align: center;
+}
+.serviceBox .unavailable .bt.data-v-8d98c490 {
+  margin-top: 40rpx;
+}
 .serviceBox.data-v-8d98c490 .timeList {
   display: flex;
   flex-wrap: wrap;
@@ -104,8 +112,14 @@
   -webkit-line-clamp: 1;
 }
 .serviceBox.data-v-8d98c490 .goodsDetail .detailCon {
-  padding: 30rpx 20rpx;
-  margin-top: -100rpx;
+  padding: 30rpx;
+}
+.serviceBox.data-v-8d98c490 .goodsDetail .detailCon .con {
+  max-height: none;
+  display: block;
+  line-height: 40rpx;
+  font-size: var(--font-size-14);
+  color: #555;
 }
 .serviceBox.data-v-8d98c490 .goodsDetail .detailCon .tit {
   padding-bottom: 20rpx;
@@ -114,8 +128,16 @@
   font-weight: 700;
 }
 .serviceBox.data-v-8d98c490 .goodsDetail image {
+  display: block;
   width: 750rpx;
   height: 662rpx;
+  border-radius: 0;
+}
+.serviceBox .service-note.data-v-8d98c490 {
+  padding: 28rpx 30rpx;
+  font-size: var(--font-size-13);
+  line-height: 40rpx;
+  color: #666;
 }
 .serviceBox .formBox.data-v-8d98c490 {
   margin: 20rpx;

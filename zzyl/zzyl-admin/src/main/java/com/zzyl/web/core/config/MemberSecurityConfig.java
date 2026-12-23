@@ -52,6 +52,8 @@ public class MemberSecurityConfig
             .authorizeHttpRequests(auth -> auth
                 .antMatchers(HttpMethod.POST, "/member/user/login").permitAll()
                 .antMatchers(HttpMethod.GET, "/member/roomTypes", "/member/roomTypes/*/photo").permitAll()
+                .antMatchers(HttpMethod.GET, "/member/orders/project/page", "/member/orders/project/{id:[0-9]+}",
+                    "/member/orders/project/{id:[0-9]+}/image").permitAll()
                 .anyRequest().hasAuthority("MEMBER"))
             .exceptionHandling(errors -> errors.authenticationEntryPoint((request, response, cause) -> {
                 response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);

@@ -20,13 +20,9 @@ const _sfc_main = {
   setup(__props) {
     const store = common_vendor.useStore();
     const baseData = common_vendor.ref([]);
-    const enabled = common_vendor.ref(true);
-    const triggered = common_vendor.ref(false);
+    const roomFailed = common_vendor.ref(false);
     const phone = common_vendor.ref(null);
     const capsuleBottom = common_vendor.ref();
-    common_vendor.onShow(() => {
-      getHotList();
-    });
     common_vendor.onLoad(() => {
       common_vendor.index.getSystemInfo({
         success: () => {
@@ -35,21 +31,19 @@ const _sfc_main = {
       });
     });
     const getHotList = async () => {
-      await pages_api_index.getHotHoust({
-        status: 1
-      }).then((res) => {
-        if (res.code === 200) {
-          baseData.value = res.data;
-          triggered.value = false;
-          enabled.value = false;
-        }
-      });
+      roomFailed.value = false;
+      try {
+        const res = await pages_api_index.getHotHoust({ status: 1 });
+        if (res.code === 200 && Array.isArray(res.data)) baseData.value = res.data;
+        else roomFailed.value = true;
+      } catch {
+        roomFailed.value = true;
+      }
     };
-    common_vendor.onPullDownRefresh(() => {
-      setTimeout(() => {
-        getHotList();
-        common_vendor.index.stopPullDownRefresh();
-      }, 200);
+    common_vendor.onShow(getHotList);
+    common_vendor.onPullDownRefresh(async () => {
+      await getHotList();
+      common_vendor.index.stopPullDownRefresh();
     });
     const isToken = (val) => {
       store.commit("setRouter", "pages/index/index");
@@ -71,6 +65,8 @@ const _sfc_main = {
         d: common_vendor.p({
           ["base-data"]: baseData.value
         }),
+        roomFailed: roomFailed.value,
+        retry: common_vendor.o(getHotList),
         e: capsuleBottom.value + "px",
         f: common_vendor.p({
           pagePath: "pages/index/index"

@@ -2,12 +2,12 @@
 const utils_request = require("../../utils/request.js");
 const getServiceList = (params) => utils_request.request({
   url: "/orders/project/page",
-  method: "get",
+  method: "GET",
   params
 });
 const goodsDetail = (id) => utils_request.request({
   url: `/orders/project/${id}`,
-  method: "get"
+  method: "GET"
 });
 const goodsPay = (params) => utils_request.request({
   url: `/orders`,

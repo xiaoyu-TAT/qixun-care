@@ -13,6 +13,11 @@ const _sfc_main = {
   setup(__props) {
     const capsuleBottom = common_vendor.ref();
     const phone = common_vendor.ref(null);
+    const scenes = common_vendor.reactive({
+      conversation: "./photos/conversation.jpg",
+      housekeeping: "./photos/housekeeping.jpg",
+      walking: "./photos/walking.jpg"
+    });
     common_vendor.onLoad(() => {
       common_vendor.index.getSystemInfo({
         success: () => {
@@ -25,6 +30,10 @@ const _sfc_main = {
     };
     return (_ctx, _cache) => {
       return {
+        scenes,
+        hideScene: common_vendor.o(event => {
+          scenes[event.currentTarget.dataset.scene] = "";
+        }),
         a: common_vendor.p({
           title: "养老院介绍",
           isShowBack: true,

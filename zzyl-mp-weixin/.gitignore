@@ -4,6 +4,7 @@
 /project.*.local.json
 /ext.json
 /utils/env.js
+/subPages/introduce/photos/
 *.local.js
 *.local.json
 .env

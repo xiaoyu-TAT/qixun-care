@@ -1,6 +1,6 @@
 # 中州养老微信小程序
 
-家属可在首页浏览房型，微信登录后可查询当天取消参观预约的次数。仓库提供 uni-app 编译后的微信小程序工程，不含原始 Vue 工程。请直接维护 JavaScript、WXML、WXSS 和 JSON 文件。
+游客可在首页浏览房型和院区介绍，或进入“服务”搜索护理项目、查看服务说明和费用。微信登录后可查询当天取消参观预约的次数。仓库提供 uni-app 编译后的微信小程序工程，不含原始 Vue 工程。请直接维护 JavaScript、WXML、WXSS 和 JSON 文件。
 
 ## 首次导入
 
@@ -14,6 +14,8 @@
 
 3. 在微信开发者工具中选择“导入项目”，选中包含 `app.json` 和 `project.config.json` 的 **zzyl-mp-weixin** 文件夹。无需安装 npm 依赖或执行 Vue 构建。
 4. 编译后检查首页的房型请求。开发工具访问回环地址仅适用于本机模拟器，真机需配置可访问的 HTTPS 服务和小程序合法域名。
+
+准备脚本也会从工作区的 `Picture/09_素材` 复制谈心、整理床铺和陪伴活动三张场景图到分包 `subPages/introduce/photos/`。目录仅在本机使用。已有配置或图片会保留。没有这些素材时，介绍页保留文字和院内生活照片。
 
 也可以手动复制 [project.config.example.json](project.config.example.json) 为 `project.config.json`，复制 [utils/env.example.js](utils/env.example.js) 为 `utils/env.js`。生成脚本会保留已有文件。切换后端时请直接修改 `utils/env.js` 中的 `baseUrl`。
 
@@ -32,8 +34,11 @@
 | 操作 | 代码 | 验证结果 |
 | --- | --- | --- |
 | 打开首页 | [pages/index](pages/index/index.js) | 游客可查询已启用的房型。 |
+| 打开“服务” | [服务目录](pages/service/index.js) | 游客可搜索、翻页、查看已启用项目。当前后端返回 `canOrder: false`，详情提供到院咨询指引。 |
 | 点击“我的”并登录 | [pages/login](pages/login/index.js) | 通过微信登录码取得会员令牌与昵称，无须授权手机号。 |
 | 打开“绑定家人” | [绑定页](pages/family/binding.js) | 首次使用时，授权入住合同登记的家属手机号。已绑定可直接填写家人信息或更换手机号。 |
 | 打开“参观预约” | [预约接口](pages/api/appointment.js) | 查询当前会员当天的取消次数。未登录时由[请求封装](utils/request.js)处理 401。 |
 
 [页面清单](app.json)中还包含订单、账单等页面，当前后端尚未提供对应接口。
+
+在仓库根目录运行 `node --test zzyl/bin/test-mini-catalog.cjs zzyl/bin/test-mini-login.cjs`，可用模拟微信环境和接口响应验证目录、搜索、房型、登录和手机号授权。
