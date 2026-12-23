@@ -1,6 +1,6 @@
 # 中州养老微信小程序
 
-微信开发者工具的项目根目录是 `zzyl-mp-weixin/`，与 `zzyl/`、`zzyl-vue3/` 并列。这里维护的是 uni-app 编译后的微信小程序工程，页面由 JavaScript、WXML、WXSS 和 JSON 组成。当前仓库不含原始 uni-app Vue 工程。
+家属可在首页浏览房型，微信登录后可查询当天取消参观预约的次数。仓库提供 uni-app 编译后的微信小程序工程，不含原始 Vue 工程。请直接维护 JavaScript、WXML、WXSS 和 JSON 文件。
 
 ## 首次导入
 
@@ -12,10 +12,10 @@
    | 本机 Spring Boot，8081 | `python3 zzyl/bin/prepare-mini.py --base-url http://127.0.0.1:8081/member` |
    | Nginx 容器，18080 | `python3 zzyl/bin/prepare-mini.py` |
 
-3. 在微信开发者工具中选择“导入项目”，选中包含 `app.json` 和 `project.config.json` 的 **zzyl-mp-weixin** 文件夹。已经导入过旧目录的用户请重新选择此目录。无需安装 npm 依赖。
+3. 在微信开发者工具中选择“导入项目”，选中包含 `app.json` 和 `project.config.json` 的 **zzyl-mp-weixin** 文件夹。无需安装 npm 依赖或执行 Vue 构建。
 4. 编译后检查首页的房型请求。开发工具访问回环地址仅适用于本机模拟器，真机需配置可访问的 HTTPS 服务和小程序合法域名。
 
-也可以手动复制 [project.config.example.json](project.config.example.json) 为 `project.config.json`，复制 [utils/env.example.js](utils/env.example.js) 为 `utils/env.js`。生成脚本不会覆盖已有文件。
+也可以手动复制 [project.config.example.json](project.config.example.json) 为 `project.config.json`，复制 [utils/env.example.js](utils/env.example.js) 为 `utils/env.js`。生成脚本会保留已有文件。切换后端时请直接修改 `utils/env.js` 中的 `baseUrl`。
 
 ## 本机配置
 
@@ -35,4 +35,4 @@
 | 点击“我的”并登录 | [pages/login](pages/login/index.js) | 微信授权后取得会员令牌与昵称。 |
 | 打开“参观预约” | [预约接口](pages/api/appointment.js) | 查询当前会员当天的取消次数。未登录时由[请求封装](utils/request.js)处理 401。 |
 
-页面清单见 [app.json](app.json)。本章的后端联调范围为房型、微信登录和预约取消次数，其他页面的业务接口按后续课程进度提供。
+[页面清单](app.json)中还包含订单、账单等页面，当前后端尚未提供对应接口。

@@ -1,25 +1,23 @@
-# 中州养老
+# 中州养老后端
 
-本地开发环境使用若依 3.8.9。后端基于 [RuoYi-Vue v3.8.9](https://github.com/yangzongzhuan/RuoYi-Vue/tree/v3.8.9)，前端使用配套的 Vue 3 源码。护理业务代码统一放在 [zzyl-nursing-platform](zzyl-nursing-platform/)，由 `zzyl-admin` 引入。
+后端基于 [RuoYi-Vue 3.8.9](https://github.com/yangzongzhuan/RuoYi-Vue/tree/v3.8.9) 和 Spring Boot 2.5.15。[护理业务模块](zzyl-nursing-platform/) 提供护理、入住、评估和家属接口，由 `zzyl-admin` 加载。[管理端](../zzyl-vue3/README.md)和[微信小程序](../zzyl-mp-weixin/README.md)与后端目录并列。
 
-后端和前端是两个并列目录。一键启动脚本放在后端，按相对路径找到前端。
+[运行与调试](#本地运行) · [数据库升级](#数据库升级) · [健康评估](#健康评估) · [微信登录](miniapp.md) · [部署](deploy/README.md)
 
-```text
-中洲养老/
-├── zzyl/          Spring Boot 后端、pom.xml、dev.sh、sql/
-└── zzyl-vue3/     Vue 3 前端、package.json、src/、vite.config.js
-```
+## 本地运行
 
-## 在 Mac 上运行
+按照[快速启动](../README.md#快速启动)准备环境。以下命令均在 `zzyl/` 下执行。
 
-先打开 Docker Desktop。双击 [启动中州养老.command](bin/启动中州养老.command) 会启动服务并打开[登录页](http://127.0.0.1:5173/login)。本机初始管理员为 `admin`，使用若依示例数据中的初始密码，验证码填写图片中的计算结果。结束时双击 [停止中州养老.command](bin/停止中州养老.command)，MySQL 数据和上传文件会保留。
+在 macOS 上，打开 Docker Desktop，双击[启动中州养老.command](bin/启动中州养老.command) 即可启动服务并打开[登录页](http://127.0.0.1:5173/login)。结束时双击[停止中州养老.command](bin/停止中州养老.command)，MySQL 数据和上传文件会保留。
 
-也可以在仓库根目录打开终端运行。
+也可以在终端检查当前状态后启动服务。
 
-```bash
-cd zzyl
+```sh
+./dev.sh status
 ./dev.sh start
 ```
+
+初始管理员为 `admin`，请使用若依示例数据中的初始密码，验证码填写图片中的计算结果。登录后可先打开[床位预览](http://127.0.0.1:5173/liveIn/floor)，新库默认提供两层楼、四间房和六张床。
 
 | 命令 | 用途 |
 | --- | --- |
@@ -33,10 +31,10 @@ cd zzyl
 
 ## 在 IDEA 中调试
 
-1. 在 IDEA 中打开本目录 `zzyl`，加载根 [pom.xml](pom.xml) 里的 Maven 项目。项目 SDK 和 Maven 运行时选择 JDK 17。Apple Silicon Mac 上本机 JDK 路径为 `/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home`。
+1. 在 IDEA 中打开本目录 `zzyl`，加载根 [pom.xml](pom.xml) 里的 Maven 项目。项目 SDK 和 Maven 运行时选择 JDK 17。编译目标保持 Java 11。
 2. 如已一键启动，先执行 `./dev.sh stop` 以释放端口，再执行 `./dev.sh infra`。
 3. 运行或调试 [com.zzyl.RuoYiApplication](zzyl-admin/src/main/java/com/zzyl/RuoYiApplication.java)。使用 `zzyl-admin` 的类路径，将工作目录设为根 `pom.xml` 所在目录。这样 Spring 可以读取本机的 `.env`。
-4. 在 IDEA 或 VS Code 中单独打开同级目录 [zzyl-vue3](../zzyl-vue3/)，在前端终端执行 `npm run dev`。首次安装或锁文件变化时先执行 `npm ci`。如果终端位于后端 `zzyl/`，可直接执行 `npm --prefix ../zzyl-vue3 run dev`。打开[管理端](http://127.0.0.1:5173/login)。
+4. 按[管理端开发说明](../zzyl-vue3/README.md#本地开发)在同级目录 `zzyl-vue3/` 启动 Vite，打开[管理端](http://127.0.0.1:5173/login)。
 5. 调试结束后在 IDEA 和终端里停止手动启动的进程，再用 `./dev.sh stop` 停止容器。
 
 ## 连接信息
@@ -57,10 +55,16 @@ cd zzyl
 - `zzyl-admin` 是启动入口，包含控制器和 [Spring 配置](zzyl-admin/src/main/resources/application.yml)。[数据库配置](zzyl-admin/src/main/resources/application-druid.yml) 使用本机独立账号。
 - `zzyl-common` 提供公共类，`zzyl-framework` 负责框架配置与鉴权，`zzyl-system` 提供系统业务和 MyBatis 映射。
 - `zzyl-generator` 提供代码生成，默认生成包为 `com.zzyl.system`，前端模板为 Vue 3 Element Plus。`zzyl-quartz` 提供定时任务。
-- 在后端 `zzyl/` 中执行 `npm --prefix ../zzyl-vue3 run build` 可生成前端产物 `../zzyl-vue3/dist/`，执行 `mvn package` 可生成后端产物 `zzyl-admin/target/zzyl-admin.jar`。
+- 执行 `mvn package` 可生成 `zzyl-admin/target/zzyl-admin.jar`。前端产物见[管理端构建说明](../zzyl-vue3/README.md#构建)。
 - [Compose 配置](compose.yaml) 使用独立的 MySQL 数据卷 `zzyl_mysql-data`。空卷首次启动时会依次导入 [系统表](sql/ry_20240629.sql) 和 [Quartz 表](sql/quartz.sql)。**这两份 SQL 包含删表语句，已有数据的库不要重复导入。**
-- `.env` 首次启动自动生成，已在 Git 中忽略。请保留这份文件与对应的数据卷，勿分享或提交。初始账号和课程版本仅供本机开发。
+- `.env` 首次启动自动生成，已在 Git 中忽略。请保留这份文件与对应的数据卷，勿分享或提交。示例账号仅供本机开发。
 - 控制台日志在 `.local/backend.log` 和 `.local/frontend.log`，应用日志在 `.local/logs/`，上传文件默认保存在 `.local/uploads/`。
+
+## 权限管理
+
+管理端通过角色分配菜单和按钮权限。以删除房型为例，`sys_user_role` 关联用户与角色，`sys_role_menu` 关联角色与菜单，`sys_menu.perms` 提供 `elder:roomType:remove`。登录时系统根据启用的角色加载权限，调用接口时由 `@PreAuthorize` 校验。不同角色的预期结果见[后台权限测试](zzyl-admin/src/test/java/com/zzyl/security/AdminPermissionTest.java)。
+
+小程序使用[独立的安全配置](zzyl-admin/src/main/java/com/zzyl/web/core/config/MemberSecurityConfig.java)。管理端与家属端的令牌不能互用。房型浏览允许匿名访问，查询当天取消次数时后端从登录身份取得会员 ID。详见[微信登录联调](miniapp.md)。
 
 ## 附件与阿里云 OSS
 
@@ -68,23 +72,36 @@ cd zzyl
 
 启用云存储时，在本机 `.env` 设置 `ZZYL_OSS_ENABLED=true`、`ZZYL_OSS_BUCKET`、`ZZYL_OSS_REGION`、`ZZYL_OSS_ENDPOINT`（对应地域的 HTTPS 服务域名）以及 `ZZYL_OSS_ENV`（默认 `dev`）。在启动后端的进程环境中提供 `OSS_ACCESS_KEY_ID` 和 `OSS_ACCESS_KEY_SECRET`，再运行 `./dev.sh restart`。从 IDEA 启动时也要让运行配置能读取这两个环境变量。密钥不要写入源码、前端或可提交的运行配置。
 
-[zzyl-oss](zzyl-oss/) 使用私有对象。对象名形如 `zzyl/dev/nursing-project/2026/12/<随机标识>.png`。业务目录包括 `nursing-project`、`room-type`、`elder-photo`、`identity` 和 `contract`。每个环境要保持桶和前缀稳定。启用 OSS 后仍可访问原有本地附件。云端上传失败会提示错误，不会把失败的路径写入业务数据。
+[zzyl-oss](zzyl-oss/) 使用私有对象。对象名形如 `zzyl/dev/nursing-project/2026/12/<随机标识>.png`。业务目录包括 `nursing-project`、`room-type`、`elder-photo`、`identity`、`contract` 和 `health-report`。每个环境要保持桶和前缀稳定。启用 OSS 后仍可访问原有本地附件。云端上传失败会提示错误，不会把失败的路径写入业务数据。
 
 验证时在护理项目中上传一张测试图片，保存后刷新并重新打开修改弹窗，检查列表和表单都能显示图片。移除表单引用不会自动删除已上传的文件。
 
-## 护理业务数据库
+## 数据库升级
 
-空数据卷由 Compose 自动导入增量脚本。已有数据库在 `zzyl/` 下按顺序执行下列命令，或在 IDEA 的 `zzyl` 数据源中执行对应文件。脚本可重复执行，不会删除业务数据。执行后重启后端并重新登录以刷新菜单和字典。
+**首次启动空库时，Compose 会按顺序执行全部脚本，无需手动导入。** 已有库请先备份，从下表中找出缺少的脚本并按编号执行。系统表和 Quartz 初始化脚本包含删表语句，请勿在已有库中重复执行。
 
-```bash
-docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < sql/03-nursing-project.sql
-docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < sql/04-nursing-project-menu.sql
-docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < sql/05-nursing-plan-level.sql
-docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < sql/06-nursing-plan-level-menu.sql
-docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < sql/07-nursing-dictionaries.sql
+| 顺序 | 脚本 | 升级后检查 |
+| --- | --- | --- |
+| 03–07 | [护理项目](sql/03-nursing-project.sql) · [项目菜单](sql/04-nursing-project-menu.sql) · [计划与等级](sql/05-nursing-plan-level.sql) · [计划与等级菜单](sql/06-nursing-plan-level-menu.sql) · [字典](sql/07-nursing-dictionaries.sql) | “服务管理”下有护理项目、计划、等级三个菜单 |
+| 08–10 | [房间与入住表](sql/08-residence.sql) · [可选示例数据](sql/09-residence-starter.sql) · [在住管理菜单](sql/10-facility-menu.sql) | 可打开房型设置和床位预览 |
+| 11–12 | [入住和费用时间](sql/11-residence-time.sql) · [入住办理菜单](sql/12-check-in-menu.sql) | “入退管理”下有入住办理入口 |
+| 13 | [合同调度任务](sql/13-contract-jobs.sql) | 重启后在定时任务列表查看合同任务 |
+| 14 | [健康评估](sql/14-health-assessment.sql) | 已有 `health_assessment` 表和评估菜单，依赖 12 的父菜单 |
+| 15 | [家属与预约](sql/15-family-member.sql) | 已有 `family_member`、`reservation` 两张表 |
+
+本机开发库可在数据库客户端执行对应文件，或通过 Compose 导入。以下示例为已升级到 13 的开发库添加健康评估，并查询表名和三项菜单权限。
+
+```sh
+./dev.sh infra
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < sql/14-health-assessment.sql
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE" -e "SHOW TABLES LIKE \"health_assessment\"; SELECT perms FROM sys_menu WHERE perms LIKE \"nursing:healthAssessment:%\";"'
 ```
 
-在 MySQL 8.4 上执行后，检查“服务管理”下的三个菜单。项目、计划和等级分别使用 `nursing_project_status`、`nursing_plan_status` 和 `nursing_level_status`，其中 `1` 表示启用，`0` 表示禁用。普通角色需要在角色管理中分配菜单和对应按钮权限。修改记录需要同时有查询和修改权限。路由练习页 [护理安排](http://127.0.0.1:5173/nursing/arrange) 保留直达地址，默认隐藏。
+[容器部署](deploy/README.md)使用独立数据库。升级部署库时参照[部署库导入示例](miniapp.md#数据库准备)选择目标容器。完成升级后重启对应后端并重新登录，刷新菜单和字典。
+
+## 护理业务数据库
+
+在“服务管理”里先添加护理项目，再把项目编排为护理计划，最后为等级绑定计划并设置费用。三个状态字典分别为 `nursing_project_status`、`nursing_plan_status`、`nursing_level_status`，其中 `1` 表示启用，`0` 表示禁用。普通角色修改记录需要同时具备查询和修改权限。[护理安排](http://127.0.0.1:5173/nursing/arrange)为预留页面，默认隐藏。
 
 | 页面 | 数据表 | 验证方法 |
 | --- | --- | --- |
@@ -98,35 +115,57 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 
 ## 房型、床位和入住数据
 
-已有库按编号执行 [08 建表](sql/08-residence.sql) 和可选的 [09 教学示例](sql/09-residence-starter.sql)。首次启动空库会自动执行。房间通过房型 ID 关联价格。入住记录保存当时的床位和等级，费用配置和合同通过入住 ID 关联。床位状态 0 表示空闲，入住记录状态 0 表示在住。
+房间通过房型 ID 关联价格。入住记录保存当时的床位和等级，费用配置和合同通过入住 ID 关联。床位状态 0 表示空闲，入住记录状态 0 表示在住。
 
 09 脚本只在对应的一组表全部为空时插入数据。设施示例包含两层楼、四间房和六张床，护理示例包含两个项目、一份计划和一个等级。不会插入老人、家属、合同或入住记录。已有部分数据时，请在管理端补全对应配置。
 
-已有库接着执行 [10 在住管理菜单](sql/10-facility-menu.sql)，重新登录后进入 [房型设置](http://127.0.0.1:5173/liveIn/houseSet) 和 [床位预览](http://127.0.0.1:5173/liveIn/floor)。先建立启用的房型，再依次添加楼层、房间、床位。停用房型后，空床不再出现在入住选择器里。已有住户仍可在床位预览中查看。
+进入 [房型设置](http://127.0.0.1:5173/liveIn/houseSet) 和 [床位预览](http://127.0.0.1:5173/liveIn/floor)。先建立启用的房型，再依次添加楼层、房间、床位。停用房型后，空床不再出现在入住选择器里。已有住户仍可在床位预览中查看。
 
-已有库执行 [11 入住及费用时间](sql/11-residence-time.sql)，将原先只记录日期的字段扩展到秒。旧值保留为当日零点。新库由 08 直接使用日期时间字段，11 会跳过这些列。
+11 脚本将原先只记录日期的入住及费用字段扩展到秒。旧值保留为当日零点。新库由 08 直接使用日期时间字段，11 会跳过这些列。
 
-执行 [12 入住办理菜单](sql/12-check-in-menu.sql) 并重新登录。在 [入住办理](http://127.0.0.1:5173/enterQuit/checkIn) 可按姓名或完整身份证号查询，列表只显示当前在住记录和脱敏证件号。学习时请使用合成数据和测试附件。配置一个已启用的等级和一张可入住的空床后，即可发起申请。合同编号按 HT、十四位时间、四位秒内序号组成。五张表在同一事务内写入，文件上传在办理前完成。
+在[入住办理](http://127.0.0.1:5173/enterQuit/checkIn)中可按姓名或完整身份证号查询，列表只显示当前在住记录和脱敏证件号。本地验证请使用虚构资料和测试附件。配置一个已启用的等级和一张可入住的空床后，即可发起申请。合同编号按 HT、十四位时间、四位秒内序号组成。五张表在同一事务内写入，文件上传在办理前完成。
 
 普通角色按需分配列表、发起、详情三项权限。详情内含完整个人信息，查看已入住床位的住户详情也需要该权限。签约后可从详情核对本次入住的收费和合同，或在床位预览核对占用状态。
 
-### 从页面跟到数据库
+## 护理项目查询与代码生成
 
 1. 打开 [护理项目](http://127.0.0.1:5173/nursing/project)，输入名称后点击搜索。[页面](../zzyl-vue3/src/views/nursing/project/index.vue) 把名称和页码交给 [listProject](../zzyl-vue3/src/api/nursing/project.js)。Vite 去掉 `/dev-api`，将请求转发给 `GET /nursing/project/list`。
 2. [控制器](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/controller/NursingProjectController.java) 检查 `nursing:project:list` 权限并调用 `startPage()`。服务调用 [MyBatis 映射](zzyl-nursing-platform/src/main/resources/mapper/nursing/NursingProjectMapper.xml)，按名称模糊查询，按排序号和编号排序。
 3. 列表返回 `rows` 和 `total`。点击修改会按编号请求详情，表单从 `data` 读取记录。提交时由后端记录操作人。
 
-代码生成器使用 `com.zzyl.nursing` 包、`nursing` 模块和 Vue 3 Element Plus 模板。护理项目和等级使用单表模板。计划使用主子表模板，先导入 `nursing_project_plan`，再将其设为 `nursing_plan` 的子表，关联字段为 `plan_id`。新库只初始化运行所需的数据，生成器的配置记录可在“系统工具 → 代码生成”中自行导入。再次生成时选择下载压缩包，对比后合入，保留手写校验、关联处理及权限配置。
-
-后端与前端分别保留了上游的 [MIT 许可证](LICENSE) 和 [前端 MIT 许可证](../zzyl-vue3/LICENSE)。
+生成护理业务代码时，选择 `com.zzyl.nursing` 包、`nursing` 模块和 Vue 3 Element Plus 模板。护理项目和等级使用单表模板。计划使用主子表模板，先导入 `nursing_project_plan`，再将其设为 `nursing_plan` 的子表，关联字段为 `plan_id`。新库只初始化运行所需的数据，生成器的配置记录可在“系统工具 → 代码生成”中自行导入。再次生成时选择下载压缩包，对比后合入，保留手写校验、关联处理及权限配置。
 
 ## 合同定时任务
 
-已有库执行 [13 合同调度任务](sql/13-contract-jobs.sql) 一次，再执行 `./dev.sh restart`，若依会在启动时读取任务表。进入 [系统监控 → 定时任务](http://127.0.0.1:5173/monitor/job) 可立即执行并查看调度日志。合同任务按应用时区每天 01:00 触发，禁止并发。只有状态为 0 且当前时间在起止时间内的合同会变为 1，更新人记为 system。重复执行不会重写已生效的合同。
+后端在启动时读取任务表。手动导入 13 脚本后，开发环境需执行 `./dev.sh restart`。进入 [系统监控 → 定时任务](http://127.0.0.1:5173/monitor/job) 可立即执行并查看调度日志。合同任务按应用时区每天 01:00 触发，禁止并发。只有状态为 0 且当前时间在起止时间内的合同会变为 1，更新人记为 system。重复执行不会重写已生效的合同。
 
 护理调度演示默认暂停，可在定时任务页短暂开启，查看五秒一次的日志后再暂停。独立的 Spring Task 示例由启动参数 `--zzyl.demo.spring-task=true` 控制，默认关闭。两项演示只记录日志。
 
-## Redis 练习
+## 健康评估
+
+在“入退管理 → 健康评估”选择“发起评估”。管理员可分别授权列表、详情和发起操作。已有数据库请先核对[评估表与菜单](#数据库升级)。
+
+### 配置百度千帆
+
+在后端 `.env` 或进程环境中设置下列变量。使用默认模型时只需提供 API Key。修改后在开发环境运行 `./dev.sh restart`。请勿将密钥写入前端、小程序或仓库。
+
+| 变量 | 用途 |
+| --- | --- |
+| `ZZYL_QIANFAN_API_KEY` | 千帆 V2 API Key。未配置时仍可启动系统并查看历史评估。 |
+| `ZZYL_QIANFAN_MODEL` | 默认 `ernie-5.5-flash-preview`。可切换到已开通且支持 JSON 输出的模型。Spring 属性 `baidu.qianfan.model` 优先。 |
+| `ZZYL_QIANFAN_BASE_URL` | 默认 `https://qianfan.baidubce.com/v2/`。[客户端](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/health/QianfanClient.java)调用该地址下的 `chat/completions`。 |
+
+如果提示千帆鉴权失败，请核对 API Key 和模型权限。旧配置会覆盖默认值，恢复默认模型时需移除已有的模型覆盖项。
+
+### 上传与复核
+
+1. 使用虚构身份和已脱敏的报告。**模型会收到报告正文。** PDF 必须未加密且可提取文字，大小不超过 10 MB，最多 50 页、32,000 个字符。
+2. 上传后在 15 分钟内发起评估。Redis 中的临时正文绑定上传人、证件号和附件。模型超时或返回格式有误时，可在有效期内重试。
+3. 评估成功后，核对报告摘要、五档风险占比、八大系统评分和异常解读。护理等级和入住建议需要人工复核，系统不会自动办理入住。
+
+评估成功或缓存到期后，系统会清除临时正文。原件仍保存在[本地附件目录或私有 OSS](#附件与阿里云-oss)。
+
+## Redis 集成测试
 
 执行 `./dev.sh infra` 后，Redis 在本机 16380 端口提供服务。应用使用 DB 0。下面的 [RedisTest](zzyl-admin/src/test/java/com/zzyl/redis/RedisTest.java) 单独装配 Spring Data Redis 和若依 RedisCache，连接 DB 9。用例只操作本次随机前缀下的键，每个用例结束后清理。默认构建跳过需要运行 Redis 的测试。
 
@@ -141,7 +180,7 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 )
 ```
 
-分别验证字符串与条件写入、哈希字段、列表顺序、集合交并、有序集合分值和键的过期与删除。要手动练习可用 `docker compose exec redis redis-cli -n 9`，用 `SCAN 0 MATCH zzyl:exercise:*` 分批查看练习键。保留业务库和其他项目的数据。
+分别验证字符串与条件写入、哈希字段、列表顺序、集合交并、有序集合分值和键的过期与删除。测试运行期间可通过 `docker compose exec redis redis-cli -n 9 --scan --pattern 'zzyl:exercise:*'` 查看测试键。
 
 ## 入住选项缓存
 

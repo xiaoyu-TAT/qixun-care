@@ -1,6 +1,6 @@
-# 第十章 · 自动化部署
+# 容器部署与 Jenkins 流水线
 
-这套命令在一台受信任的机器上构建并运行演示环境。准备 JDK 17、Maven、Node.js、npm、Bash、tar、curl、OpenSSL 和 Docker Compose 2.24.4 或更新版本。启动 Docker，进入仓库的 `zzyl/` 目录。以下命令均从这里运行。
+在受信任的单机环境中使用 Docker Compose 部署后端和管理端，由 Nginx 提供统一入口。准备 JDK 17、Maven、Node.js、npm、Bash、tar、curl、OpenSSL 和 Docker Compose 2.24.4 或更新版本。启动 Docker，进入仓库的 `zzyl/` 目录。以下命令均从这里运行。
 
 ## 本机一键部署
 
@@ -26,7 +26,13 @@
 | `verify`、`status`、`stop` | 分别执行访问检查、查看容器状态、停止并保留数据 |
 | `all` 或省略 | 依次检查配置、构建、制作镜像、启动和验证 |
 
-项目名固定为 `zzyl-deploy`，与本机开发项目 `zzyl` 的网络和数据卷分离。MySQL 仅在空卷执行基础配置中的初始化 SQL。升级已有部署库时按[项目说明](../../README.md)应用缺少的增量 SQL，勿重放初始化。Redis、附件和日志也使用命名卷。可选的 [ELK 日志排障](logging/README.md)仅读取日志卷。
+项目名固定为 `zzyl-deploy`，与本机开发项目 `zzyl` 的网络和数据卷分离。MySQL 仅在空卷执行基础配置中的初始化 SQL。升级已有部署库时按[数据库升级说明](../README.md#数据库升级)应用缺少的增量 SQL，勿重放初始化。Redis、附件和日志也使用命名卷。可选的 [ELK 日志排障](logging/README.md)仅读取日志卷。
+
+## Java 编码规约检查
+
+运行 `./bin/check-java.sh`，使用阿里 P3C 检查各模块源码。首次执行时脚本从 Maven Central 下载工具并校验摘要，随后将报告写入 `target/p3c.xml`。也可以在 IDEA 中使用 Alibaba Java Coding Guidelines 插件。
+
+规约告警供人工复核，不会阻止打包。如果 PMD 提示数据流迭代超限，请单独检查对应方法。脚本返回非零状态时，先确认工具下载、校验和扫描是否完整。
 
 ## Jenkins 流水线
 
