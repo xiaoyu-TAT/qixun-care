@@ -3,7 +3,7 @@
     <div class="left-board">
       <div class="logo-wrapper">
         <div class="logo">
-          <img :src="logo" alt="logo"> Form Generator
+          <img :src="logo" alt=""> 栖巡表单构建
         </div>
       </div>
       <el-scrollbar class="left-scrollbar">
@@ -100,7 +100,7 @@
 import draggable from "vuedraggable/dist/vuedraggable.common"
 import ClipboardJS from 'clipboard'
 import beautifier from 'js-beautify'
-import logo from '@/assets/logo/logo.png'
+import logo from '@/assets/logo/qixun.svg'
 import { inputComponents, selectComponents, layoutComponents, formConf as formConfData } from '@/utils/generator/config'
 import { beautifierConf } from '@/utils/index'
 import drawingDefalut from '@/utils/generator/drawingDefalut'
@@ -347,7 +347,7 @@ $lighterBlue: #409EFF;
         left: 12px;
         top: 6px;
         line-height: 30px;
-        color: #00afff;
+        color: var(--el-color-primary);
         font-weight: 600;
         font-size: 17px;
         white-space: nowrap;

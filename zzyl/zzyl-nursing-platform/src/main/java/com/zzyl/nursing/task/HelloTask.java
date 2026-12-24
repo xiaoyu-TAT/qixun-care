@@ -12,6 +12,6 @@ public class HelloTask
 
     public void myTask()
     {
-        log.info("HelloTask 演示任务执行成功");
+        log.info("护理调度心跳正常");
     }
 }

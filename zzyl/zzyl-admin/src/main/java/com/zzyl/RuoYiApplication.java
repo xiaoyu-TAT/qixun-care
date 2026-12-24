@@ -17,6 +17,6 @@ public class RuoYiApplication
     {
         // System.setProperty("spring.devtools.restart.enabled", "false");
         SpringApplication.run(RuoYiApplication.class, args);
-        System.out.println("中州养老启动成功");
+        System.out.println("栖巡照护管理平台启动成功");
     }
 }

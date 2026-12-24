@@ -1,4 +1,4 @@
-# 中州养老后端
+# 栖巡照护管理平台后端
 
 后端基于 [RuoYi-Vue 3.8.9](https://github.com/yangzongzhuan/RuoYi-Vue/tree/v3.8.9) 和 Spring Boot 2.5.15。[护理业务模块](zzyl-nursing-platform/) 提供护理、入住、评估和家属接口，由 `zzyl-admin` 加载。[管理端](../zzyl-vue3/README.md)和[微信小程序](../zzyl-mp-weixin/README.md)与后端目录并列。
 
@@ -8,7 +8,7 @@
 
 按照[快速启动](../README.md#快速启动)准备环境。以下命令均在 `zzyl/` 下执行。
 
-在 macOS 上，打开 Docker Desktop，双击[启动中州养老.command](bin/启动中州养老.command) 即可启动服务并打开[登录页](http://127.0.0.1:5173/login)。结束时双击[停止中州养老.command](bin/停止中州养老.command)，MySQL 数据和上传文件会保留。
+在 macOS 上，打开 Docker Desktop，双击[启动栖巡.command](bin/启动栖巡.command) 即可启动服务并打开[登录页](http://127.0.0.1:5173/login)。结束时双击[停止栖巡.command](bin/停止栖巡.command)，MySQL 数据和上传文件会保留。
 
 也可以在终端检查当前状态后启动服务。
 
@@ -74,7 +74,7 @@
 
 管理端通过角色分配菜单和按钮权限。以删除房型为例，`sys_user_role` 关联用户与角色，`sys_role_menu` 关联角色与菜单，`sys_menu.perms` 提供 `elder:roomType:remove`。登录时系统根据启用的角色加载权限，调用接口时由 `@PreAuthorize` 校验。不同角色的预期结果见[后台权限测试](zzyl-admin/src/test/java/com/zzyl/security/AdminPermissionTest.java)。
 
-小程序使用[独立的安全配置](zzyl-admin/src/main/java/com/zzyl/web/core/config/MemberSecurityConfig.java)。管理端与家属端的令牌不能互用。房型浏览允许匿名访问，查询当天取消次数时后端从登录身份取得会员 ID。详见[微信登录联调](miniapp.md)。
+小程序使用[独立的安全配置](zzyl-admin/src/main/java/com/zzyl/web/core/config/MemberSecurityConfig.java)。管理端与家属端的令牌不能互用。房型浏览允许匿名访问，查询当天取消次数时后端从登录身份取得会员 ID。详见[微信登录配置](miniapp.md)。
 
 ## 附件与阿里云 OSS
 
@@ -84,11 +84,11 @@
 
 [zzyl-oss](zzyl-oss/) 使用私有对象。对象名形如 `zzyl/dev/nursing-project/2026/12/<随机标识>.png`。业务目录包括 `nursing-project`、`room-type`、`elder-photo`、`identity`、`invoice`、`contract` 和 `health-report`。每个环境要保持桶和前缀稳定。启用 OSS 后仍可访问原有本地附件。云端上传失败会提示错误，不会把失败的路径写入业务数据。
 
-验证时在护理项目中上传一张测试图片，保存后刷新并重新打开修改弹窗，检查列表和表单都能显示图片。移除表单引用不会自动删除已上传的文件。
+验证时在护理项目中上传一张护理项目配图，保存后刷新并重新打开修改弹窗，检查列表和表单都能显示图片。移除表单引用不会自动删除已上传的文件。
 
 ## 数据库升级
 
-**首次启动空库时，Compose 会依次执行挂载的初始化脚本至 20。** 已有库请先备份，从下表中找出缺少的脚本并按编号执行。系统表和 Quartz 初始化脚本包含删表语句，请勿在已有库中重复执行。
+**首次启动空库时，Compose 会按顺序执行 01 至 20 及 24 号脚本。** 已有库请先备份，从下表中找出缺少的脚本并按编号执行。系统表和 Quartz 初始化脚本包含删表语句，请勿在已有库中重复执行。
 
 | 顺序 | 脚本 | 升级后检查 |
 | --- | --- | --- |
@@ -102,6 +102,7 @@
 | 21 | [家属手机号允许为空](sql/21-member-phone-optional.sql) | 仅旧版家属表需要，按[会员升级说明](miniapp.md#数据库准备)核对 `family_member.phone` 允许为空 |
 | 22 | [本机房型与服务目录](sql/22-care-catalog.sql) | 可选，在 09 之后按[本机图片导入](#本机图片导入)执行，需要本机素材 |
 | 23 | [入住发票引用](sql/23-check-in-invoice.sql) | 旧库在启动新后端前执行，检查 `check_in_config.invoice_image` 允许为空。新库已包含在 08 中，不依赖 22 |
+| 24 | [栖巡机构资料](sql/24-qixun-display.sql) | 旧库可选。备份后执行，核对机构、岗位、公告及护理调度心跳名称。按原始值匹配，更新未修改的默认账号显示名和备注，保留自定义内容，不变更登录名、权限、任务状态或入住记录。新库无需手动执行 |
 
 本机开发库可在数据库客户端执行对应文件，或通过 Compose 导入。以下示例为已升级到 13 的开发库添加健康评估，并查询表名和三项菜单权限。
 
@@ -125,7 +126,7 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 
 同一计划里的项目只选一次，多次执行用频次和执行时间表示。修改计划时，省略 `projectPlans` 会保留关联，传入空数组会清空关联。旧客户端仍可传 `nursingProjectPlanList`。删除已绑定的数据前，先修改或删除对应等级，再解除计划中的项目关联。删除计划会同时删除它的明细，保留项目本身。
 
-执行 `mvn -pl zzyl-nursing-platform -am test` 可单独验证护理模块。角色权限、事务回滚、图片存储和 Excel 下载需在运行环境中联调。
+执行 `mvn -pl zzyl-nursing-platform -am test` 可单独验证护理模块。角色权限、事务回滚、图片存储和 Excel 下载需在运行环境中验证。
 
 ## 房型、床位和入住数据
 
@@ -137,7 +138,7 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 
 11 脚本将原先只记录日期的入住及费用字段扩展到秒。旧值保留为当日零点。新库由 08 直接使用日期时间字段，11 会跳过这些列。
 
-在[入住办理](http://127.0.0.1:5173/enterQuit/checkIn)中可按姓名或完整身份证号查询，列表只显示当前在住记录和脱敏证件号。本地验证请使用虚构资料和测试附件。配置一个已启用的等级和一张可入住的空床后，即可发起申请。合同编号按 HT、十四位时间、四位秒内序号组成。五张表在同一事务内写入，文件上传在办理前完成。
+在[入住办理](http://127.0.0.1:5173/enterQuit/checkIn)中可按姓名或完整身份证号查询，列表只显示当前在住记录和脱敏证件号。本地验证请使用脱敏资料和不含个人信息的附件。配置一个已启用的等级和一张可入住的空床后，即可发起申请。合同编号按 HT、十四位时间、四位秒内序号组成。五张表在同一事务内写入，文件上传在办理前完成。
 
 普通角色按需分配列表、发起、详情三项权限。只有具备详情权限时，列表才会查询老人头像。详情内含完整个人信息，查看已入住床位的住户详情也需要该权限。签约后可从详情核对本次入住的收费和合同，或在床位预览核对占用状态。
 
@@ -185,7 +186,7 @@ python3 bin/prepare-care.py --check-in .local/check-in.txt > .local/check-in.sql
 
 后端在启动时读取任务表。手动导入 13 脚本后，开发环境需执行 `./dev.sh restart`。进入 [系统监控 → 定时任务](http://127.0.0.1:5173/monitor/job) 可立即执行并查看调度日志。合同任务按应用时区每天 01:00 触发，禁止并发。只有状态为 0 且当前时间在起止时间内的合同会变为 1，更新人记为 system。重复执行不会重写已生效的合同。
 
-护理调度演示默认暂停，可在定时任务页短暂开启，查看五秒一次的日志后再暂停。独立的 Spring Task 示例由启动参数 `--zzyl.demo.spring-task=true` 控制，默认关闭。两项演示只记录日志。
+“护理调度心跳”默认暂停。开启后每五秒记录一次日志，可在定时任务页查看运行情况。独立的 Spring Task 由启动参数 `--zzyl.demo.spring-task=true` 控制，默认关闭。两者均不修改业务记录。
 
 ## 健康评估
 

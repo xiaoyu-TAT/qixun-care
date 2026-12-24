@@ -78,6 +78,12 @@
       display: inline-block !important;
     }
 
+    .theme-dark .el-menu-item.is-active {
+      color: #f1fffa;
+      background-color: #1b6159;
+      box-shadow: inset 3px 0 #efb55d;
+    }
+
     // menu hover
     .sub-menu-title-noDropdown,
     .el-sub-menu__title {

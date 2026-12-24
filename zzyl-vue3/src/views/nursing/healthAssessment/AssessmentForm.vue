@@ -20,7 +20,7 @@
           <span>{{ file ? '点击更换报告' : '单个文件不超过 10 MB，须含可提取的文字' }}</span>
         </el-upload>
       </el-form-item>
-      <p>本环境仅供教学，请使用脱敏资料，勿录入真实身份信息。系统会保存报告，并将提取的文字发送至百度千帆。评估结果须由专业人员复核。</p>
+      <p>请使用脱敏资料，勿录入真实身份信息。系统会保存报告，并将提取的文字发送至百度千帆。评估结果须由专业人员复核。</p>
       <el-checkbox v-model="confirmed" :disabled="!file">已确认报告脱敏，同意上传并发送评估</el-checkbox>
       <el-alert v-if="failed" type="warning" :closable="false" show-icon
         title="请先核对评估列表，避免重复提交。如报告已过期，请重新选择文件。" />

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>栖巡</title>
+  <rect width="64" height="64" rx="18" fill="#08695F"/>
+  <path fill="#FBFFF8" d="M52 26 C56 40 46 53 31 53 C19 53 10 44 10 32 C10 19 20 10 33 11 C37 11 37 18 33 18 C24 17 17 23 17 32 C17 40 23 46 31 46 C41 46 48 37 45 28 C44 23 51 22 52 26 Z"/>
+  <circle cx="45" cy="15" r="6" fill="#FFC268"/>
+  <path d="M29 32c11-2 22 5 24 20-12 0-21-8-24-20Z" fill="#A8E5C5"/>
+</svg>

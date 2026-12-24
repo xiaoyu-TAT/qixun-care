@@ -25,16 +25,17 @@ create table sys_dept (
 -- ----------------------------
 -- 初始化-部门表数据
 -- ----------------------------
-insert into sys_dept values(100,  0,   '0',          '中州养老',   0, '若依', '15888888888', 'ry@qq.com', '0', '0', 'admin', sysdate(), '', null);
-insert into sys_dept values(101,  100, '0,100',      '深圳总公司', 1, '若依', '15888888888', 'ry@qq.com', '0', '0', 'admin', sysdate(), '', null);
-insert into sys_dept values(102,  100, '0,100',      '长沙分公司', 2, '若依', '15888888888', 'ry@qq.com', '0', '0', 'admin', sysdate(), '', null);
-insert into sys_dept values(103,  101, '0,100,101',  '研发部门',   1, '若依', '15888888888', 'ry@qq.com', '0', '0', 'admin', sysdate(), '', null);
-insert into sys_dept values(104,  101, '0,100,101',  '市场部门',   2, '若依', '15888888888', 'ry@qq.com', '0', '0', 'admin', sysdate(), '', null);
-insert into sys_dept values(105,  101, '0,100,101',  '测试部门',   3, '若依', '15888888888', 'ry@qq.com', '0', '0', 'admin', sysdate(), '', null);
-insert into sys_dept values(106,  101, '0,100,101',  '财务部门',   4, '若依', '15888888888', 'ry@qq.com', '0', '0', 'admin', sysdate(), '', null);
-insert into sys_dept values(107,  101, '0,100,101',  '运维部门',   5, '若依', '15888888888', 'ry@qq.com', '0', '0', 'admin', sysdate(), '', null);
-insert into sys_dept values(108,  102, '0,100,102',  '市场部门',   1, '若依', '15888888888', 'ry@qq.com', '0', '0', 'admin', sysdate(), '', null);
-insert into sys_dept values(109,  102, '0,100,102',  '财务部门',   2, '若依', '15888888888', 'ry@qq.com', '0', '0', 'admin', sysdate(), '', null);
+insert into sys_dept (dept_id, parent_id, ancestors, dept_name, order_num, create_by, create_time) values
+(100,   0, '0',         '栖巡照护',       0, 'admin', sysdate()),
+(101, 100, '0,100',     '北京院区',       1, 'admin', sysdate()),
+(102, 100, '0,100',     '社区养老中心',   2, 'admin', sysdate()),
+(103, 101, '0,100,101', '综合办公室',     1, 'admin', sysdate()),
+(104, 101, '0,100,101', '接待与入住服务部', 2, 'admin', sysdate()),
+(105, 101, '0,100,101', '护理部',         3, 'admin', sysdate()),
+(106, 101, '0,100,101', '财务结算室',     4, 'admin', sysdate()),
+(107, 101, '0,100,101', '设施保障部',     5, 'admin', sysdate()),
+(108, 102, '0,100,102', '居家服务组',     1, 'admin', sysdate()),
+(109, 102, '0,100,102', '社区综合服务组', 2, 'admin', sysdate());
 
 
 -- ----------------------------
@@ -93,10 +94,10 @@ create table sys_post
 -- ----------------------------
 -- 初始化-岗位信息表数据
 -- ----------------------------
-insert into sys_post values(1, 'ceo',  '董事长',    1, '0', 'admin', sysdate(), '', null, '');
-insert into sys_post values(2, 'se',   '项目经理',  2, '0', 'admin', sysdate(), '', null, '');
-insert into sys_post values(3, 'hr',   '人力资源',  3, '0', 'admin', sysdate(), '', null, '');
-insert into sys_post values(4, 'user', '普通员工',  4, '0', 'admin', sysdate(), '', null, '');
+insert into sys_post values(1, 'ceo',  '院长',    1, '0', 'admin', sysdate(), '', null, '');
+insert into sys_post values(2, 'se',   '护理主管',  2, '0', 'admin', sysdate(), '', null, '');
+insert into sys_post values(3, 'hr',   '人事专员',  3, '0', 'admin', sysdate(), '', null, '');
+insert into sys_post values(4, 'user', '护理员',  4, '0', 'admin', sysdate(), '', null, '');
 
 
 -- ----------------------------
@@ -638,8 +639,8 @@ create table sys_notice (
 -- ----------------------------
 -- 初始化-公告信息表数据
 -- ----------------------------
-insert into sys_notice values('1', '温馨提醒：2018-07-01 若依新版本发布啦', '2', '新版本内容', '0', 'admin', sysdate(), '', null, '管理员');
-insert into sys_notice values('2', '维护通知：2018-07-01 若依系统凌晨维护', '1', '维护内容',   '0', 'admin', sysdate(), '', null, '管理员');
+insert into sys_notice values('1', '家属来院探访须知', '2', '接待时间为每日 08:00 至 18:00。家属到院后请先在一层接待处登记，午休时段请保持安静。', '0', 'admin', sysdate(), '', null, '管理员');
+insert into sys_notice values('2', '交接班时请核对床位设备状态', '1', '交班前请核对本楼层的在住床位、设备最近上报时间和待处理报警，在交班记录中注明需跟进的事项。',   '0', 'admin', sysdate(), '', null, '管理员');
 
 
 -- ----------------------------

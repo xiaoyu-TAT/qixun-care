@@ -1,4 +1,4 @@
-# Zhongzhou Elder Care contributor guide
+# Qixun Care contributor guide
 
 These instructions apply across the [workspace](../AGENTS.md), including the [administration site](../zzyl-vue3/AGENTS.md) and [WeChat mini program](../zzyl-mp-weixin/AGENTS.md). Paths and commands here are relative to the backend [pom.xml](pom.xml) unless stated otherwise. See the [setup guide](README.md) and [frontend guide](../zzyl-vue3/README.md) for local configuration.
 

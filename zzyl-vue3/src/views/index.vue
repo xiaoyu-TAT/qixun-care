@@ -3,7 +3,7 @@
     <header class="welcome">
       <div>
         <h1>{{ userStore.nickName || userStore.name }}，欢迎回来</h1>
-        <p>{{ title }} · {{ today }}</p>
+        <p>{{ title }}<span>{{ today }}</span></p>
       </div>
       <router-link to="/user/profile" class="profile">
         <el-avatar :src="userStore.avatar" :size="36" />
@@ -38,6 +38,8 @@ const businessLinks = [
 ]
 const links = [
   ...businessLinks,
+  { to: '/enterQuit/healthAssessment', label: '健康评估', icon: 'clipboard', permission: 'nursing:healthAssessment:list' },
+  { to: '/iot/alertData', label: '报警记录', icon: 'message', permission: 'nursing:alertData:list' },
   { to: '/liveIn/houseSet', label: '房型设置', icon: 'component', permission: 'elder:roomType:list' },
   { to: '/system/user', label: '用户管理', icon: 'peoples', permission: 'system:user:list' },
   { to: '/monitor/server', label: '服务监控', icon: 'server', permission: 'monitor:server:list' },
@@ -49,14 +51,21 @@ const canView = computed(() => checkPermi(businessLinks.map(link => link.permiss
 
 <style scoped>
 .home { background: var(--el-fill-color-extra-light); color: var(--el-text-color-primary); min-height: calc(100vh - 85px); }
+html:not(.dark) .home { background: #f4f8f7; color: #153f3c; }
 .welcome, .profile, .shortcuts, .shortcuts a { display: flex; align-items: center; }
 .welcome { justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 4px 2px 18px; }
-.welcome h1 { font-size: 22px; margin: 0 0 8px; font-weight: 600; }
+.welcome > div { min-width: 0; overflow-wrap: anywhere; }
+.welcome p span { display: inline-block; margin-left: 14px; padding-left: 14px; border-left: 1px solid var(--el-border-color); }
+.welcome h1 { font-size: 23px; margin: 0 0 10px; font-weight: 600; }
 .welcome p { color: var(--el-text-color-regular); margin: 0; font-size: 14px; }
 .profile { gap: 8px; font-size: 14px; }
 .shortcuts { flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
 .shortcuts:empty { display: none; }
-.shortcuts a { padding: 10px 14px; border-radius: 8px; gap: 7px; font-size: 14px; background: var(--el-bg-color); border: 1px solid var(--el-border-color-lighter); }
+.shortcuts a { padding: 10px 12px; border-radius: 8px; gap: 7px; font-size: 14px; background: var(--el-bg-color); border: 1px solid var(--el-border-color-lighter); }
 .shortcuts a .svg-icon, .profile:hover { color: var(--el-color-primary); }
 .shortcuts a:hover { border-color: var(--el-color-primary); color: var(--el-color-primary); }
+@media (max-width: 560px) {
+  .welcome p span { display: block; border: 0; margin: 5px 0 0; padding: 0; }
+  .shortcuts a { padding: 9px 10px; }
+}
 </style>

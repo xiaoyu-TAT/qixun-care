@@ -1,16 +1,6 @@
 import { defineConfig, loadEnv } from 'vite'
-import { existsSync } from 'node:fs'
 import path from 'path'
 import createVitePlugins from './vite/plugins'
-
-// 只引用指定的两张图片，素材目录不作为静态资源目录发布。
-function brandAsset(filenames, fallback) {
-  for (const filename of filenames) {
-    const local = path.resolve(__dirname, '../Picture/08_UI资料', filename)
-    if (existsSync(local)) return local
-  }
-  return path.resolve(__dirname, fallback)
-}
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode, command }) => {
@@ -22,8 +12,6 @@ export default defineConfig(({ mode, command }) => {
     resolve: {
       // https://cn.vitejs.dev/config/#resolve-alias
       alias: {
-        '@care-logo': brandAsset(['favicon.ico', 'favicon.png'], 'src/assets/logo/logo.png'),
-        '@care-background': brandAsset(['background-login.jpg'], 'src/assets/images/login-background.jpg'),
         // 设置路径
         '~': path.resolve(__dirname, './'),
         // 设置别名

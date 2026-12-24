@@ -1,10 +1,10 @@
-# Zhongzhou Elder Care workspace
+# Qixun Care workspace
 
 Read the [shared contributor guide](zzyl/AGENTS.md) before working in any module. It covers course exercises, Git, local services, data protection, and verification. Follow the more specific guide for the files you change. Communicate in Chinese, keep these guides in English, and use Chinese for user-facing text and code comments.
 
 ## Project structure
 
-Keep the three projects as siblings. Preserve the workspace name `中洲养老` and the site title `中州养老` in `zzyl-vue3/.env.development`.
+Keep the three projects as siblings. The product is **栖巡** (Qixun Care). Use `栖巡照护管理平台` for the administration site in development, staging, and production, and `栖巡家属端` for the WeChat mini program. The workspace folder can have any name. Keep display names independent of the `zzyl` module names, package names, database, and deployment settings.
 
 | Directory | Responsibility | How to work here |
 | --- | --- | --- |

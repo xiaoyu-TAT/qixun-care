@@ -4,7 +4,7 @@
       <el-select v-model="active" style="width: 162px" placeholder="请选择楼层" @change="changeFloor">
         <el-option v-for="item in floors" :key="item.id" :label="item.name" :value="item.id" />
       </el-select>
-      <span v-if="floor">已接入 {{ rooms.length }} 间房 · {{ monitoredBeds }} 张床</span>
+      <span v-if="floor" class="totals">已接入 <b>{{ rooms.length }}</b> 间房 · <b>{{ monitoredBeds }}</b> 张床</span>
       <span class="updated" v-if="updated">更新于 {{ updated }}</span>
       <el-button icon="Refresh" @click="load(true)">刷新</el-button>
     </header>
@@ -110,18 +110,26 @@ onBeforeUnmount(stop)
 <style scoped>
 .smart { min-height: 220px; }
 .controls, .room-head, .smart-bed header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.controls { color: #62727b; margin-bottom: 18px; font-size: 14px; }
+.controls { color: var(--el-text-color-regular); margin-bottom: 18px; font-size: 14px; }
+.totals b { font-size: 17px; color: var(--el-color-primary); }
 .updated { margin-left: auto; font-size: 13px; }
 .room-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr)); align-items: start; gap: 18px; }
-.smart-room { border: 1px solid var(--el-border-color); border-radius: 10px; overflow: hidden; }
-.room-head { padding: 15px 18px; background: #eff8f6; justify-content: space-between; }
+.smart-room { border: 1px solid var(--el-border-color-light); border-radius: 14px; background: var(--el-bg-color); overflow: hidden; }
+.room-head { padding: 15px 18px; background: #e8f5ee; justify-content: space-between; }
 .room-head h3 { margin: 0; color: #12594e; font-size: 19px; }
 .room-head span, .smart-bed small, .room-head small { color: #61757e; font-size: 13px; font-weight: 400; }
 .room-head small { margin-left: 5px; }
-.smart-bed { border-top: 1px solid #e1e9ea; }
+.smart-bed { border-top: 1px solid var(--el-border-color-light); }
 .smart-room.abnormal { border-color: var(--el-color-danger); }
 .smart-room.abnormal .room-head, .smart-bed.abnormal > header { background: var(--el-color-danger-light-9); }
 .smart-bed header { padding: 14px 18px 7px; }
 .smart-bed header span { font-size: 14px; }
 .smart-bed small { margin-left: auto; }
+.smart-room.abnormal .room-head h3 { color: var(--el-color-danger-dark-2); }
+html.dark .room-head { background: var(--el-fill-color); }
+html.dark .room-head h3, html.dark .room-head small, html.dark .room-head span,
+html.dark .smart-bed small { color: var(--el-text-color-regular); }
+@media (max-width: 560px) {
+  .controls .updated { margin-left: 0; margin-right: auto; }
+}
 </style>

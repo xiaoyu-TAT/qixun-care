@@ -36,7 +36,9 @@
   top: 0;
   left: 0;
   width: 100%;
-  height: 542rpx;
+  height: 510rpx;
+  background: linear-gradient(145deg, #10524d, #218b76);
+  border-radius: 0 0 45% 45%;
   pointer-events: none;
 }
 .myPage .box.data-v-f97bc692 {
