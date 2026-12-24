@@ -3,7 +3,7 @@
 /*每个页面公共css */
 /* 水平间距 */
 :root {
---essential-color-red:#FE6A3D;
+--essential-color-red:#08756B;
 	--assist-color-green:#1DC779;
 	--assist-color-orange:#FFB302;
 	--assist-color-error:#F56C6C;
@@ -3137,7 +3137,7 @@ radio {
   justify-content: flex-end;
 }
 .operateTip {
-  background-image: linear-gradient(45deg, var(--essential-color-red) 27%, #ffb88d 100%);
+  background-image: linear-gradient(45deg, var(--essential-color-red) 27%, #389689 100%);
   padding: 40rpx;
   line-height: 40rpx;
   color: var(--neutral-color-white);
@@ -3422,7 +3422,9 @@ radio {
   border-radius: 20rpx;
 }
 page {
-  background: #f4f3f7;
+  /* 编译页面沿用原主色变量，异常状态保留独立的错误色。 */
+  --essential-color-red: #08756b;
+  background: #f4f8f7;
   color: #151515;
 }
 .example-info {

@@ -1,7 +1,7 @@
 /* 水平间距 */
 /* 水平间距 */
 .data-v-d08ef7d4:root {
---essential-color-red:#FE6A3D;
+--essential-color-red:#08756B;
 	--assist-color-green:#1DC779;
 	--assist-color-orange:#FFB302;
 	--assist-color-error:#F56C6C;
@@ -27,8 +27,8 @@
 	--font-size-10:20rpx;
 }
 .loginBox.data-v-d08ef7d4 {
-  background-color: white;
-  height: 100vh;
+  background: linear-gradient(180deg, #e4f4ec, #fff 55%);
+  min-height: 100vh;
 }
 .loginBox.data-v-d08ef7d4 .uni-popup__wrapper {
   height: 500rpx;
@@ -38,18 +38,21 @@
 }
 .loginBox .logo-box.data-v-d08ef7d4 {
   text-align: center;
-  padding-top: 220rpx;
+  padding-top: 180rpx;
+  flex-direction: column;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .loginBox .logo-box image.data-v-d08ef7d4 {
-  width: 174rpx;
-  height: 168rpx;
+  width: 140rpx;
+  height: 140rpx;
 }
 .loginBox .logo-box .title.data-v-d08ef7d4 {
-  font-size: 32rpx;
-  color: #20232a;
+  margin-top: 28rpx;
+  letter-spacing: 3rpx;
+  font-size: 40rpx;
+  color: #104b44;
   font-weight: bold;
 }
 .loginBox .open-dialog.data-v-d08ef7d4 {
@@ -61,7 +64,7 @@
   line-height: 88rpx;
   width: 80%;
   font-size: 28rpx;
-  margin: 220rpx auto 0;
+  margin: 140rpx auto 0;
 }
 .loginBox uni-popup .header.data-v-d08ef7d4 {
   display: flex;
