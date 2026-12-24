@@ -114,10 +114,10 @@ start() {
   fi
   wait_for frontend "$vite" "$ui/login"
   if ! curl --noproxy '*' -fsS --max-time 10 "$ui/dev-api/captchaImage" | grep -E '"code" *: *200' >/dev/null; then
-    echo '接口联调失败，请查看 .local/ 下的日志。' >&2
+    echo '验证码接口未就绪，请查看 .local/ 下的日志。' >&2
     return 1
   fi
-  printf '\n中州养老已启动\n登录页  %s/login\n后端    %s/\n' "$ui" "$api"
+  printf '\n栖巡照护管理平台已启动\n登录页  %s/login\n后端    %s/\n' "$ui" "$api"
 }
 
 case "${1:-start}" in

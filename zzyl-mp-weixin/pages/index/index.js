@@ -57,7 +57,7 @@ const _sfc_main = {
     return (_ctx, _cache) => {
       return {
         a: common_vendor.p({
-          title: "中州养老",
+          title: "栖巡家属端",
           isShowBack: false
         }),
         b: common_vendor.o(($event) => handlePhone()),

@@ -1,4 +1,4 @@
-# Zhongzhou Elder Care WeChat mini program
+# Qixun Care WeChat mini program
 
 Follow the [workspace rules](../AGENTS.md) and [shared contributor guide](../zzyl/AGENTS.md). This directory contains the compiled WeChat project. The original uni-app Vue source is absent. Maintain the checked-in JavaScript, WXML, WXSS, and JSON directly. Keep page registration in [app.json](app.json) aligned with page paths.
 

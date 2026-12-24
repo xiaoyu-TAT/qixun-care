@@ -8,7 +8,7 @@
         <version>3.8.9</version>
     </parent>
     <artifactId>zzyl-oss</artifactId>
-    <description>中州养老附件存储</description>
+    <description>栖巡附件存储</description>
 
     <dependencies>
         <dependency>

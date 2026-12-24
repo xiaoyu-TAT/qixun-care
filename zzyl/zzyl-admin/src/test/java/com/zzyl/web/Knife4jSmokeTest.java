@@ -42,7 +42,7 @@ import com.zzyl.web.core.config.SwaggerConfig;
 /** 仅加载文档和护理控制器，使用独立配置名避开本机 application.yml 和 .env。 */
 @SpringBootTest(classes = Knife4jSmokeTest.DocumentationOnly.class,
     webEnvironment = SpringBootTest.WebEnvironment.MOCK,
-    properties = { "spring.config.name=zzyl-knife4j-test", "ruoyi.name=中州养老", "ruoyi.version=3.8.9",
+    properties = { "spring.config.name=zzyl-knife4j-test", "ruoyi.name=栖巡照护管理平台", "ruoyi.version=3.8.9",
         "swagger.enabled=true", "swagger.pathMapping=/dev-api", "knife4j.enable=true" })
 @AutoConfigureMockMvc
 @MockBean({ DashboardService.class, FacilityService.class, ICheckInService.class, IHealthAssessmentService.class,
@@ -79,6 +79,7 @@ class Knife4jSmokeTest
     {
         JsonNode api = readJson("/v3/api-docs");
         assertTrue(api.path("openapi").asText().startsWith("3."));
+        assertEquals("栖巡照护管理平台接口文档", api.at("/info/title").asText());
         JsonNode paths = api.path("paths");
         assertTrue(paths.has("/nursing/project/list"));
         JsonNode proxied = json.readTree(mvc.perform(get("/v3/api-docs").header("X-Forwarded-Prefix", "/dev-api"))

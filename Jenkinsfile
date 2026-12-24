@@ -65,7 +65,7 @@ pipeline {
             script {
                 if (env.ZZYL_FAILURE_EMAIL?.trim()) {
                     mail to: env.ZZYL_FAILURE_EMAIL,
-                         subject: "中州养老构建失败 ${currentBuild.fullDisplayName}",
+                         subject: "栖巡照护管理平台构建失败 ${currentBuild.fullDisplayName}",
                          body: "分支 ${params.SOURCE_BRANCH}，请检查构建日志 ${env.BUILD_URL}"
                 }
             }

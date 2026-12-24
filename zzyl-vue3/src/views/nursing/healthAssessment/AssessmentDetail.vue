@@ -19,7 +19,7 @@
         <span>总检日期　{{ record.totalCheckDate || '—' }}</span>
         <span>评估时间　{{ record.assessmentTime }}</span>
       </div>
-      <el-alert title="AI 评估仅供教学参考，需由专业人员复核，不能直接用于诊断或决定入住。" type="warning" :closable="false" show-icon />
+      <el-alert title="AI 评估结果仅供参考，须由专业人员复核，不能直接用于诊断或决定入住。" type="warning" :closable="false" show-icon />
       <h3>报告总结</h3>
       <p>{{ record.reportSummary || '暂无报告总结' }}</p>
       <div class="charts">

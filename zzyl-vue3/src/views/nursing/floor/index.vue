@@ -231,23 +231,23 @@ onActivated(() => {
 <style scoped>
 .view-switch { margin-bottom: 18px; }
 .type-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 10px; color: var(--el-text-color-secondary); }
-.floor-page { color: #253c42; }
+.floor-page { color: var(--el-text-color-primary); }
 .actions, .summary, .room header, .room footer, .room-meta, .counts, .bed-row, .bed-number {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
 }
 .actions { margin-bottom: 12px; }
 .summary { margin-bottom: 20px; }
-.counts { gap: 22px; color: #61757e; }
+.counts { gap: 22px; color: var(--el-text-color-regular); }
 .counts b { margin-left: 4px; color: var(--el-color-primary); font-size: 18px; }
 .room-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 345px), 1fr)); gap: 16px; }
 .room {
   display: flex; flex-direction: column; gap: 12px; padding: 18px;
-  background: white; border: 1px solid #dce6e7; border-radius: 10px;
+  background: var(--el-bg-color); border: 1px solid var(--el-border-color-light); border-radius: 10px;
 }
 .room h3 { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
-.room small { font-size: 14px; font-weight: 400; color: #536973; margin-left: 6px; }
-.room-meta, .room footer { color: #657b85; font-size: 13px; }
-.room footer { border-top: 1px solid #edf2f4; margin-top: auto; padding-top: 12px; min-height: 38px; }
+.room small { font-size: 14px; font-weight: 400; color: var(--el-text-color-regular); margin-left: 6px; }
+.room-meta, .room footer { color: var(--el-text-color-regular); font-size: 13px; }
+.room footer { border-top: 1px solid var(--el-border-color-light); margin-top: auto; padding-top: 12px; min-height: 38px; }
 .bed-row { border-radius: 6px; padding: 10px 12px; background: #eef9f6; color: #007464; }
 .bed-row.occupied { background: #fff5e5; color: #915411; }
 .bed-number { font-weight: 600; overflow-wrap: anywhere; }

@@ -30,9 +30,14 @@ const lastTime = computed(() => props.device.deviceDataVos.map(v => v.alarmTime)
 .sensor.alerting strong { color: var(--el-color-danger); }
 .sensor header { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14px; }
 .sensor header strong { font-weight: 500; overflow-wrap: anywhere; }
-.sensor header > span:last-child { color: #70818a; margin-left: auto; font-size: 12px; }
+.sensor header > span:last-child { color: var(--el-text-color-secondary); margin-left: auto; font-size: 12px; }
 dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 10px; margin: 12px 0 0; }
-dl div { background: #f6f8f9; padding: 10px 12px; border-radius: 5px; }
-dt { color: #61757e; font-size: 13px; }
-dd { margin: 5px 0 0; font-size: 16px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+dl div { background: var(--el-fill-color-lighter); padding: 12px; border-radius: 8px; }
+dt { color: var(--el-text-color-regular); font-size: 13px; }
+dd { margin: 6px 0 0; color: var(--el-text-color-primary); font-size: 18px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) {
+  dl { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; }
+  dl div { padding: 9px 7px; }
+  dd { font-size: 15px; }
+}
 </style>

@@ -138,9 +138,9 @@ public class SwaggerConfig implements WebMvcOpenApiTransformationFilter
         // 用ApiInfoBuilder进行定制
         return new ApiInfoBuilder()
                 // 设置标题
-                .title("中州养老接口文档")
+                .title(ruoyiConfig.getName() + "接口文档")
                 // 描述
-                .description("护理、床位、入住办理及若依示例接口")
+                .description("护理服务、床位与入住、健康评估、设备监测及系统管理接口")
                 // 作者信息
                 .contact(new Contact(ruoyiConfig.getName(), null, null))
                 // 版本

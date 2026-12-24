@@ -1,1 +1,1 @@
-中州养老  v${ruoyi.version}  |  Spring Boot ${spring-boot.version}
+${ruoyi.name}  |  RuoYi ${ruoyi.version}  |  Spring Boot ${spring-boot.version}

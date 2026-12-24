@@ -2,11 +2,10 @@
   <div class="sidebar-logo-container" :class="{ 'collapse': collapse }">
     <transition name="sidebarLogoFade">
       <router-link v-if="collapse" key="collapse" class="sidebar-logo-link" to="/">
-        <img v-if="logo" :src="logo" class="sidebar-logo" />
-        <h1 v-else class="sidebar-title">{{ title }}</h1>
+        <img :src="logo" :alt="title" class="sidebar-logo" />
       </router-link>
       <router-link v-else key="expand" class="sidebar-logo-link" to="/">
-        <img v-if="logo" :src="logo" class="sidebar-logo" />
+        <img :src="logo" alt="" class="sidebar-logo" />
         <h1 class="sidebar-title">{{ title }}</h1>
       </router-link>
     </transition>
@@ -14,7 +13,7 @@
 </template>
 
 <script setup>
-import logo from '@care-logo'
+import logo from '@/assets/logo/qixun.svg'
 import useSettingsStore from '@/store/modules/settings'
 import variables from '@/assets/styles/variables.module.scss'
 
@@ -63,6 +62,7 @@ const getLogoTextColor = computed(() => {
   width: 100%;
   height: 50px;
   line-height: 50px;
+  box-shadow: inset 0 -1px rgba(120, 160, 155, .2);
   background: v-bind(getLogoBackground);
   text-align: center;
   overflow: hidden;
@@ -75,7 +75,7 @@ const getLogoTextColor = computed(() => {
       width: 32px;
       height: 32px;
       vertical-align: middle;
-      margin-right: 12px;
+      margin-right: 9px;
     }
 
     & .sidebar-title {
@@ -84,7 +84,7 @@ const getLogoTextColor = computed(() => {
       color: v-bind(getLogoTextColor);
       font-weight: 600;
       line-height: 50px;
-      font-size: 14px;
+      font-size: 16px;
       font-family: Avenir, Helvetica Neue, Arial, Helvetica, sans-serif;
       vertical-align: middle;
     }

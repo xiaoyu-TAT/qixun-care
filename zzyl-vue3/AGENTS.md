@@ -1,4 +1,4 @@
-# Zhongzhou Elder Care frontend
+# Qixun Care frontend
 
 Read the [shared project instructions](../zzyl/AGENTS.md) before working here. They include Git checks, Chinese commit message conventions, local file exclusions, and backend integration rules. Resolve paths in that guide from the sibling backend directory.
 

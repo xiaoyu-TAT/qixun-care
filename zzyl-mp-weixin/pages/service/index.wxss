@@ -49,7 +49,7 @@
 .serviceBox.data-v-f6ccea2d .timeList image.service-logo {
   padding: 80rpx;
   box-sizing: border-box;
-  background: #fff6ef;
+  background: #e9f5ee;
 }
 .serviceBox.data-v-f6ccea2d .uni-load-more {
   bottom: 120rpx;

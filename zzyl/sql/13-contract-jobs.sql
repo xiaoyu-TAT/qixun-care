@@ -9,8 +9,8 @@ FROM (
     SELECT '定时更新合同状态' AS title, 'contractTask.updateContractStatusTask' AS target,
            '0 0 1 * * ?' AS cron_rule, '1' AS policy, '0' AS state,
            '每天凌晨一点启用有效期内的待生效合同' AS description
-    UNION ALL SELECT '护理调度演示', 'helloTask.myTask', '0/5 * * * * ?', '3', '1',
-           '每五秒输出一次演示日志，默认暂停'
+    UNION ALL SELECT '护理调度心跳', 'helloTask.myTask', '0/5 * * * * ?', '3', '1',
+           '每五秒记录一次调度心跳，默认暂停'
 ) j
 WHERE NOT EXISTS (
     SELECT 1 FROM sys_job s WHERE REPLACE(TRIM(s.invoke_target), '()', '') = j.target

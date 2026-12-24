@@ -25,7 +25,7 @@
     </dl>
   </section>
   <div v-else class="form-grid dual basic">
-    <p class="full note">本环境仅供教学，请使用脱敏资料，勿录入真实身份信息。照片支持 PNG、JPG、JPEG，每张限 2 MB。</p>
+    <p class="full note">请使用脱敏资料，勿录入真实身份信息。照片支持 PNG、JPG 和 JPEG 格式，每张不超过 2 MB。</p>
     <el-form-item label="老人姓名" prop="elder.name" :rules="required('老人姓名')">
       <el-input :model-value="elder.name" placeholder="请输入老人姓名" maxlength="50"
         @update:model-value="set('name', $event.trim())" />

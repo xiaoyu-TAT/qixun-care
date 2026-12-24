@@ -1,7 +1,7 @@
 <template>
-  <section v-loading="loading" aria-label="数据概览">
+  <section v-loading="loading" aria-label="机构概览">
     <div class="bar overview">
-      <h2>数据概览</h2>
+      <h2>机构概览</h2>
       <span v-if="updated" class="subtle">更新于 {{ updated }}</span>
       <el-button link type="primary" icon="Refresh" @click="refresh">刷新</el-button>
     </div>
@@ -80,7 +80,7 @@ const days = ref(7)
 const loading = ref(false)
 const failed = ref(false)
 const updated = ref('')
-const colors = ['#008878', '#70cba9', '#b6c7d0']
+const colors = ['#08756b', '#8dd5bc', '#eeb568']
 const sum = (list, key) => (list || []).reduce((total, row) => total + Number(row[key]), 0)
 const rate = row => row.beds ? Math.round(100 * row.occupied / row.beds) + '%' : '—'
 const active = computed(() => sum(data.value.levels, 'total'))
@@ -141,7 +141,7 @@ const trend = computed(() => ({
   },
   series: [{
     type: 'line', name: '办理笔数', data: series.value.map(item => item.total),
-    symbolSize: 7, lineStyle: { width: 3 }, areaStyle: { color: 'rgba(0,136,120,.11)' }
+    symbolSize: 7, lineStyle: { width: 3 }, areaStyle: { color: 'rgba(8,117,107,.11)' }
   }]
 }))
 
@@ -169,6 +169,7 @@ onActivated(refresh)
 .bar, .ring, li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .bar { flex-wrap: wrap; }
 .overview { justify-content: flex-start; margin: 20px 0 14px; }
+.overview h2 { padding-left: 10px; border-left: 3px solid var(--el-color-primary); }
 .overview button { margin-left: auto; }
 .subtle { color: var(--el-text-color-secondary); font-size: 13px; }
 h2 { font-size: 16px; margin: 0; font-weight: 600; }
@@ -176,13 +177,13 @@ h2 { font-size: 16px; margin: 0; font-weight: 600; }
 .metrics { grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); }
 .block {
   min-width: 0; padding: 20px; border: 1px solid var(--el-border-color-lighter); border-radius: 12px;
-  background: var(--el-bg-color); font-size: 14px;
+  background: var(--el-bg-color); font-size: 14px; box-shadow: 0 3px 12px rgba(16,63,61,.025);
 }
 .block a { color: var(--el-color-primary); }
 .metric { color: var(--el-text-color-regular); }
-.metric .svg-icon { font-size: 19px; color: #008878; }
-.metric strong { display: block; font-size: 30px; color: var(--el-text-color-primary); padding-top: 12px; }
-.metric:first-child { background: linear-gradient(110deg, #007969, #009986); color: white; border: 0; }
+.metric .svg-icon { font-size: 19px; color: var(--el-color-primary); }
+.metric strong { display: block; font-size: 30px; font-variant-numeric: tabular-nums; color: var(--el-text-color-primary); padding-top: 12px; }
+.metric:first-child { background: linear-gradient(112deg, #0d564f, #087d70); color: white; border: 0; }
 .metric:first-child .svg-icon, .metric:first-child strong { color: white; }
 .chart-row { grid-template-columns: minmax(0, 1.5fr) minmax(350px, 1fr); }
 .chart-row:empty { display: none; }
