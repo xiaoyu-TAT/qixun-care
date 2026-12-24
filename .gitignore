@@ -31,10 +31,14 @@ coverage/
 /zzyl/bin/__pycache__/
 /zzyl/.coverage
 .vite/
+
+# Browser snapshots may include account details and resident records
+.playwright-cli/
+.playwright-mcp/
 playwright-report/
 test-results/
 
-# Local course and handover material
+# Private media, working notes and local documentation
 /Picture/
 .codex-local/
 project-docs/
