@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zzyl.nursing.assistant.data.mapper.AssistantDataMapper">
+    <sql id="activeResident">
+        elder e join check_in c on c.elder_id = e.id and c.status = 0
+    </sql>
+
+    <select id="visits" resultType="map">
+        select e.name as elderName, date_format(v.visit_time, '%Y-%m-%d %H:%i') as visitTime,
+               v.visitor_name as visitorName
+        from <include refid="activeResident"/>
+        join reservation v on v.elder_id = e.id
+        where e.status = 1 and v.status = 0 and v.cancel_time is null
+          and v.visit_time >= #{start} and v.visit_time &lt; #{end}
+        order by v.visit_time, v.id
+        limit #{limit}
+    </select>
+
+    <select id="candidates" resultType="map">
+        select e.id, e.name from <include refid="activeResident"/>
+        where e.status = 1
+        <choose>
+            <when test="id != null">and e.id = #{id}</when>
+            <otherwise>and e.name = #{name}</otherwise>
+        </choose>
+        order by e.id
+        limit #{limit}
+    </select>
+
+    <select id="basic" resultType="map">
+        select e.id, e.name, timestampdiff(year, e.birthday, #{today}) as age,
+               case e.sex when 1 then '男' when 0 then '女' else '未登记' end as sex,
+               date_format(c.start_date, '%Y-%m-%d %H:%i') as checkInTime,
+               r.code as roomCode, c.nursing_level_name as nursingLevel
+        from <include refid="activeResident"/>
+        join bed b on b.id = c.bed_id
+        join room r on r.id = b.room_id
+        where e.status = 1 and e.id = #{id}
+    </select>
+
+    <select id="health" resultType="map">
+        select e.name, date_format(h.assessment_time, '%Y-%m-%d %H:%i') as assessmentTime,
+               h.health_score as healthScore,
+               case h.risk_level when 'healthy' then '健康' when 'caution' then '提示'
+                    when 'risk' then '风险' when 'danger' then '危险' when 'severeDanger' then '严重危险'
+                    else '未登记' end as riskLevel,
+               h.report_summary as summary
+        from <include refid="activeResident"/>
+        join health_assessment h on h.id_card = e.id_card_no and h.elder_name = e.name
+        where e.status = 1 and e.id = #{id}
+        order by h.assessment_time desc, h.id desc
+        limit 1
+    </select>
+</mapper>
