@@ -30,14 +30,15 @@ Dify 和 RAGFlow 通过 Docker 在本地部署。对话生成调用 DeepSeek 云
 管理端与家属端共用一个 Spring Boot 服务，分别使用后台权限和会员身份。管理端经 Vite 或 Nginx 转发请求，微信小程序使用 `/member` 接口。
 
 ```mermaid
-flowchart LR
-    web["Vue 3 管理端"] --> admin["后台权限校验"]
+flowchart TD
+    web["Vue 3 管理端"] --> admin["栖巡后端 · 员工鉴权"]
     mp["微信家属端"] --> member["会员身份校验"]
     admin --> care["照护与入住服务"]
+    admin -->|校验对话权限| dify["Dify · 栖巡护理助手"]
     member --> care
+    care --> ai["百度千帆 · 辅助评估"]
     care --> db[("MySQL")]
     care --> cache[("Redis")]
-    care --> ai["百度千帆 · 辅助评估"]
     devices["监测设备"] -->|MQTT| cloud["华为云 IoTDA"]
     cloud -->|AMQP| ingest["上报解析与去重"]
     ingest --> db
@@ -49,9 +50,27 @@ flowchart LR
 
 - **管理端**使用 Vue 3、Element Plus、Pinia 和 ECharts。工作台按照当前角色的权限展示统计和常用入口。
 - **后端**基于 RuoYi-Vue、Spring Boot、Spring Security 和 MyBatis。MySQL 保存业务记录，Redis 缓存护理选项和设备快照。
-- **栖巡护理助手**支持多轮对话和护理资料引用，可按员工权限查询探访预约、在住老人档案与最新健康评估。接入步骤见[护理助手配置与验证](docs/护理助手.md)。
 - **可选集成**包括 Dify、RAGFlow、微信登录、百度千帆、华为云 IoTDA 和阿里云 OSS。基础服务可在本机独立启动。附件默认使用本地存储。
 - **家属端**支持浏览护理服务、咨询入住和查看家人健康趋势。预约目前可查询当日取消次数，预约提交、订单与账单页面尚未接入对应的后端接口。
+
+### 护理助手如何回答问题
+
+询问交接班流程时，助手会检索护理资料并标明出处。先问「今天有哪些探访预约」，再追问「明天呢」，Dify 工作流会分别查询两天的预约。栖巡后端在每次查询前都会复核员工的查询权限。
+
+```mermaid
+flowchart TD
+    subgraph localAI ["本地 Docker 部署"]
+        dify["Dify · 栖巡护理助手"] -->|检索护理资料| rag["RAGFlow · 护理知识库"]
+        dify -->|业务查询| flow["Dify 工作流"]
+    end
+    rag -->|文本向量化| sf["硅基流动 · 云端"]
+    dify -->|生成回答| ds["DeepSeek · 云端"]
+    flow -->|整理结果| ds
+    flow -->|预约、档案、评估| tools["栖巡后端 · 复核查询权限"]
+    tools --> db[("MySQL")]
+```
+
+接入步骤见[护理助手配置与验证](docs/护理助手.md)。
 
 ## 快速启动
 
