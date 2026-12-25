@@ -21,6 +21,7 @@ final class DifyReply
         "(?i)</?(?:think|thinking|reasoning|analysis|tool_call|tool_calls|tool_response|tool_result)(?:\\s[^>]*)?>");
     private final StringBuilder tag = new StringBuilder();
     private int hiddenDepth;
+    private String taskId;
 
     static void stream(InputStream input, OutputStream output) throws IOException
     {
@@ -35,6 +36,7 @@ final class DifyReply
             if (!line.startsWith("data:")) continue;
             JsonNode item = JSON.readTree(line.substring(5));
             String event = item.path("event").asText();
+            if (reply.taskId == null) reply.taskId = item.path("task_id").textValue();
             if (conversationId.isEmpty()) conversationId = item.path("conversation_id").asText("");
             if (messageId.isEmpty()) messageId = item.path("message_id").asText("");
             if ("message".equals(event) || "agent_message".equals(event))
@@ -44,20 +46,20 @@ final class DifyReply
                 // 首段正文带上会话编号，中途停止后仍能在同一会话追问。
                 if (!sentIdentity && !conversationId.isEmpty())
                 {
-                    send(output, Map.of("event", "delta", "answer", text,
+                    reply.forward(output, Map.of("event", "delta", "answer", text,
                         "conversationId", conversationId, "messageId", messageId));
                     sentIdentity = true;
                 }
                 else
                 {
-                    send(output, Map.of("event", "delta", "answer", text));
+                    reply.forward(output, Map.of("event", "delta", "answer", text));
                 }
             }
             else if ("message_end".equals(event))
             {
                 String tail = reply.tail();
-                if (!tail.isEmpty()) send(output, Map.of("event", "delta", "answer", tail));
-                send(output, Map.of("event", "end", "conversationId", conversationId,
+                if (!tail.isEmpty()) reply.forward(output, Map.of("event", "delta", "answer", tail));
+                reply.forward(output, Map.of("event", "end", "conversationId", conversationId,
                     "messageId", messageId, "sources", sources(item.path("metadata"))));
                 return;
             }
@@ -74,6 +76,30 @@ final class DifyReply
     {
         output.write(("data: " + JSON.writeValueAsString(event) + "\n\n").getBytes(UTF_8));
         output.flush();
+    }
+
+    // 区分浏览器断开和上游读取失败，已断开的响应不能再次写入错误事件。
+    private void forward(OutputStream output, Map<String, ?> event)
+    {
+        try
+        {
+            send(output, event);
+        }
+        catch (IOException e)
+        {
+            throw new Disconnected(taskId);
+        }
+    }
+
+    static final class Disconnected extends RuntimeException
+    {
+        private static final long serialVersionUID = 1L;
+        final String taskId;
+
+        Disconnected(String taskId)
+        {
+            this.taskId = taskId;
+        }
     }
 
     static Set<String> sources(JsonNode item)

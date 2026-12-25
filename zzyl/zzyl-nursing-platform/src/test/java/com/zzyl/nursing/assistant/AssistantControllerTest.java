@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.util.List;
 import java.util.Set;
@@ -27,6 +28,7 @@ class AssistantControllerTest
     private static final String SESSION = "11111111-1111-4111-9111-111111111111";
     private static final String FIRST = "22222222-2222-4222-8222-222222222222";
     private static final String LAST = "33333333-3333-4333-8333-333333333333";
+    private static final String TASK = "44444444-4444-4444-8444-444444444444";
     private static final String RESOURCES = "[{\"document_name\":\"照护手册\",\"content\":\"内部原文\"},"
         + "{\"document_name\":\"照护手册\"}]";
     private final ObjectMapper json = new ObjectMapper();
@@ -38,6 +40,7 @@ class AssistantControllerTest
     private volatile JsonNode body;
     private volatile String reply = "";
     private volatile int status = 200;
+    private volatile int stopStatus = 200;
 
     @BeforeEach
     void start() throws IOException
@@ -54,6 +57,7 @@ class AssistantControllerTest
                 body = json.readTree(exchange.getRequestBody());
             }
             int code = "Bearer test".equals(exchange.getRequestHeaders().getFirst("Authorization")) ? status : 401;
+            if (code == 200 && exchange.getRequestURI().getPath().endsWith("/stop")) code = stopStatus;
             if (code == 302) exchange.getResponseHeaders().set("Location", "/v1/redirect");
             if (method.equals("DELETE") && code == 200) code = 204;
             byte[] data = reply.getBytes(UTF_8);
@@ -90,7 +94,8 @@ class AssistantControllerTest
     void exposesOnlyAnswerDeltasAndDocumentNames() throws Exception
     {
         reply = ": keep-alive\n\nevent: ping\n\n"
-            + "data: {\"event\":\"agent_thought\",\"tool_input\":\"内部工具\",\"answer\":\"内部思路\"}\n\n"
+            + "data: {\"event\":\"agent_thought\",\"task_id\":\"" + TASK
+            + "\",\"tool_input\":\"内部工具\",\"answer\":\"内部思路\"}\n\n"
             + "data: {\"event\":\"agent_message\",\"answer\":\"答<th\",\"conversation_id\":\"" + SESSION
             + "\",\"message_id\":\"" + FIRST + "\"}\n\n"
             + "data: {\"event\":\"agent_message\",\"answer\":\"ink>内部推理</thi\"}\n\n"
@@ -104,6 +109,7 @@ class AssistantControllerTest
         assertTrue(body.path("inputs").isObject());
         assertEquals(SESSION, body.path("conversation_id").asText());
         assertFalse(sse.contains("内部"));
+        assertFalse(sse.contains(TASK));
         String[] events = sse.split("\n\n");
         assertEquals(3, events.length);
         assertEquals("答", event(events[0]).path("answer").asText());
@@ -115,6 +121,42 @@ class AssistantControllerTest
         assertEquals(SESSION, end.path("conversationId").asText());
         assertEquals(FIRST, end.path("messageId").asText());
         assertEquals("[\"照护手册\"]", end.path("sources").toString());
+    }
+
+    @Test
+    void stopsOnlyTheCurrentStreamWhenTheBrowserDisconnects() throws IOException
+    {
+        reply = "data: {\"event\":\"agent_thought\",\"task_id\":\"" + TASK + "\"}\n\n"
+            + "data: {\"event\":\"agent_message\",\"answer\":\"答复\"}\n\n";
+        OutputStream disconnected = OutputStream.nullOutputStream();
+        disconnected.close();
+        for (int result : List.of(200, 404))
+        {
+            calls.clear();
+            stopStatus = result;
+            new DifyClient(settings).chat("qx-27-2", "问题", "", disconnected);
+            assertEquals(List.of("POST /v1/chat-messages", "POST /v1/chat-messages/" + TASK + "/stop"), calls);
+            assertEquals(json.readTree("{\"user\":\"qx-27-2\"}"), body);
+        }
+    }
+
+    @Test
+    void skipsStopIfNoValidTaskWasReceived() throws IOException
+    {
+        OutputStream disconnected = OutputStream.nullOutputStream();
+        disconnected.close();
+        reply = "data: {\"event\":\"message\",\"task_id\":\"bad-id\",\"answer\":\"答复\"}\n\n";
+        new DifyClient(settings).chat("qx-27-0", "问题", "", disconnected);
+        assertEquals(List.of("POST /v1/chat-messages"), calls);
+    }
+
+    @Test
+    void showsRetryHintForAnInterruptedReplyWithNoVisibleText() throws Exception
+    {
+        reply = "{\"data\":[{\"id\":\"" + FIRST
+            + "\",\"query\":\"操作流程\",\"answer\":\"<think>中途停止</think>\"}],\"has_more\":false}";
+        mvc.perform(get(ROOT + "/messages").param("conversationId", SESSION))
+            .andExpect(jsonPath("$.data.items[0].answer").value("未收到完整回复，请重新提问。"));
     }
 
     @Test

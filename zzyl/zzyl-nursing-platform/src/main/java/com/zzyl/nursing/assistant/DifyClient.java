@@ -37,10 +37,30 @@ public class DifyClient
         body.put("inputs", Map.of());
         body.put("response_mode", "streaming");
         if (!conversationId.isEmpty()) body.put("conversation_id", conversationId);
-        request("POST", "/chat-messages", body, input -> {
-            DifyReply.stream(input, output);
-            return null;
-        });
+        try
+        {
+            request("POST", "/chat-messages", body, input -> {
+                DifyReply.stream(input, output);
+                return null;
+            });
+        }
+        catch (DifyReply.Disconnected e)
+        {
+            stop(user, e.taskId);
+        }
+    }
+
+    private void stop(String user, String taskId)
+    {
+        if (taskId == null || !taskId.matches("(?i)[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}")) return;
+        try
+        {
+            request("POST", "/chat-messages/" + taskId + "/stop", Map.of("user", user), input -> null);
+        }
+        catch (ServiceException e)
+        {
+            log.warn("S 助手停止生成未成功，状态码={}", e.getCode());
+        }
     }
 
     Map<String, Object> conversations(String user, String lastId, int limit)
@@ -68,6 +88,7 @@ public class DifyClient
         {
             String answer = "error".equals(entry.path("status").asText())
                 ? "本次回复失败，请重新提问。" : DifyReply.visible(entry.path("answer").asText(""));
+            if (answer.isBlank()) answer = "未收到完整回复，请重新提问。";
             items.add(Map.of("id", entry.path("id").asText(), "query", entry.path("query").asText(""),
                 "answer", answer, "sources", DifyReply.sources(entry)));
         }
@@ -116,7 +137,7 @@ public class DifyClient
             connection = (HttpURLConnection) url.openConnection();
             connection.setInstanceFollowRedirects(false);
             connection.setConnectTimeout(5000);
-            connection.setReadTimeout("POST".equals(method) ? 90000 : 15000);
+            connection.setReadTimeout("/chat-messages".equals(path) ? 90000 : 15000);
             connection.setRequestMethod(method);
             connection.setRequestProperty("Authorization", "Bearer " + key);
             if (body != null)
