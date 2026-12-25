@@ -1,0 +1,135 @@
+package com.zzyl.nursing.assistant;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+/** 流式回复与历史消息采用同一套可见文本规则，每条回复独立处理。 */
+final class DifyReply
+{
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final Pattern HIDDEN = Pattern.compile(
+        "(?i)</?(?:think|thinking|reasoning|analysis|tool_call|tool_calls|tool_response|tool_result)(?:\\s[^>]*)?>");
+    private final StringBuilder tag = new StringBuilder();
+    private int hiddenDepth;
+
+    static void stream(InputStream input, OutputStream output) throws IOException
+    {
+        BufferedReader reader = new BufferedReader(new InputStreamReader(input, UTF_8));
+        DifyReply reply = new DifyReply();
+        String conversationId = "";
+        String messageId = "";
+        boolean sentIdentity = false;
+        String line;
+        while ((line = reader.readLine()) != null)
+        {
+            if (!line.startsWith("data:")) continue;
+            JsonNode item = JSON.readTree(line.substring(5));
+            String event = item.path("event").asText();
+            if (conversationId.isEmpty()) conversationId = item.path("conversation_id").asText("");
+            if (messageId.isEmpty()) messageId = item.path("message_id").asText("");
+            if ("message".equals(event) || "agent_message".equals(event))
+            {
+                String text = reply.accept(item.path("answer").asText(""));
+                if (text.isEmpty()) continue;
+                // 首段正文带上会话编号，中途停止后仍能在同一会话追问。
+                if (!sentIdentity && !conversationId.isEmpty())
+                {
+                    send(output, Map.of("event", "delta", "answer", text,
+                        "conversationId", conversationId, "messageId", messageId));
+                    sentIdentity = true;
+                }
+                else
+                {
+                    send(output, Map.of("event", "delta", "answer", text));
+                }
+            }
+            else if ("message_end".equals(event))
+            {
+                String tail = reply.tail();
+                if (!tail.isEmpty()) send(output, Map.of("event", "delta", "answer", tail));
+                send(output, Map.of("event", "end", "conversationId", conversationId,
+                    "messageId", messageId, "sources", sources(item.path("metadata"))));
+                return;
+            }
+            else if ("error".equals(event))
+            {
+                throw DifyClient.unavailable();
+            }
+        }
+        // 连接提前中断时，不能将不完整的回答标记为成功。
+        throw DifyClient.unavailable();
+    }
+
+    static void send(OutputStream output, Map<String, ?> event) throws IOException
+    {
+        output.write(("data: " + JSON.writeValueAsString(event) + "\n\n").getBytes(UTF_8));
+        output.flush();
+    }
+
+    static Set<String> sources(JsonNode item)
+    {
+        Set<String> names = new LinkedHashSet<>();
+        for (JsonNode resource : item.path("retriever_resources"))
+        {
+            String name = resource.path("document_name").asText("").strip();
+            if (!name.isEmpty()) names.add(name);
+        }
+        return names;
+    }
+
+    static String visible(String answer)
+    {
+        DifyReply reply = new DifyReply();
+        return reply.accept(answer) + reply.tail();
+    }
+
+    private String accept(String fragment)
+    {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < fragment.length(); i++)
+        {
+            char ch = fragment.charAt(i);
+            // 标签可能跨多个事件，遇到右尖括号才能判断是否为思考内容。
+            if (ch == '<')
+            {
+                if (hiddenDepth == 0) text.append(tag);
+                tag.setLength(0);
+                tag.append(ch);
+            }
+            else if (tag.length() > 0)
+            {
+                tag.append(ch);
+                if (ch != '>') continue;
+                if (HIDDEN.matcher(tag).matches())
+                {
+                    hiddenDepth = tag.charAt(1) == '/' ? Math.max(0, hiddenDepth - 1) : hiddenDepth + 1;
+                }
+                else if (hiddenDepth == 0)
+                {
+                    text.append(tag);
+                }
+                tag.setLength(0);
+            }
+            else if (hiddenDepth == 0)
+            {
+                text.append(ch);
+            }
+        }
+        return text.toString();
+    }
+
+    private String tail()
+    {
+        return hiddenDepth == 0 ? tag.toString() : "";
+    }
+}
