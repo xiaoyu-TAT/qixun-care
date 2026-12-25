@@ -24,7 +24,7 @@ import org.mybatis.spring.SqlSessionFactoryBean;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
-/** 显式指定此测试才连接本机练习库。所有测试记录均在同一事务内回滚。 */
+/** 显式指定此测试才连接本机测试库。所有测试记录均在同一事务内回滚。 */
 class MemberPersistenceIT
 {
     @Test

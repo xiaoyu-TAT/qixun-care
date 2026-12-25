@@ -1,4 +1,4 @@
-"""模拟 MQTT 客户端验证课程上报工具，测试不连接云端。"""
+"""模拟 MQTT 客户端验证设备上报工具，测试不连接云端。"""
 
 import asyncio
 import json
@@ -27,7 +27,7 @@ def device_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def test_preview_without_local_settings(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """离线预览覆盖三款设备及课堂使用的服务标识。"""
+    """离线预览覆盖三类设备及各自的服务标识。"""
     monkeypatch.setattr(sender, "ROOT", tmp_path)
     assert (
         asyncio.run(

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""向课程用 IoTDA 测试设备各上报一次模拟属性，支持离线预览。"""
+"""为每台选中的 IoTDA 测试设备模拟一次属性上报，支持离线预览。"""
 
 import argparse
 import asyncio
@@ -37,9 +37,9 @@ def device_host() -> str:
 
 
 def payload(name: str, now: datetime, args: argparse.Namespace) -> str:
-    """生成与课程三款产品模型一致的单条属性消息。"""
+    """根据设备类型生成符合物模型的属性消息。"""
     event_time = now.strftime("%Y%m%dT%H%M%SZ")
-    # 烟感模型沿用课程设备定义中的 somke 拼写。
+    # 烟感服务标识与云端物模型保持一致，保留 somke 拼写。
     samples = {
         "watch": (
             "watch_services",
@@ -122,7 +122,7 @@ async def run(argv: list[str]) -> int:
     """逐台上报，每个名称最多处理一次。任何失败返回非零退出码。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "devices", nargs="+", choices=["smoke", "sleep", "watch"], help="课程测试设备"
+        "devices", nargs="+", choices=["smoke", "sleep", "watch"], help="要模拟的设备类型"
     )
     parser.add_argument("--temperature", type=int, default=24, help="模拟室温")
     parser.add_argument("--smoke-alarm", action="store_true", help="模拟检测到烟雾")

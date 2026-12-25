@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS family_member (
     UNIQUE KEY uk_member_open_id (open_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小程序家属';
 
--- 本章只查询取消次数。未取消的预约不填写取消时间。
+-- 家属端按取消时间统计当日取消次数。未取消的预约不填写取消时间。
 CREATE TABLE IF NOT EXISTS reservation (
     id BIGINT NOT NULL AUTO_INCREMENT,
     member_id BIGINT NOT NULL,

@@ -4,7 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-/** 在定时任务管理页中练习启停、立即执行和调度日志。 */
+/** 护理调度心跳任务，用于验证任务启停、手动执行和日志记录。 */
 @Component("helloTask")
 public class HelloTask
 {
