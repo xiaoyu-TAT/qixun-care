@@ -73,7 +73,7 @@ public class HealthAssessmentServiceImpl implements IHealthAssessmentService
             record.setIdCard(card);
             record.setBirthDate(birthday);
             record.setAge(Period.between(birthday, LocalDate.now()).getYears());
-            // 本表按课程定义使用 0 男 1 女，与入住档案的 sex 编码相反。
+            // 评估表使用 0 男 1 女，与入住档案的 sex 编码相反。
             record.setGender(card.charAt(16) % 2 == 1 ? 0 : 1);
             record.setPhysicalExamInstitution(form.getPhysicalExamInstitution().strip());
             record.setPhysicalReportUrl(url);

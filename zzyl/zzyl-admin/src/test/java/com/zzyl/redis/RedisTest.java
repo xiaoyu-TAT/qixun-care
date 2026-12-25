@@ -30,7 +30,7 @@ import org.springframework.data.redis.core.HashOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 
-/** 显式开启后连接本地练习库。只装配 Redis，避免启动调度、数据源和 Web 服务。 */
+/** 显式开启后连接本地测试库。只装配 Redis，避免启动调度、数据源和 Web 服务。 */
 @EnabledIfEnvironmentVariable(named = "ZZYL_REDIS_TEST", matches = "true")
 @SpringBootTest(classes = RedisTest.RedisOnly.class, webEnvironment = SpringBootTest.WebEnvironment.NONE,
     properties = { "spring.config.name=zzyl-redis-test", "spring.redis.host=127.0.0.1",
@@ -157,7 +157,7 @@ class RedisTest
     @Test
     void slowQueryCannotRestoreStaleValuesAfterInvalidation()
     {
-        // 序列化时为所有业务键加上本次测试前缀，隔离演练和应用数据。
+        // 序列化时为所有业务键加上本次测试前缀，隔离测试与应用数据。
         StringRedisTemplate isolated = new StringRedisTemplate(redis.getConnectionFactory());
         isolated.setKeySerializer(new StringRedisSerializer()
         {

@@ -1,4 +1,4 @@
--- 第 15 章。在 18-smart-bed.sql 后执行。规则变更会开始新的统计周期，历史报警保留处理时的快照。
+-- 在 18-smart-bed.sql 后执行。规则变更会开始新的统计周期，历史报警保留处理时的快照。
 SET NAMES utf8mb4;
 CREATE TABLE IF NOT EXISTS alert_rule (
     id BIGINT NOT NULL AUTO_INCREMENT,

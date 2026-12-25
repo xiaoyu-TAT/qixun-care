@@ -4,7 +4,7 @@ START TRANSACTION;
 
 SET @nursing = (SELECT menu_id FROM sys_menu WHERE parent_id = 0 AND path = 'nursing' AND menu_type = 'M');
 
--- 保留 04 脚本的路由练习页，完成练习后侧栏只显示三个业务页面。
+-- 保留 04 脚本注册的护理安排路由，仅隐藏尚未由管理员调整的侧栏入口。
 UPDATE sys_menu SET visible = '1'
 WHERE parent_id = @nursing AND path = 'arrange' AND component = 'nursing/arrange/index'
   AND menu_name = '护理安排' AND menu_type = 'C' AND visible = '0' AND update_time IS NULL;

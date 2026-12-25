@@ -25,7 +25,7 @@ WHERE @project IS NOT NULL AND NOT EXISTS (
     SELECT 1 FROM sys_menu WHERE parent_id = @project AND perms = CONCAT('nursing:project:', b.action)
 );
 
--- 独立的路由练习页，可通过 /nursing/arrange 访问。
+-- 护理安排页面可通过 /nursing/arrange 访问。
 INSERT INTO sys_menu (menu_name, parent_id, order_num, path, component, menu_type, icon, create_by, create_time)
 SELECT '护理安排', @nursing, 2, 'arrange', 'nursing/arrange/index', 'C', 'clipboard', 'admin', NOW()
 WHERE @nursing IS NOT NULL AND NOT EXISTS (

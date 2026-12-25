@@ -1,4 +1,4 @@
--- 第 14 章索引练习，单独使用 MySQL 8 客户端执行。临时表随连接关闭而释放。
+-- 对比设备数据查询的索引执行计划，请在独立的 MySQL 8 会话中执行。临时表随连接关闭而释放。
 -- 复制结构，不读取住户设备数据。以十台模拟设备各上报一千次为例。
 CREATE TEMPORARY TABLE study_iot_events LIKE device_data;
 INSERT INTO study_iot_events (
