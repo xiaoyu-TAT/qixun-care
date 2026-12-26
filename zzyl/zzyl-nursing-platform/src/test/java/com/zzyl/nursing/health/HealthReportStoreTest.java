@@ -34,7 +34,10 @@ class HealthReportStoreTest
         when(redis.opsForValue()).thenReturn(values);
         when(storage.save("health-report", file)).thenReturn("generated.pdf");
         assertEquals("generated.pdf", reports.upload(file, 7L, CARD));
-        verify(values).set("zzyl:healthReport:7:generated.pdf", CARD + "Demo report", Duration.ofMinutes(15));
+        var stored = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(values).set(eq("zzyl:healthReport:7:generated.pdf"), stored.capture(), eq(Duration.ofMinutes(15)));
+        assertFalse(stored.getValue().contains(CARD));
+        assertTrue(stored.getValue().endsWith("Demo report"));
     }
 
     @Test

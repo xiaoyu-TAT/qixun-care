@@ -5,6 +5,7 @@ import com.zzyl.nursing.domain.HealthAssessment;
 import com.zzyl.nursing.dto.HealthAssessmentDto;
 import com.zzyl.nursing.health.HealthReport;
 import com.zzyl.nursing.health.HealthReportStore;
+import com.zzyl.nursing.health.ReportPrivacy;
 import com.zzyl.nursing.health.QianfanClient;
 import com.zzyl.nursing.mapper.HealthAssessmentMapper;
 import com.zzyl.nursing.service.IHealthAssessmentService;
@@ -65,8 +66,7 @@ public class HealthAssessmentServiceImpl implements IHealthAssessmentService
         try
         {
             // 模型只接收报告正文，去掉与表单匹配的个人标识。等待模型时不持有数据库连接。
-            String content = text.replace(card, "***").replace(card.toLowerCase(Locale.ROOT), "***")
-                    .replace(form.getElderName().strip(), "***");
+            String content = ReportPrivacy.forModel(text, form.getElderName(), card);
             HealthReport report = model.analyze(content);
             HealthAssessment record = new HealthAssessment();
             record.setElderName(form.getElderName().strip());

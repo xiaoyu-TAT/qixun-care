@@ -5,7 +5,10 @@ import com.zzyl.oss.AttachmentStorage;
 import java.io.IOException;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
+import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
 import org.apache.pdfbox.Loader;
@@ -25,9 +28,10 @@ public class HealthReportStore
     private static final int MAX_CHARS = 32000;
     // 读取和占用必须原子完成，避免重复调用模型。保留原有效期，失败重试不续期。
     private static final RedisScript<String> CLAIM = RedisScript.of(
-        "local data = redis.call('GET',KEYS[1]); "
-        + "if not data or string.sub(data,1,18) ~= ARGV[1] then return nil end; "
-        + "redis.call('SET',KEYS[1],'processing','KEEPTTL'); return string.sub(data,19)", String.class);
+        "local data = redis.call('GET',KEYS[1]); if not data then return nil end; "
+        + "local prefix = ARGV[1]; if string.sub(data,1,3) ~= 'v2:' then prefix = ARGV[2] end; "
+        + "if string.sub(data,1,#prefix) ~= prefix then return nil end; "
+        + "redis.call('SET',KEYS[1],'processing','KEEPTTL'); return string.sub(data,#prefix+1)", String.class);
     private static final RedisScript<Long> RESTORE = RedisScript.of(
         "if redis.call('GET',KEYS[1]) == 'processing' then "
         + "redis.call('SET',KEYS[1],ARGV[1],'KEEPTTL'); return 1 end; return 0", Long.class);
@@ -53,13 +57,13 @@ public class HealthReportStore
         {
             throw new ServiceException("体检报告保存失败，请检查附件存储配置");
         }
-        redis.opsForValue().set(key(userId, url), idCard + text, TTL);
+        redis.opsForValue().set(key(userId, url), cached(url, idCard, text), TTL);
         return url;
     }
 
     public String claim(Long userId, String url, String idCard)
     {
-        String text = redis.execute(CLAIM, List.of(key(userId, url)), idCard);
+        String text = redis.execute(CLAIM, List.of(key(userId, url)), binding(url, idCard), idCard);
         if (text == null)
         {
             throw new ServiceException("报告已过期、正在评估或与当前身份不符，请核对后重新上传");
@@ -73,11 +77,30 @@ public class HealthReportStore
         try
         {
             if (saved) redis.delete(key);
-            else redis.execute(RESTORE, List.of(key), idCard + text);
+            else redis.execute(RESTORE, List.of(key), cached(url, idCard, text));
         }
         catch (DataAccessException ignored)
         {
             // 占用标记不含原文且保留过期时间，清理失败不改变数据库写入结果。
+        }
+    }
+
+    private String cached(String url, String idCard, String text)
+    {
+        return binding(url, idCard) + ReportPrivacy.beforeCache(text, idCard);
+    }
+
+    private String binding(String url, String idCard)
+    {
+        // 绑定每次上传的随机路径，临时缓存不再把完整证件号拼在报告前。
+        try
+        {
+            byte[] content = (url + "\n" + idCard).getBytes(StandardCharsets.UTF_8);
+            return "v2:" + Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256").digest(content));
+        }
+        catch (NoSuchAlgorithmException e)
+        {
+            throw new IllegalStateException("无法核对报告与上传记录。");
         }
     }
 
