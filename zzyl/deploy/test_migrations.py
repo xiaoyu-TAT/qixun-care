@@ -78,6 +78,7 @@ class MigrationTests(unittest.TestCase):
                    "permission:nursing:order:cancel", "permission:nursing:order:list"},
             "34": {"permission:nursing:insights:summarize"},
             "35": {"column:alert_delivery.acknowledged_at", "job:alertDeliveryTask.dispatch"},
+            "36": {"permission:nursing:checkIn:sensitive"},
         }
         with tempfile.TemporaryDirectory() as folder:
             for number, required in expected.items():

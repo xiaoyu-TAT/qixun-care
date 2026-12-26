@@ -21,6 +21,7 @@ import com.zzyl.common.enums.BusinessType;
 import com.zzyl.nursing.dto.CheckInApplyDto;
 import com.zzyl.nursing.service.ICheckInService;
 import com.zzyl.nursing.vo.CheckInDetailVo;
+import com.zzyl.nursing.vo.CheckInPrivacy;
 import com.zzyl.nursing.vo.CheckInListVo;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiImplicitParam;
@@ -69,7 +70,7 @@ public class CheckInController extends BaseController
     @GetMapping("/detail/{id}")
     public R<CheckInDetailVo> detail(@ApiParam("入住记录ID") @PathVariable("id") Long id)
     {
-        return R.ok(service.detail(id));
+        return R.ok(CheckInPrivacy.masked(service.detail(id)));
     }
 
     @ApiOperation("按床位查询当前入住详情")
@@ -77,7 +78,16 @@ public class CheckInController extends BaseController
     @GetMapping("/bed/{bedId}")
     public R<CheckInDetailVo> byBed(@ApiParam("床位ID") @PathVariable("bedId") Long bedId)
     {
-        return R.ok(service.activeByBed(bedId));
+        return R.ok(CheckInPrivacy.masked(service.activeByBed(bedId)));
+    }
+
+    @ApiOperation("核对完整入住资料")
+    @PreAuthorize("@ss.hasPermi('nursing:checkIn:query') and @ss.hasPermi('nursing:checkIn:sensitive')")
+    @Log(title = "查看完整入住资料", isSaveRequestData = false, isSaveResponseData = false)
+    @GetMapping("/detail/{id}/sensitive")
+    public R<CheckInDetailVo> sensitive(@PathVariable("id") Long id)
+    {
+        return R.ok(service.detail(id));
     }
 
     // 避免记录含身份证号、电话和证件引用的错误入参。

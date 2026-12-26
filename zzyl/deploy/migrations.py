@@ -122,6 +122,7 @@ def required_objects(files):
                "column:care_order.link_id", "column:care_order.service_note", "column:care_order.cancelled_by",
                "permission:nursing:order:list", "permission:nursing:order:complete", "permission:nursing:order:cancel"},
         "34": {"permission:nursing:insights:list", "permission:nursing:insights:summarize"},
+        "36": {"permission:nursing:checkIn:sensitive"},
         "35": {"unique:alert_delivery.uk_delivery_notice(alert_id,user_id,notify_type)",
                "index:alert_delivery.ix_delivery_due(status,next_retry_at,id)",
                "column:alert_delivery.attempts", "column:alert_delivery.acknowledged_at",
