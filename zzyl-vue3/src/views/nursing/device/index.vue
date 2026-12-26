@@ -45,9 +45,12 @@
       <el-table-column label="操作" align="center" fixed="right" :width="rows.some(item => item.haveEntranceGuard) ? 202 : 152">
         <template #default="{ row }">
           <el-button v-hasPermi="['nursing:device:query']" link type="primary" @click="detail = row">查看</el-button>
-          <el-button v-hasPermi="['nursing:device:edit']" link type="primary" @click="edit(row)">编辑</el-button>
-          <el-button v-if="row.haveEntranceGuard" v-hasPermi="['nursing:device:open']" link type="primary" @click="open(row)">开门</el-button>
-          <el-button v-hasPermi="['nursing:device:remove']" link type="danger" @click="remove(row)">{{ row.managed ? '删除' : '解绑' }}</el-button>
+          <el-tag v-if="row.offlineSample" class="sample-label" type="info" size="small">离线样例</el-tag>
+          <template v-else>
+            <el-button v-hasPermi="['nursing:device:edit']" link type="primary" @click="edit(row)">编辑</el-button>
+            <el-button v-if="row.haveEntranceGuard" v-hasPermi="['nursing:device:open']" link type="primary" @click="open(row)">开门</el-button>
+            <el-button v-hasPermi="['nursing:device:remove']" link type="danger" @click="remove(row)">{{ row.managed ? '删除' : '解绑' }}</el-button>
+          </template>
         </template>
       </el-table-column>
     </el-table>
@@ -114,3 +117,7 @@ async function open(row) {
 onDeactivated(() => { detail.value = null })
 reload()
 </script>
+
+<style scoped>
+.sample-label { margin-left: 10px; }
+</style>

@@ -56,14 +56,18 @@
       </el-table-column>
       <el-table-column label="启用" width="78" align="center">
         <template #default="{ row }">
-          <el-switch :model-value="row.status" :active-value="1" :inactive-value="0" :loading="changing === row.id"
+          <span v-if="row.offlineSample">不执行</span>
+          <el-switch v-else :model-value="row.status" :active-value="1" :inactive-value="0" :loading="changing === row.id"
             :disabled="!canEdit || changing !== null" @change="toggle(row)" />
         </template>
       </el-table-column>
       <el-table-column label="操作" align="center" width="118" fixed="right">
         <template #default="{ row }">
-          <el-button v-hasPermi="['nursing:alertRule:edit']" type="primary" link @click="edit(row.id)">编辑</el-button>
-          <el-button v-hasPermi="['nursing:alertRule:remove']" type="danger" link @click="remove(row)">删除</el-button>
+          <el-tag v-if="row.offlineSample" type="info" size="small">离线样例</el-tag>
+          <template v-else>
+            <el-button v-hasPermi="['nursing:alertRule:edit']" type="primary" link @click="edit(row.id)">编辑</el-button>
+            <el-button v-hasPermi="['nursing:alertRule:remove']" type="danger" link @click="remove(row)">删除</el-button>
+          </template>
         </template>
       </el-table-column>
     </el-table>
@@ -100,7 +104,9 @@ async function reload() {
 
 async function edit(id) {
   if (!products.value.length) return proxy.$modal.msgWarning('产品目录为空，请先到设备管理同步产品。')
-  editing.value = id ? (await getRule(id)).data : {}
+  const rule = id ? (await getRule(id)).data : {}
+  if (rule.offlineSample) return proxy.$modal.msgWarning('离线样例仅供查看，请选择其他报警规则。')
+  editing.value = rule
 }
 
 async function toggle(row) {

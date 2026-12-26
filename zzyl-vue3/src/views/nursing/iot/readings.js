@@ -34,6 +34,16 @@ const attributes = {
   RespiratoryRate: ['呼吸率', '次/分']
 }
 
+// 样例没有云端物模型。缺失项保留名称和单位，不代填数值或上报时间。
+export function sampleBandReadings(values) {
+  const serviceId = 'watch_services'
+  return ['HeartRate', 'xueyang', 'BodyTemp'].map(functionId => {
+    const [name, unit] = attributes[functionId]
+    const item = values.find(row => row.serviceId === serviceId && row.functionId === functionId)
+    return { ...item, serviceId, functionId, name, unit }
+  })
+}
+
 export function readingLabel(key) {
   return attributes[key]?.[0] || key
 }
