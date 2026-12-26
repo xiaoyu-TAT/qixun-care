@@ -32,9 +32,12 @@
       <span class="live" :class="{ connected: alertsConnected }">{{ alertsConnected ? '实时通知已连接' : '实时通知连接中，可手动刷新' }}</span>
       <el-switch v-if="voiceSupported" v-model="voiceEnabled" active-text="语音提醒" @change="saveVoice" />
       <el-button link type="primary" icon="DataAnalysis" @click="stats = true">响应统计</el-button>
+      <el-button v-hasPermi="['nursing:alertData:retry']" link type="primary" icon="Message"
+        @click="failures = true">补发提醒</el-button>
       <right-toolbar v-model:showSearch="showSearch" @queryTable="refresh" />
     </div>
     <ResponseStats v-if="stats" @closed="stats = false" />
+    <DeliveryFailures v-if="failures" @closed="failures = false" />
     <el-table v-loading="loading" :data="rows" row-key="id" empty-text="没有符合条件的报警记录">
       <el-table-column label="报警时间" width="170">
         <template #default="{ row }">{{ parseTime(row.createTime) }}</template>
@@ -117,12 +120,14 @@ import { alertsConnected, voiceEnabled } from '@/composables/useAlertSocket'
 import { useMonitorList } from '../iot/useMonitorList'
 import { displayValue } from '../iot/readings'
 import ResponseStats from './ResponseStats.vue'
+import DeliveryFailures from './DeliveryFailures.vue'
 
 const { proxy } = getCurrentInstance()
 const route = useRoute()
 const router = useRouter()
 const showSearch = ref(true)
 const stats = ref(false)
+const failures = ref(false)
 const selected = ref(null)
 const range = ref([])
 const handling = ref(false)
