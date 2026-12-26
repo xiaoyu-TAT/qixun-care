@@ -53,10 +53,10 @@ images() {
       [[ -z $existing ]] || fail '镜像标签已存在，请使用新构建号。'
     done
   fi
-  # 通过文件清单限制构建上下文，不发送工作区、配置或运行数据。
-  tar -cf - -C "$PWD/deploy" api.Dockerfile -C "$(dirname "$jar_path")" zzyl-admin.jar |
+  # 只发送构建产物和清单中的文件。gzip 让 BuildKit 能识别以 macOS 扩展头开头的归档。
+  COPYFILE_DISABLE=1 tar -czf - -C "$PWD/deploy" api.Dockerfile -C "$(dirname "$jar_path")" zzyl-admin.jar |
     local_docker build --label "org.opencontainers.image.revision=$revision" -f api.Dockerfile -t "zzyl-api:$ZZYL_RELEASE" -
-  tar -cf - -C "$PWD/deploy" web.Dockerfile zzyl-vue.conf -C "$frontend" dist |
+  COPYFILE_DISABLE=1 tar -czf - -C "$PWD/deploy" web.Dockerfile zzyl-vue.conf -C "$frontend" dist |
     local_docker build --label "org.opencontainers.image.revision=$revision" -f web.Dockerfile -t "zzyl-web:$ZZYL_RELEASE" -
 }
 

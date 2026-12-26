@@ -2,6 +2,7 @@
 import json
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -218,7 +219,13 @@ esac
             (self.work / "deploy" / name).touch()
         self.executable("docker", """
 printf '%s\\n' "$*" >> called
-if [[ $1 == build ]]; then cat >/dev/null; fi
+if [[ $1 == build ]]; then
+  case "$*" in
+    *" -f api.Dockerfile "*) cat > api.tgz ;;
+    *" -f web.Dockerfile "*) cat > web.tgz ;;
+    *) exit 3 ;;
+  esac
+fi
 if [[ "$*" == "image ls "* && -f occupied ]]; then echo occupied; fi
 """)
         sha = "a" * 40
@@ -226,6 +233,11 @@ if [[ "$*" == "image ls "* && -f occupied ]]; then echo occupied; fi
         result = self.command("./deploy/deploy.sh", "images", **options)
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual(2, self.calls.read_text().count("--label org.opencontainers.image.revision=" + sha))
+        for service, expected in [
+                ("api", {"api.Dockerfile", "zzyl-admin.jar"}),
+                ("web", {"web.Dockerfile", "zzyl-vue.conf", "dist/index.html"})]:
+            with tarfile.open(self.work / (service + ".tgz"), "r:gz") as archive:
+                self.assertEqual(expected, {item.name for item in archive if item.isfile()})
         self.calls.unlink()
         (self.work / "occupied").touch()
         self.assertNotEqual(0, self.command("./deploy/deploy.sh", "images", **options).returncode)

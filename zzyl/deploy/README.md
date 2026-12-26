@@ -23,7 +23,7 @@
 | --- | --- |
 | `config` | 合并[基础服务](../compose.yaml)和[部署配置](compose.yaml)，静默检查配置 |
 | `build` | Maven 清理、编译、运行测试并打包，前端执行 `npm ci` 和 `npm run build`，检查启动类和页面入口 |
-| `images` | 仅用 JAR、dist 和部署文件构建 `zzyl-api`、`zzyl-web` 两个镜像 |
+| `images` | 仅用 JAR、dist 和部署文件构建 `zzyl-api`、`zzyl-web` 两个镜像。使用 gzip 压缩的 tar 流，避免 macOS 扩展文件头引起 Dockerfile 来源冲突 |
 | `infra` | 首次准备独立的 MySQL 与 Redis，已有容器不重建 |
 | `preflight` | 使用候选 API 的连接配置核对在役 MySQL、Redis 及库表、关键字段、索引、调度入口和菜单 |
 | `snapshot` | 只读显示部署项目的 API 和 Web 容器 ID、镜像 ID、运行和健康状态，包含已经停止的容器 |
