@@ -95,6 +95,8 @@ case "$*" in
   *"config --format json") cat candidate ;;
   *"ps -q mysql") printf '%064d\\n' 1 ;;
   *"ps -q redis") if [[ ! -f missing ]]; then printf '%064d\\n' 2; fi ;;
+  *"com.docker.compose.project"*)
+    if [[ ${!#} == *1 ]]; then cat mysql-site; else cat redis-site; fi ;;
   *"exec -T mysql"*) cat >/dev/null; cat schema ;;
   *"exec -T redis"*) echo PONG ;;
   "exec -i -e MYSQL_PWD "*)
@@ -106,11 +108,38 @@ case "$*" in
     if [[ -f auth-error ]]; then echo 'sample auth failure' >&2; fi
     echo PONG ;;
 """ + extra + "\nesac\n")
+        (self.work / "mysql-site").write_text(
+            f"{1:064d} zzyl-deploy mysql 0 zzyl-deploy_default volume zzyl-deploy_mysql-data /var/lib/mysql")
+        (self.work / "redis-site").write_text(
+            f"{2:064d} zzyl-deploy redis 0 zzyl-deploy_default volume zzyl-deploy_redis-data /data")
         return path
 
     def render_config(self, db="sample db $*", redis="sample redis $*"):
         env = {"ZZYL_DB_PASSWORD": db, "ZZYL_REDIS_PASSWORD": redis}
         (self.work / "candidate").write_text(json.dumps({"services": {"api": {"environment": env}}}))
+
+    def test_misplaced_database_or_cache_stops_before_connection_or_switch(self):
+        config = self.probe_sandbox()
+        for service, expected, replaced in (
+                ("mysql", "zzyl-deploy_mysql-data", "zzyl_mysql-data"),
+                ("redis", "zzyl-deploy_redis-data", "zzyl_redis-data"),
+                ("mysql", "zzyl-deploy_default", "zzyl_default"),
+                ("redis", "zzyl-deploy_default", "zzyl-deploy_default zzyl_default"),
+                ("mysql", "mysql 0", "mysql 1"),
+                ("redis", "volume", "bind"),
+                ("mysql", "zzyl-deploy mysql", "zzyl-deploy-verify mysql")):
+            with self.subTest(service=service, replaced=replaced):
+                site = self.work / (service + "-site")
+                prior = site.read_text()
+                site.write_text(prior.replace(expected, replaced))
+                result = self.command("./deploy/deploy.sh", "activate", ZZYL_ENV_FILE=str(config))
+                commands = self.calls.read_text()
+                site.write_text(prior)
+                self.calls.unlink()
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn("隔离", result.stderr)
+                self.assertNotIn("exec -i", commands)
+                self.assertNotIn("--pull never", commands)
 
     def test_candidate_credentials_override_old_working_credentials(self):
         path = self.probe_sandbox()

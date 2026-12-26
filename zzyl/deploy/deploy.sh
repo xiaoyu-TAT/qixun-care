@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export ZZYL_RELEASE="${ZZYL_RELEASE:-local}"
 env_file="${ZZYL_ENV_FILE:-$PWD/.local/deploy.env}"
+project="${ZZYL_DEPLOY_PROJECT-zzyl-deploy}"
 frontend="$PWD/../zzyl-vue3"
 jar_path="$PWD/zzyl-admin/target/zzyl-admin.jar"
 
@@ -13,7 +14,6 @@ local_docker() {
 }
 
 compose() {
-  local project="${ZZYL_DEPLOY_PROJECT-zzyl-deploy}"
   case "$project" in
     zzyl-deploy) ;;
     zzyl-deploy-verify)
@@ -97,7 +97,7 @@ preflight() {
   redis=$(compose ps -q redis 2>/dev/null) || fail '无法定位 Redis，请检查独立部署配置和服务状态。'
   # 已有容器保留旧配置。只在管道中读取候选 API 的实际连接参数。
   compose config --format json 2>/dev/null |
-    env -i "PATH=$PATH" "HOME=$HOME" python3 -B deploy/preflight.py "$mysql" "$redis"
+    env -i "PATH=$PATH" "HOME=$HOME" python3 -B deploy/preflight.py "$project" "$mysql" "$redis"
 }
 
 check_image_ids() {

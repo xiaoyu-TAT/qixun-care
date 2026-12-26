@@ -20,7 +20,24 @@ def probe(container, variable, password, args, statement=""):
     return process.stdout.strip()
 
 
-def check(mysql, redis):
+def check_site(project, service, container, destination):
+    # 只取身份、网络和挂载元数据，不把容器环境变量送进审批或日志。
+    template = ('{{.Id}} {{index .Config.Labels "com.docker.compose.project"}} '
+                '{{index .Config.Labels "com.docker.compose.service"}} {{len .HostConfig.PortBindings}} '
+                '{{range $name, $network := .NetworkSettings.Networks}}{{$name}} {{end}}'
+                '{{range .Mounts}}{{if or (eq .Destination "/var/lib/mysql") (eq .Destination "/data")}}'
+                '{{.Type}} {{.Name}} {{.Destination}} {{end}}{{end}}')
+    result = subprocess.run(["docker", "container", "inspect", "--format", template, container],
+                            text=True, capture_output=True, timeout=15)
+    fields = result.stdout.split()
+    expected = [project, service, "0", project + "_default", "volume", f"{project}_{service}-data", destination]
+    if (result.returncode or len(fields) != len(expected) + 1 or not fields[0].startswith(container)
+            or not re.fullmatch("[0-9a-f]{64}", fields[0]) or fields[1:] != expected):
+        sys.exit(f"{service} 隔离检查未通过，请核对项目、数据卷、网络和端口。")
+    return fields[0]
+
+
+def check(project, mysql, redis):
     try:
         env = json.load(sys.stdin)["services"]["api"]["environment"]
         db_password, redis_password = env["ZZYL_DB_PASSWORD"], env["ZZYL_REDIS_PASSWORD"]
@@ -31,6 +48,9 @@ def check(mysql, redis):
     if mysql == redis or not all(re.fullmatch("[0-9a-f]{12,64}", cid) for cid in (mysql, redis)):
         sys.exit("请确认部署项目中的 MySQL 和 Redis 各有一个正在运行的容器。")
 
+    # 两项都核对完再发起第一次连接，后续探针固定使用刚核对过的完整容器 ID。
+    mysql = check_site(project, "mysql", mysql, "/var/lib/mysql")
+    redis = check_site(project, "redis", redis, "/data")
     metadata = probe(mysql, "MYSQL_PWD", db_password,
                      ["mysql", "--protocol=tcp", "-h127.0.0.1", "-uzzyl", "-N", "-B", "zzyl"], SCHEMA_QUERY)
     try:
