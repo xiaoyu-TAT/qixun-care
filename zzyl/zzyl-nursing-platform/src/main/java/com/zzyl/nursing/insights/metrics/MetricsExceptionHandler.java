@@ -2,6 +2,7 @@ package com.zzyl.nursing.insights.metrics;
 
 import com.zzyl.common.core.domain.AjaxResult;
 import com.zzyl.common.exception.ServiceException;
+import com.zzyl.nursing.insights.brief.CareBriefController;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -10,7 +11,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
-@RestControllerAdvice(assignableTypes = InsightMetricsController.class)
+@RestControllerAdvice(assignableTypes = {InsightMetricsController.class, CareBriefController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @Slf4j
 public class MetricsExceptionHandler
