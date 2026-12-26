@@ -1,9 +1,11 @@
 package com.zzyl.nursing.iot;
 
 import com.zzyl.nursing.iot.mapper.AlertDeliveryMapper;
+import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
@@ -12,6 +14,19 @@ import org.springframework.transaction.event.TransactionalEventListener;
 public class AlertDeliveryService
 {
     private final AlertDeliveryMapper mapper;
+    private static final int[] WAIT_MINUTES = {2, 4, 8, 16};
+
+    @Transactional
+    public AlertNotice reserve(AlertNotice candidate, LocalDateTime now)
+    {
+        int attempt = candidate.getAttempts();
+        LocalDateTime next = attempt < WAIT_MINUTES.length ? now.plusMinutes(WAIT_MINUTES[attempt]) : null;
+        // 先原子占用本轮重试机会，事务提交后才接触网络。最后一次也要留出回执时间。
+        if (mapper.reserve(candidate, now, next) == 0 || next == null) return null;
+        AlertNotice active = mapper.current(candidate.getId());
+        if (active == null) mapper.invalidate(candidate.getId());
+        return active;
+    }
 
     public List<AlertNotice> pending(Long user)
     {

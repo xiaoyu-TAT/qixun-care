@@ -115,6 +115,19 @@ public class AlertSocket extends TextWebSocketHandler implements HandshakeInterc
     @TransactionalEventListener
     public void notifyUsers(AlertChange change)
     {
+        sendChange(change, true);
+    }
+
+    public void retry(AlertNotice notice)
+    {
+        AlertRecord record = new AlertRecord();
+        record.setId(notice.getAlertId());
+        record.setType(notice.getType());
+        sendChange(new AlertChange(record, List.of(notice.getUserId()), notice.getNotifyType()), false);
+    }
+
+    private void sendChange(AlertChange change, boolean refreshBeds)
+    {
         for (WebSocketSession client : clients.values())
         {
             try
@@ -127,11 +140,10 @@ public class AlertSocket extends TextWebSocketHandler implements HandshakeInterc
                 }
                 AlertRecord event = change.getRecord();
                 int type = change.getNotifyType();
-                if (SecurityUtils.hasPermi(user.getPermissions(), "elder:floor:smart"))
+                if (refreshBeds && SecurityUtils.hasPermi(user.getPermissions(), "elder:floor:smart"))
                 {
-                    // 看板仅刷新对应的状态，读数仍由有权限的床位接口提供。
-                    send(client, Map.of("notifyType", type, "isAllConsumer", true, "deviceId", event.getDeviceId(),
-                        "physicalLocationType", event.getPhysicalLocationType(), "deviceDescription", event.getDeviceDescription()));
+                    // 看板只需要刷新信号，床位和设备信息由有权限的接口返回。
+                    send(client, Map.of("notifyType", type, "isAllConsumer", true));
                 }
                 if (change.getRecipients().contains(user.getUserId())
                         && SecurityUtils.hasPermi(user.getPermissions(), "nursing:alertData:list"))

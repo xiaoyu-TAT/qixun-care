@@ -56,6 +56,39 @@ class AlertSocketTest
     }
 
     @Test
+    void boardReceivesOnlyARefreshSignal() throws Exception
+    {
+        WebSocketSession board = connect(8L);
+        login(8L).setPermissions(Set.of("elder:floor:smart"));
+        AlertRecord record = new AlertRecord();
+        record.setDeviceDescription("模拟楼栋与床位");
+        socket.notifyUsers(new AlertChange(record, List.of(), AlertChange.CREATED));
+        var message = org.mockito.ArgumentCaptor.forClass(TextMessage.class);
+        verify(board).sendMessage(message.capture());
+        assertEquals(Map.of("notifyType", 1, "isAllConsumer", true),
+            new ObjectMapper().readValue(message.getValue().getPayload(), Map.class));
+    }
+
+    @Test
+    void retriesWakeOnlyTheRecipientAndNeverExposeDeviceOrStaffDetails() throws Exception
+    {
+        WebSocketSession receiver = connect(7L);
+        WebSocketSession other = connect(8L);
+        var notice = new AlertNotice();
+        notice.setId(5L);
+        notice.setAlertId(42L);
+        notice.setType(1);
+        notice.setNotifyType(4);
+        notice.setUserId(7L);
+        socket.retry(notice);
+        var message = org.mockito.ArgumentCaptor.forClass(TextMessage.class);
+        verify(receiver).sendMessage(message.capture());
+        assertEquals(Map.of("alertId", 42, "type", 1, "notifyType", 4, "isAllConsumer", false),
+            new ObjectMapper().readValue(message.getValue().getPayload(), Map.class));
+        verify(other, never()).sendMessage(any());
+    }
+
+    @Test
     void sendsOnlyToLoggedInRecipientsAndRechecksSessionBeforeDelivery() throws Exception
     {
         WebSocketSession nurse = connect(7L);

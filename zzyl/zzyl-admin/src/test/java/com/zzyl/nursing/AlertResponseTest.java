@@ -82,6 +82,7 @@ class AlertResponseTest
     @Autowired private AlertResponseMapper mapper;
     @Autowired private AlertResponseService service;
     @Autowired private AlertDeliveryMapper delivery;
+    @Autowired private AlertDeliveryService notifications;
     @Autowired private ApplicationEventPublisher events;
     private JdbcTemplate db;
 
@@ -178,6 +179,42 @@ class AlertResponseTest
         assertTrue(delivery.pending(1L).isEmpty());
         db.update("update sys_user set status='0', del_flag='2' where user_id=1");
         assertTrue(delivery.pending(1L).isEmpty());
+    }
+
+    @Test
+    void eachRetryHasOneOwnerAndTheFourthFailedRetryStopsAutomaticSends()
+    {
+        publish(AlertChange.CREATED);
+        db.update("update alert_delivery set next_retry_at=? where user_id=7", created);
+        db.update("update alert_delivery set status=1 where user_id=1");
+        LocalDateTime now = created;
+        for (int delay : new int[]{ 2, 4, 8, 16 })
+        {
+            var candidate = delivery.due(now).get(0);
+            var notice = notifications.reserve(candidate, now);
+            assertEquals(43L, notice.getAlertId());
+            assertEquals(7L, notice.getUserId());
+            assertNull(notifications.reserve(candidate, now));
+            now = now.plusMinutes(delay);
+            assertTrue(delivery.due(now.minusSeconds(1)).isEmpty());
+        }
+        assertNull(notifications.reserve(delivery.due(now).get(0), now));
+        assertTrue(delivery.due(now.plusDays(1)).isEmpty());
+        assertEquals(3, db.queryForObject("select status from alert_delivery where user_id=7", Integer.class));
+        assertEquals(1, delivery.pending(7L).size());
+    }
+
+    @Test
+    void losingReceiverOrCurrentAccountStopsScheduledDelivery()
+    {
+        publish(AlertChange.CREATED);
+        db.update("update alert_delivery set next_retry_at=?", created);
+        var candidates = delivery.due(created);
+        assertEquals(2, candidates.size());
+        db.update("update sys_user set status='1' where user_id=7");
+        db.update("delete from alert_recipient where user_id=1");
+        for (var item : candidates) assertNull(notifications.reserve(item, created));
+        assertTrue(delivery.due(created.plusDays(5)).isEmpty());
     }
 
     @Test

@@ -16,3 +16,9 @@ CREATE TABLE IF NOT EXISTS alert_delivery (
     CONSTRAINT fk_delivery_recipient FOREIGN KEY (alert_id, user_id)
         REFERENCES alert_recipient(alert_id, user_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='报警提醒投递';
+
+INSERT INTO sys_job (job_name, job_group, invoke_target, cron_expression, misfire_policy,
+                     concurrent, status, create_by, create_time, remark)
+SELECT '报警提醒补发', 'DEFAULT', 'alertDeliveryTask.dispatch', '35 * * * * ?', '3', '1', '0', 'admin', NOW(),
+       '每分钟检查超时未接单和待回执的报警提醒'
+WHERE NOT EXISTS (SELECT 1 FROM sys_job WHERE REPLACE(TRIM(invoke_target), '()', '') = 'alertDeliveryTask.dispatch');
