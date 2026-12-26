@@ -105,6 +105,10 @@ cd qixun-care/zzyl
 
 [工作流配置](.github/workflows/ci.yml)列出了各项检查的执行目录和命令。默认 Maven 构建跳过依赖 Redis 的测试，数据库集成任务要求专项用例实际运行。微信真机与云端服务另行联调。
 
+### 版本交付
+
+[Jenkins](Jenkinsfile) 默认只构建。候选版本必须与当前 `main` 的完整提交号一致，且该次推送对应的五项检查全部通过。流水线用提交号和构建号标记镜像，在独立演示环境核对迁移、镜像和审批内容。审批后重新核验，再切换并检查服务。开发机的配置和数据卷不参与部署。仅允许回退到有成功记录、镜像仍可用且数据库结构兼容的版本。详见[交付和回退](zzyl/deploy/README.md#jenkins-交付)。
+
 ## 开发文档
 
 | 模块 | 常用入口 |
@@ -112,7 +116,7 @@ cd qixun-care/zzyl
 | [Java 后端](zzyl/) | [本地运行与调试](zzyl/README.md) · [权限管理](zzyl/README.md#权限管理) · [千帆配置](zzyl/README.md#配置百度千帆) |
 | [Vue 3 管理端](zzyl-vue3/) | [开发代理](zzyl-vue3/README.md#本地开发) · [代码结构](zzyl-vue3/README.md#代码结构) · [打包](zzyl-vue3/README.md#构建) |
 | [微信小程序](zzyl-mp-weixin/) | [导入微信开发者工具](zzyl-mp-weixin/README.md#首次导入) · [微信登录配置](zzyl/miniapp.md) |
-| 部署与运维 | [容器部署](zzyl/deploy/README.md) · [Jenkins 流水线](zzyl/deploy/README.md#jenkins-流水线) · [ELK 日志排查](zzyl/deploy/logging/README.md) |
+| 部署与运维 | [容器部署](zzyl/deploy/README.md) · [Jenkins 流水线](zzyl/deploy/README.md#jenkins-交付) · [ELK 日志排查](zzyl/deploy/logging/README.md) |
 
 若依上游代码的 MIT 许可见[后端许可证](zzyl/LICENSE)和[管理端许可证](zzyl-vue3/LICENSE)。
 

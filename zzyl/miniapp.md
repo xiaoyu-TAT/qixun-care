@@ -8,7 +8,7 @@
 
 | 接口端口 | 后端配置文件 | 修改配置后执行 |
 | --- | --- | --- |
-| 18080 容器部署 | 优先使用 `ZZYL_ENV_FILE` 指定的文件，其次为 `.local/deploy.env`，最后为 `.env` | 首次按[部署说明](deploy/README.md)构建镜像。仅更新配置时运行 `./deploy/deploy.sh up` |
+| 18080 容器部署 | 使用 `ZZYL_ENV_FILE` 指定的独立绝对路径，默认 `.local/deploy.env`，禁止复用开发配置 | 初次可用 `./bin/init-env.sh --deploy` 创建独立配置。按照[部署说明](deploy/README.md)核对环境、镜像和数据库后审批切换。 |
 | 8081 本机开发 | `.env` | `./dev.sh restart` |
 
 如果后端日志出现微信登录错误编号 `40125`，请核对当前小程序的 AppSecret。管理员可登录[微信公众平台](https://mp.weixin.qq.com/)，在“开发管理 → 开发设置 → 开发者 ID”中核对 AppID 并获取对应的小程序密钥。若只能重置，先确认使用原密钥的服务并安排同步更新。替换当前后端配置中的 `ZZYL_WECHAT_APP_SECRET` 后重启服务，再点击“微信快速登录”获取新的临时码。
