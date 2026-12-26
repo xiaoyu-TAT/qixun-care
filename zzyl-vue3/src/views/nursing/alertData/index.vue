@@ -31,8 +31,10 @@
       <el-tag v-if="query.id" type="warning" closable @close="clear">仅查看报警 #{{ query.id }}</el-tag>
       <span class="live" :class="{ connected: alertsConnected }">{{ alertsConnected ? '实时通知已连接' : '实时通知连接中，可手动刷新' }}</span>
       <el-switch v-if="voiceSupported" v-model="voiceEnabled" active-text="语音提醒" @change="saveVoice" />
+      <el-button link type="primary" icon="DataAnalysis" @click="stats = true">响应统计</el-button>
       <right-toolbar v-model:showSearch="showSearch" @queryTable="refresh" />
     </div>
+    <ResponseStats v-if="stats" @closed="stats = false" />
     <el-table v-loading="loading" :data="rows" row-key="id" empty-text="没有符合条件的报警记录">
       <el-table-column label="报警时间" width="170">
         <template #default="{ row }">{{ parseTime(row.createTime) }}</template>
@@ -114,11 +116,13 @@ import { claimAlert, listAlerts, resolveAlert } from '@/api/nursing/alert'
 import { alertsConnected, voiceEnabled } from '@/composables/useAlertSocket'
 import { useMonitorList } from '../iot/useMonitorList'
 import { displayValue } from '../iot/readings'
+import ResponseStats from './ResponseStats.vue'
 
 const { proxy } = getCurrentInstance()
 const route = useRoute()
 const router = useRouter()
 const showSearch = ref(true)
+const stats = ref(false)
 const selected = ref(null)
 const range = ref([])
 const handling = ref(false)
@@ -222,6 +226,7 @@ function start() {
 
 function stop() {
   active = false
+  stats.value = false
   closeDialog()
   window.removeEventListener('zzyl:alert-change', refresh)
 }
