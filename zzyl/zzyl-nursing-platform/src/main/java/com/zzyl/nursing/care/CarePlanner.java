@@ -4,9 +4,11 @@ import com.zzyl.nursing.care.mapper.CareTaskMapper;
 import com.zzyl.nursing.care.mapper.CareTaskMapper.Item;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import lombok.Getter;
 import org.springframework.beans.factory.annotation.Value;
@@ -63,6 +65,8 @@ public class CarePlanner
 
         LocalDateTime start = now.toLocalDate().atStartOfDay();
         Set<Long> planned = new HashSet<>(tasks.scheduled(id, start, start.plusDays(1)));
+        Map<Integer, CareTaskMapper.Duty> duties = new HashMap<>();
+        tasks.duties(id).forEach(duty -> duties.put(duty.getShiftNo(), duty));
         for (Item item : tasks.plans(id))
         {
             // 同一项目当日一旦排期，后续修改不再重写已分派的责任和既有执行记录。
@@ -94,7 +98,11 @@ public class CarePlanner
                 task.setScheduledAt(at);
                 task.setDueAt(at.plusMinutes(graceMinutes));
                 task.setShiftNo(at.getHour() / 8);
+                CareTaskMapper.Duty duty = duties.get(task.getShiftNo());
+                if (duty != null) task.setAssigneeId(duty.getUserId());
                 result.created += tasks.insert(task);
+                if (duty != null)
+                    tasks.transfer(task.getId(), 2, null, duty.getUserId(), duty.getOperatorId(), now);
             }
         }
         return result;

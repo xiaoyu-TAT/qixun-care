@@ -49,4 +49,38 @@
         update care_task set status = 3, pending_to_id = null, version = version + 1
         where check_in_id = #{id} and status = 0
     </update>
+
+    <!-- 负责报警的护理员是分工候选人。当前入住的班次必须由主管单独确认。 -->
+    <sql id="eligible">
+        u.status = '0' and u.del_flag = '0'
+        and exists (select 1 from sys_user_role ur join sys_role r on r.role_id = ur.role_id
+                    where ur.user_id = u.user_id and r.role_key = 'iot_nurse'
+                      and r.status = '0' and r.del_flag = '0')
+        and (select count(distinct m.perms)
+             from sys_user_role ur join sys_role r on r.role_id = ur.role_id
+             join sys_role_menu rm on rm.role_id = r.role_id join sys_menu m on m.menu_id = rm.menu_id
+             where ur.user_id = u.user_id and r.status = '0' and r.del_flag = '0' and m.status = '0'
+               and m.perms in ('nursing:care:list', 'nursing:care:execute')) = 2
+    </sql>
+    <select id="nurses" resultType="com.zzyl.nursing.care.mapper.CareTaskMapper$Nurse">
+        select u.user_id as id, u.nick_name as name,
+               exists (select 1 from nursing_elder a join check_in c on c.elder_id = a.elder_id
+                       where c.id = #{id} and a.nursing_id = u.user_id) as recommended
+        from sys_user u where <include refid="eligible"/> order by recommended desc, u.user_id
+    </select>
+    <select id="duties" resultType="com.zzyl.nursing.care.mapper.CareTaskMapper$Duty">
+        select d.shift_no as shiftNo, d.user_id as userId, d.operator_id as operatorId
+        from care_duty d join sys_user u on u.user_id = d.user_id
+        where d.check_in_id = #{id} and <include refid="eligible"/>
+    </select>
+    <insert id="saveDuty">
+        insert into care_duty (check_in_id, shift_no, user_id, operator_id, updated_at)
+        values (#{id}, #{shift}, #{user}, #{operator}, #{now})
+        on duplicate key update user_id = #{user}, operator_id = #{operator}, updated_at = #{now}
+    </insert>
+    <insert id="transfer">
+        insert into care_transfer (task_id, kind, from_user_id, to_user_id, operator_id, created_at, confirmed_at)
+        values (#{task}, #{kind}, #{from}, #{to}, #{operator}, #{now},
+                <choose><when test="kind == 1">null</when><otherwise>#{now}</otherwise></choose>)
+    </insert>
 </mapper>

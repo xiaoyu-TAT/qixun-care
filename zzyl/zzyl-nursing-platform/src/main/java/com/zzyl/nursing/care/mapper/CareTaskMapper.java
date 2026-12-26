@@ -41,4 +41,29 @@ public interface CareTaskMapper
     int insert(CareTask task);
     int stopTransfers(@Param("id") Long id, @Param("now") LocalDateTime now);
     int voidOpen(@Param("id") Long id);
+
+    @Getter
+    @Setter
+    class Nurse
+    {
+        private Long id;
+        private String name;
+        private boolean recommended;
+    }
+
+    @Getter
+    @Setter
+    class Duty
+    {
+        private int shiftNo;
+        private Long userId;
+        private Long operatorId;
+    }
+
+    List<Nurse> nurses(@Param("id") Long id);
+    List<Duty> duties(@Param("id") Long id);
+    void saveDuty(@Param("id") Long id, @Param("shift") int shift, @Param("user") Long user,
+                  @Param("operator") Long operator, @Param("now") LocalDateTime now);
+    void transfer(@Param("task") Long task, @Param("kind") int kind, @Param("from") Long from,
+                  @Param("to") Long to, @Param("operator") Long operator, @Param("now") LocalDateTime now);
 }

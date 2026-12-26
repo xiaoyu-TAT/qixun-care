@@ -59,6 +59,18 @@ final class CareFixture
         db.update("insert into nursing_project values(21,'早晚照护',1), (22,'停用项目',0), (23,'日期待定',1)");
         db.update("insert into nursing_project_plan values (11,21,'07:00、20:00',0,2,null,null),"
             + " (11,22,'07:00',0,1,null,null), (11,23,'17:00',0,3,null,null)");
+        db.execute("create table sys_user(user_id bigint primary key, nick_name varchar, status int, del_flag int)");
+        db.execute("create table sys_user_role(user_id bigint, role_id bigint)");
+        db.execute("create table sys_role(role_id bigint primary key, role_key varchar, status int, del_flag int)");
+        db.execute("create table sys_role_menu(role_id bigint, menu_id bigint)");
+        db.execute("create table sys_menu(menu_id bigint primary key, perms varchar, status int)");
+        db.execute("create table nursing_elder(elder_id bigint, nursing_id bigint)");
+        db.update("insert into sys_user values (7,'甲',0,0),(8,'乙',0,0),(9,'丙',1,0),(10,'丁',0,0)");
+        db.update("insert into sys_role values (1,'iot_nurse',0,0),(2,'iot_repair',0,0)");
+        db.update("insert into sys_user_role values (7,1),(8,1),(9,1),(10,2)");
+        db.update("insert into sys_menu values (1,'nursing:care:list',0),(2,'nursing:care:execute',0)");
+        db.update("insert into sys_role_menu values (1,1),(1,2)");
+        db.update("insert into nursing_elder values (3,8),(3,9)");
         CareSchemaTest.migrate(db);
     }
 
