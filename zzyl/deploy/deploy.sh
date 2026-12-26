@@ -41,9 +41,9 @@ images() {
 }
 
 verify() {
-  local address page captcha rooms
+  local address page captcha rooms socket_status
   address=$(compose port web 80)
-  [[ $address == 127.0.0.1:* ]] || fail '未找到本机 Nginx 端口。'
+  [[ $address =~ ^127\.0\.0\.1:[0-9]{1,5}$ ]] || fail '未找到本机 Nginx 端口。'
   page=$(curl --noproxy '*' -fsS --max-time 10 "http://$address/login")
   [[ $page == *'id="app"'* ]] || fail '前端路由检查失败。'
   captcha=$(curl --noproxy '*' -fsS --max-time 15 "http://$address/prod-api/captchaImage")
@@ -57,7 +57,13 @@ verify() {
     node -e 'const r = require("fs").readFileSync(0, "utf8").split("\n")
       if (r.pop() !== "401" || JSON.parse(r.join("\n")).code !== 401) process.exit(1)' ||
     fail '小程序预约接口应要求登录。'
-  echo "已验证管理端、验证码、小程序房型和预约鉴权：http://$address/login"
+  # 无凭证的握手应被报警通道拒绝，避免把错误的前端兜底页当成正常响应。
+  socket_status=$(curl --http1.1 --noproxy '*' -sS -o /dev/null -w '%{http_code}' --max-time 10 \
+    -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
+    -H "Sec-WebSocket-Key: $(openssl rand -base64 16)" -H "Origin: http://$address" \
+    "http://$address/prod-api/ws/alerts")
+  [[ $socket_status == 403 ]] || fail '报警通道未按预期拒绝无凭证连接，请检查代理和鉴权。'
+  echo '已验证管理端、验证码、小程序房型、预约鉴权和报警通道的匿名访问限制。'
 }
 
 infra() {

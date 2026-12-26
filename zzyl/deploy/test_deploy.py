@@ -76,3 +76,25 @@ if [[ "$*" == *"exec -T mysql"* ]]; then cat >/dev/null; echo 'table:sys_config'
         self.assertIn("28-alert-claim.sql", result.stderr)
         self.assertIn("exec -T mysql", self.calls.read_text())
         self.assertNotIn("api web", self.calls.read_text())
+
+    def test_health_checks_include_websocket_denial_and_application_codes(self):
+        config = self.work / "deployment"
+        config.write_text("independent")
+        (self.work / "node").symlink_to(shutil.which("node"))
+        self.executable("docker", "echo '127.0.0.1:51088'")
+        self.executable("curl", """
+case "${!#}" in
+  */login) echo '<div id="app">' ;;
+  */captchaImage) echo "{\\"code\\":${CAPTCHA:-200}}" ;;
+  */member/roomTypes*) echo '{"code":200,"data":[]}' ;;
+  */cancelled-count) echo '{"code":401}'; printf 401 ;;
+  */ws/alerts)
+    [[ "$*" == *"Upgrade: websocket"* ]] || exit 1
+    echo "$SOCKET_RESULT" ;;
+  *) exit 2 ;;
+esac
+""")
+        for ws, captcha, success in [("403", "200", True), ("200", "200", False), ("403", "500", False)]:
+            result = self.command("./deploy/deploy.sh", "verify", ZZYL_ENV_FILE=str(config),
+                                  SOCKET_RESULT=ws, CAPTCHA=captcha)
+            self.assertEqual(success, result.returncode == 0, result.stderr)
