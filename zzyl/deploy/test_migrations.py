@@ -76,7 +76,8 @@ class MigrationTests(unittest.TestCase):
             "32": {"permission:nursing:care:manage", "job:careTaskJob.run"},
             "33": {"column:care_bill.confirmed_at", "permission:nursing:order:complete",
                    "permission:nursing:order:cancel", "permission:nursing:order:list"},
-            "34": {"permission:nursing:insights:summarize"},
+            "34": {"permission:nursing:insights:list", "permission:nursing:insights:summarize",
+                   "permission:nursing:insights:operations"},
             "35": {"column:alert_delivery.acknowledged_at", "job:alertDeliveryTask.dispatch"},
             "36": {"permission:nursing:checkIn:sensitive"},
         }
