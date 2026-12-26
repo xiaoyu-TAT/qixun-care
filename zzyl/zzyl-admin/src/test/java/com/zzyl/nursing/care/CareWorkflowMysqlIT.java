@@ -2,6 +2,9 @@ package com.zzyl.nursing.care;
 
 import com.zzyl.common.exception.ServiceException;
 import com.zzyl.nursing.care.mapper.CareTaskMapper;
+import com.zzyl.nursing.insights.brief.BriefWindow;
+import com.zzyl.nursing.insights.brief.CareBriefService;
+import com.zzyl.nursing.insights.brief.mapper.CareBriefMapper;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -42,8 +45,11 @@ class CareWorkflowMysqlIT
 
         var factory = new SqlSessionFactoryBean();
         factory.setDataSource(source);
-        factory.setMapperLocations(new ClassPathResource("mapper/nursing/CareTaskMapper.xml"));
-        var mapper = new SqlSessionTemplate(factory.getObject()).getMapper(CareTaskMapper.class);
+        factory.setMapperLocations(new ClassPathResource("mapper/nursing/CareTaskMapper.xml"),
+            new ClassPathResource("mapper/nursing/CareBriefMapper.xml"));
+        var session = new SqlSessionTemplate(factory.getObject());
+        var mapper = session.getMapper(CareTaskMapper.class);
+        var briefs = new CareBriefService(session.getMapper(CareBriefMapper.class));
         var planner = new CarePlanner(mapper, 60);
         var care = new CareOperations(mapper);
         var tx = new TransactionTemplate(new DataSourceTransactionManager(source));
@@ -70,6 +76,11 @@ class CareWorkflowMysqlIT
         handover.setVersion(0);
         handover.setUserId(id + 1);
         tx.executeWithoutResult(s -> care.handover(task, id, handover, next));
+        var shift = new BriefWindow("shift", id, next);
+        var pending = briefs.read(shift, id + 1, false);
+        assertEquals(1, pending.getCounts().getTransferring());
+        assertEquals(1, pending.getCounts().getOverdue());
+        assertTrue(pending.getSources().get(0).isTransferring());
         var confirm = new CareRequest();
         confirm.setVersion(1);
         tx.executeWithoutResult(s -> care.confirm(task, id + 1, confirm, next));
@@ -80,6 +91,10 @@ class CareWorkflowMysqlIT
         tx.executeWithoutResult(s -> care.execute(task, id + 1, result, next));
         assertEquals(id + 1, db.queryForObject("select executor_id from care_task where id=? and status=1", Long.class, task));
         assertEquals(2, care.history(task, id + 1, false, next).size());
+        var records = briefs.read(new BriefWindow("week", id, next), id + 1, false);
+        assertEquals(1, records.getCounts().getDone());
+        assertEquals(1, records.getCounts().getLate());
+        assertTrue(records.getSources().get(0).isLate());
 
         // 同一长者、同一床位再次入住，原排期仍保留，旧分工不会自动延续。
         db.update("update check_in set status=1 where id=?", id);
@@ -88,6 +103,8 @@ class CareWorkflowMysqlIT
         assertEquals(2, tx.execute(s -> planner.generate(id + 1, next).getCreated()).intValue());
         assertEquals(0, db.queryForObject("select count(assignee_id) from care_task where check_in_id=?", Integer.class, id + 1));
         assertTrue(care.list(new CareQuery(), id + 1, false, next).isEmpty());
+        assertThrows(ServiceException.class, () -> briefs.read(shift, id + 1, false));
+        assertThrows(ServiceException.class, () -> briefs.read(shift, id, true));
     }
 
     private void prepare(JdbcTemplate db, long id)
