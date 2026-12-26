@@ -1,3 +1,4 @@
+@import "../records.wxss";
 /* 水平间距 */
 /* 水平间距 */
 .data-v-047f72df:root {
@@ -163,4 +164,14 @@
   color: var(--neutral-color-font);
   font-weight: normal;
   font-weight: 700;
+}
+
+.bill-filter {
+  max-width: 280rpx;
+  padding: 12rpx 18rpx;
+  background: #fff;
+  border-radius: 14rpx;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

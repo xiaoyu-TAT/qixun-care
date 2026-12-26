@@ -1,1 +1,17 @@
-<view class="data-v-047f72df"><view class="pageCon appList itemListBox billBox data-v-047f72df"><nav-bar wx:if="{{a}}" class="data-v-047f72df" u-i="047f72df-0" bind:__l="__l" u-p="{{a}}"></nav-bar><view wx:if="{{b}}" class="data-v-047f72df"><list wx:if="{{i}}" class="r data-v-047f72df" u-r="list" bindhandleFamily="{{d}}" bindsetTabIndex="{{e}}" bindsetElderId="{{f}}" bindhandleDelete="{{g}}" bindonReachBottom="{{h}}" u-i="047f72df-1" bind:__l="__l" u-p="{{i}}"></list></view><net-fail wx:else class="data-v-047f72df" u-i="047f72df-2" bind:__l="__l" u-p="{{j||''}}"></net-fail></view><family-view wx:if="{{m}}" class="r data-v-047f72df" u-r="familyPopup" bindbindFamily="{{l}}" u-i="047f72df-3" bind:__l="__l" u-p="{{m}}"></family-view></view>
+<view class="pageCon data-v-047f72df">
+  <nav-bar wx:if="{{a}}" u-i="047f72df-0" bind:__l="__l" u-p="{{a}}" />
+  <view wx:if="{{b}}" class="qx-records" style="{{'padding-top:' + top}}">
+    <view class="qx-line">
+      <view class="bill-filter" bindtap="{{d}}">{{familyName}} ▾</view>
+      <picker mode="date" fields="month" bindchange="{{monthChange}}">
+        <view class="bill-filter">{{month || '全部月份'}} ▾</view>
+      </picker>
+      <view wx:if="{{month}}" class="qx-muted" bindtap="{{clearMonth}}">清除月份</view>
+    </view>
+    <view class="qx-hint">仅列出您下单且已完成的护理服务。核对账单不产生扣款。</view>
+    <list wx:if="{{i}}" bindsetTabIndex="{{e}}" bindopenBill="{{openBill}}" u-i="047f72df-1" bind:__l="__l" u-p="{{i}}" />
+  </view>
+  <net-fail wx:else u-i="047f72df-2" bind:__l="__l" u-p="{{j||''}}" />
+  <family-view wx:if="{{m}}" class="r" u-r="familyPopup" bindbindFamily="{{l}}" u-i="047f72df-3" bind:__l="__l" u-p="{{m}}" />
+  <detail-view wx:if="{{detail}}" bindclose="{{close}}" bindconfirm="{{confirm}}" u-i="047f72df-4" bind:__l="__l" u-p="{{detail}}" />
+</view>
