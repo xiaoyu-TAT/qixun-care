@@ -49,6 +49,27 @@ class HealthMetricsTest
     }
 
     @Test
+    void currentDutyAndPendingTaskCannotOutliveNursingEligibility()
+    {
+        db.update("insert into care_task values(22,3,null,0,'2027-01-11',null)");
+        assertEquals(1, service.residents(4L, false, NOW).size());
+        assertEquals(1, service.residents(3L, false, NOW).size());
+
+        // 默认分工仍在，其他角色也有操作权限，但已经不再是护理员。
+        db.update("delete from sys_user_role where user_id=4 and role_id=1");
+        assertTrue(service.residents(4L, false, NOW).isEmpty());
+        assertEquals(403, assertThrows(ServiceException.class,
+            () -> service.report(4L, false, 21L, new MetricWindow(7, NOW))).getCode());
+
+        // 仍有本人待办，但执行权限已被撤回。
+        db.update("delete from sys_role_menu where role_id=1 and menu_id=2");
+        assertTrue(service.residents(3L, false, NOW).isEmpty());
+        assertEquals(403, assertThrows(ServiceException.class,
+            () -> service.report(3L, false, 22L, new MetricWindow(7, NOW))).getCode());
+        assertEquals(2, service.residents(3L, true, NOW).size());
+    }
+
+    @Test
     void sampleWeightedAverageKeepsMissingDaysSeparateFromZeroAndDoesNotInterpolate()
     {
         String sql = "insert into device_data values(?,?,?,'watch_services',?,?,?)";

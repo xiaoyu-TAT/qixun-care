@@ -41,7 +41,8 @@ class InsightMetricsMysqlIT
         long id = 90000000L + Long.parseLong(run.substring(0, 6), 16);
         var factory = new SqlSessionFactoryBean();
         factory.setDataSource(source);
-        factory.setMapperLocations(new ClassPathResource("mapper/nursing/InsightMetricsMapper.xml"));
+        factory.setMapperLocations(new ClassPathResource("mapper/nursing/CareTaskMapper.xml"),
+            new ClassPathResource("mapper/nursing/InsightMetricsMapper.xml"));
         var session = new SqlSessionTemplate(factory.getObject());
         var mapper = session.getMapper(InsightMetricsMapper.class);
         var health = new HealthMetrics(mapper);
@@ -56,6 +57,10 @@ class InsightMetricsMysqlIT
             // JdbcTemplate 写入不会让同一事务内的 MyBatis 一级缓存失效。
             session.clearCache();
             verifyHealth(health, id);
+            db.update("delete from sys_user_role where user_id=?", id);
+            session.clearCache();
+            assertTrue(health.residents(id, false, NOW).isEmpty());
+            assertEquals(403, assertThrows(ServiceException.class, () -> health.report(id, false, id, window)).getCode());
             verifyOperations(before, operations.report(window));
         });
         assertEquals(0, db.queryForObject("select count(*) from check_in where id=?", Integer.class, id));
@@ -120,6 +125,7 @@ class InsightMetricsMysqlIT
             + "values(?,?,?,?,?,'ci','合成家属','ci','2027-01-01','2027-01-10','2027-02-01',1)",
             id, id, name, name, name);
         db.update("insert into sys_user(user_id,user_name,nick_name) values(?,?,?)", id, "metrics" + id, name);
+        db.update("insert into sys_user_role(user_id,role_id) select ?,role_id from sys_role where role_key='iot_nurse'", id);
         db.update("insert into care_duty(check_in_id,shift_no,user_id,operator_id) values(?,1,?,?)", id, id, id);
     }
 
