@@ -47,7 +47,20 @@ def image_ids(version, sha):
     return images
 
 
+def deployment_project():
+    project = os.environ.get("ZZYL_DEPLOY_PROJECT", "zzyl-deploy")
+    if project not in {"zzyl-deploy", "zzyl-deploy-verify"}:
+        raise ValueError("部署目标无效，请核对专用 Compose 项目。")
+    return project
+
+
+def recorded_candidate(record):
+    # 旧版只允许默认部署项目。只在比较时补齐，不改写原始凭证。
+    return {"project": "zzyl-deploy", **record["candidate"]}
+
+
 def candidate(action, version, ledger):
+    project = deployment_project()
     if not VERSION.fullmatch(version):
         raise ValueError("请使用完整提交号和原构建号指定版本。")
     sha, build = version.split("-")
@@ -64,10 +77,11 @@ def candidate(action, version, ledger):
     if not re.fullmatch(r"[1-9][0-9]*\.[1-9][0-9]*", ci):
         raise ValueError("缺少有效 CI 编号和轮次。")
     actual = {"repository": REPOSITORY, "version": version, "sha": sha, "ci": ci,
-              "layout": layout(), "images": image_ids(version, sha)}
-    if previous is not None and (previous["status"] != "success" or previous["action"] != "DEPLOY"
-                                 or previous["candidate"] != actual):
-        raise ValueError("原发布记录、镜像或数据库迁移与当前部署要求不符，请人工评估恢复方案。")
+              "layout": layout(), "images": image_ids(version, sha), "project": project}
+    if previous is not None:
+        original = recorded_candidate(previous)
+        if previous["status"] != "success" or previous["action"] != "DEPLOY" or original != actual:
+            raise ValueError("原发布项目、记录、镜像或数据库迁移与当前部署要求不符，请人工评估恢复方案。")
     return actual
 
 
@@ -109,7 +123,9 @@ def starting_point(action, ledger, live):
         record = json.loads(active.read_text())
         if record.get("status") != "success" or record.get("action") not in {"DEPLOY", "ROLLBACK"}:
             raise ValueError("当前版本台账无效，请先核对最近成功记录。")
-        prior = record["candidate"]
+        prior = recorded_candidate(record)
+        if prior["project"] != deployment_project():
+            raise ValueError("当前台账属于其他部署项目，请核对节点和发布目录。")
         version, expected = prior["version"], prior["images"]
         if (prior["repository"] != REPOSITORY or not VERSION.fullmatch(version) or set(expected) != set(live)
                 or not all(IMAGE.fullmatch(value) for value in expected.values())):
@@ -117,7 +133,7 @@ def starting_point(action, ledger, live):
         path = ledger / (version + ".json")
         original = json.loads(path.read_text()) if path.is_file() else {}
         if (original.get("action") != "DEPLOY" or original.get("status") != "success"
-                or original.get("candidate") != prior):
+                or not isinstance(original.get("candidate"), dict) or recorded_candidate(original) != prior):
             problem = "当前版本缺少匹配的成功发布记录"
         elif any(not app or app["status"] != "running" or app["health"] != "healthy" for app in live.values()):
             problem = "应用缺失、停机或未就绪"
@@ -157,6 +173,7 @@ def run(stage):
     if not config.is_absolute() or not config.is_file():
         raise ValueError("缺少独立部署配置，请检查 Jenkins 的文件凭据。")
     env = dict(local_env(), ZZYL_ENV_FILE=str(config), ZZYL_RELEASE=version,
+               ZZYL_DEPLOY_PROJECT=manifest["project"],
                ZZYL_API_ID=manifest["images"]["api"], ZZYL_WEB_ID=manifest["images"]["web"])
     if os.environ.get("ZZYL_WEB_PORT"):
         env["ZZYL_WEB_PORT"] = os.environ["ZZYL_WEB_PORT"]

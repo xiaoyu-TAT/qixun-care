@@ -63,6 +63,14 @@ python3 -B -m unittest discover -s deploy -p 'test_*.py'
 java -cp /绝对路径/groovy-3.0.25.jar groovy.ui.GroovyMain deploy/test_jenkins.groovy
 ```
 
+## 在同一台机器隔离回退演练
+
+默认项目为 `zzyl-deploy`。机器上已有部署库时，请为演练使用专用节点、单独生成的部署配置、空发布目录与空闲的回环端口。不要复制已有数据库、开发配置或发布台账。首次准备前，核对演练项目名下没有旧容器或数据卷。
+
+在准备基础服务的终端和 Jenkins 专用节点上同时设置 `ZZYL_DEPLOY_PROJECT=zzyl-deploy-verify` 和 `ZZYL_WEB_PORT=18081`。终端还需将 `ZZYL_ENV_FILE` 指向独立的绝对路径。节点则由 Jenkins 文件凭据提供相同配置。检查 `./deploy/deploy.sh config` 后，按下节准备基础服务。演练项目的 MySQL 和 Redis 无宿主机端口，数据卷和网络以 `zzyl-deploy-verify_` 开头。
+
+审批时核对候选中的 `project`、版本和两份镜像 ID。脚本拒绝切到开发项目，也拒绝跨部署项目套用台账。旧版没有项目名的记录仅适用于默认项目。先成功交付两个版本，再回退至第一个版本，核对服务、数据卷和版本记录，最后切回第二个版本。整个过程只切换应用。
+
 ## Jenkins 交付
 
 1. 仅允许受信任的维护者配置任务、凭据、Replay 和节点。使用一个专用 Linux 或 macOS 节点，标签为 `zzyl-deploy`，保持单执行器、固定本机 Docker 上下文和专属工作区。不要复用开发机仓库，禁止外部 PR、开发任务与其他作业使用本节点及部署目录。

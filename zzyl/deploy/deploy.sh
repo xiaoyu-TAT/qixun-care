@@ -13,12 +13,20 @@ local_docker() {
 }
 
 compose() {
+  local project="${ZZYL_DEPLOY_PROJECT-zzyl-deploy}"
+  case "$project" in
+    zzyl-deploy) ;;
+    zzyl-deploy-verify)
+      [[ -n ${ZZYL_ENV_FILE:-} && -n ${ZZYL_WEB_PORT:-} ]] ||
+        fail '演练需要独立配置和端口，请指定 ZZYL_ENV_FILE 和 ZZYL_WEB_PORT。' ;;
+    *) fail '部署目标无效，请核对专用 Compose 项目。' ;;
+  esac
   [[ $env_file == /* && -f $env_file && -s $env_file && ! $env_file -ef .env ]] ||
     fail '请指定独立部署配置的绝对路径 ZZYL_ENV_FILE，或检查 .local/deploy.env。'
   # 只传入部署所需的环境变量，避免开发终端已导出的密码覆盖独立配置。
   local -a allowed=("PATH=$PATH" "HOME=$HOME" "ZZYL_RELEASE=$ZZYL_RELEASE")
   if [[ -n ${ZZYL_WEB_PORT:-} ]]; then allowed+=("ZZYL_WEB_PORT=$ZZYL_WEB_PORT"); fi
-  env -i "${allowed[@]}" docker compose --project-name zzyl-deploy --env-file "$env_file" \
+  env -i "${allowed[@]}" docker compose --project-name "$project" --env-file "$env_file" \
     -f compose.yaml -f deploy/compose.yaml "$@"
 }
 
