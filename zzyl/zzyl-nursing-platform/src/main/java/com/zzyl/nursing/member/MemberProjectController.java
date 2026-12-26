@@ -9,6 +9,7 @@ import com.zzyl.nursing.service.INursingProjectService;
 import com.zzyl.oss.AttachmentStorage;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
+import io.swagger.annotations.ApiParam;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +20,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -62,14 +64,18 @@ public class MemberProjectController
 
     @ApiOperation("查看启用的护理项目")
     @GetMapping(value = "/{id:[0-9]+}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public AjaxResult detail(@PathVariable("id") Long id, HttpServletRequest request)
+    public AjaxResult detail(@PathVariable("id") Long id, HttpServletRequest request,
+                             @ApiParam(hidden = true) @AuthenticationPrincipal Long member)
     {
         NursingProject item = projects.selectEnabledProjectById(id);
         if (item == null)
         {
             return AjaxResult.error(404, "该服务已下架，请返回列表选择其他服务。");
         }
-        return AjaxResult.success(display(item, projectBase(request), true));
+        Map<String, Object> data = display(item, projectBase(request), true);
+        data.put("canOrder", member != null && item.getPrice() != null && item.getPrice().signum() >= 0
+            && item.getName() != null && !item.getName().isBlank());
+        return AjaxResult.success(data);
     }
 
     @ApiOperation("查看启用项目的展示图片")
@@ -109,10 +115,6 @@ public class MemberProjectController
         data.put("nursingRequirement", item.getNursingRequirement() == null ? "" : item.getNursingRequirement());
         String suffix = detail ? "/image?detail=true" : "/image";
         data.put("image", hasImage(item) ? base + "/" + item.getId() + suffix : "");
-        if (detail)
-        {
-            data.put("canOrder", false);
-        }
         return data;
     }
 
