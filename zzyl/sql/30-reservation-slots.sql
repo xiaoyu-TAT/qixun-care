@@ -43,18 +43,18 @@ DEALLOCATE PREPARE add_slots;
 
 START TRANSACTION;
 SET @nursing = (SELECT menu_id FROM sys_menu WHERE parent_id = 0 AND path = 'nursing' AND menu_type = 'M');
-INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, menu_type, perms, icon, create_by, create_time)
-SELECT 7400, '到访预约', @nursing, 12, 'reservation', 'nursing/reservation/index', 'C',
+INSERT INTO sys_menu (menu_name, parent_id, order_num, path, component, menu_type, perms, icon, create_by, create_time)
+SELECT '到访预约', @nursing, 12, 'reservation', 'nursing/reservation/index', 'C',
        'nursing:reservation:list', 'date', 'admin', NOW()
 WHERE @nursing IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sys_menu WHERE parent_id = @nursing AND path = 'reservation');
 
 SET @reservation = (SELECT menu_id FROM sys_menu WHERE parent_id = @nursing AND path = 'reservation'
                     AND component = 'nursing/reservation/index' AND menu_type = 'C');
-INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, menu_type, perms, create_by, create_time)
-SELECT a.id, a.label, @reservation, a.seq, '#', 'F', CONCAT('nursing:reservation:', a.action), 'admin', NOW()
+INSERT INTO sys_menu (menu_name, parent_id, order_num, path, menu_type, perms, create_by, create_time)
+SELECT a.label, @reservation, a.seq, '#', 'F', CONCAT('nursing:reservation:', a.action), 'admin', NOW()
 FROM (
-    SELECT 7401 AS id, '维护预约时段' AS label, 1 AS seq, 'edit' AS action
-    UNION ALL SELECT 7402, '确认到访', 2, 'complete'
+    SELECT '维护预约时段' AS label, 1 AS seq, 'edit' AS action
+    UNION ALL SELECT '确认到访', 2, 'complete'
 ) a
 WHERE @reservation IS NOT NULL AND NOT EXISTS (
     SELECT 1 FROM sys_menu WHERE parent_id = @reservation AND perms = CONCAT('nursing:reservation:', a.action)

@@ -46,17 +46,17 @@ CREATE TABLE IF NOT EXISTS care_bill (
 
 START TRANSACTION;
 SET @nursing = (SELECT menu_id FROM sys_menu WHERE parent_id = 0 AND path = 'nursing' AND menu_type = 'M');
-INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, menu_type, perms, icon, create_by, create_time)
-SELECT 7410, '护理订单', @nursing, 13, 'order', 'nursing/order/index', 'C', 'nursing:order:list', 'list', 'admin', NOW()
+INSERT INTO sys_menu (menu_name, parent_id, order_num, path, component, menu_type, perms, icon, create_by, create_time)
+SELECT '护理订单', @nursing, 13, 'order', 'nursing/order/index', 'C', 'nursing:order:list', 'list', 'admin', NOW()
 WHERE @nursing IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sys_menu WHERE parent_id = @nursing AND path = 'order');
 
 SET @care_orders = (SELECT menu_id FROM sys_menu WHERE parent_id = @nursing AND path = 'order'
                     AND component = 'nursing/order/index' AND menu_type = 'C');
-INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, menu_type, perms, create_by, create_time)
-SELECT a.id, a.label, @care_orders, a.seq, '#', 'F', CONCAT('nursing:order:', a.action), 'admin', NOW()
+INSERT INTO sys_menu (menu_name, parent_id, order_num, path, menu_type, perms, create_by, create_time)
+SELECT a.label, @care_orders, a.seq, '#', 'F', CONCAT('nursing:order:', a.action), 'admin', NOW()
 FROM (
-    SELECT 7411 AS id, '记录服务完成' AS label, 1 AS seq, 'complete' AS action
-    UNION ALL SELECT 7412, '取消待服务订单', 2, 'cancel'
+    SELECT '记录服务完成' AS label, 1 AS seq, 'complete' AS action
+    UNION ALL SELECT '取消待服务订单', 2, 'cancel'
 ) a
 WHERE @care_orders IS NOT NULL AND NOT EXISTS (
     SELECT 1 FROM sys_menu WHERE parent_id = @care_orders AND perms = CONCAT('nursing:order:', a.action)
