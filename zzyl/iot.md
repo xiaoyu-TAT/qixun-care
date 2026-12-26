@@ -17,7 +17,7 @@
 
 ```sh
 ./dev.sh infra
-for file in sql/16-iot-device.sql sql/17-iot-data.sql sql/18-smart-bed.sql sql/19-iot-alert.sql sql/20-member-watch.sql sql/27-iot-report-time.sql sql/28-alert-claim.sql
+for file in sql/16-iot-device.sql sql/17-iot-data.sql sql/18-smart-bed.sql sql/19-iot-alert.sql sql/20-member-watch.sql sql/27-iot-report-time.sql sql/28-alert-claim.sql sql/29-alert-response.sql
 do
   docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --default-character-set=utf8mb4 -u"$MYSQL_USER" zzyl' < "$file" || break
 done
@@ -31,7 +31,8 @@ done
 | [19](sql/19-iot-alert.sql) | 规则、事件、接收人、护理分工，Quartz 任务 `iotAlertTask.evaluate` |
 | [20](sql/20-member-watch.sql) | 会员与本次入住关联表 `family_watch_link`，依赖 [15](sql/15-family-member.sql) |
 | [27](sql/27-iot-report-time.sql) | `device_data.create_time` 按毫秒记录入库时间，默认值为 `CURRENT_TIMESTAMP(3)`。`alert_data.report_check_in_id` 仅在内部区分不同入住，普通报警留空。升级前按[数据库升级说明](README.md#数据库升级)备份并安排维护窗口 |
-| [28](sql/28-alert-claim.sql) | 已执行 27 的库只需补 28。新增接单员工编号和接单时间，可重复执行，旧报警的接单信息留空。 |
+| [28](sql/28-alert-claim.sql) | 在 27 后执行。新增接单员工编号和接单时间，可重复执行，旧报警的接单信息留空。 |
+| [29](sql/29-alert-response.sql) | 在 28 后执行，保存接单时限。 |
 
 补齐配置后运行 `./dev.sh start`。若应用已启动，使用 `./dev.sh restart` 重建并加载后端，再重新登录以刷新菜单和权限。管理端通过 Vite 的 `/dev-api` 访问后端，手机端使用独立的 `/member` 登录。
 
@@ -153,6 +154,10 @@ InnoDB 的 B+ 树按索引列顺序排列。联合索引 `uk_report` 的前三�
 | 已完成（1） | 可查看原处理人、时间和结果。历史已完成报警无需补接单。 |
 
 `PUT /alert-data/claim/{id}` 无需请求体。原 `PUT /alert-data/handleAlertData/{id}` 继续接收 `processingResult`，只允许本人完成已接单的报警。旧客户端直接提交会收到先接单提示，请刷新到新版管理端。接单通知只刷新状态，不重复弹窗或播报。
+
+### 报警响应
+
+接单时限默认 10 分钟，可通过后端环境变量 `ZZYL_ALERT_CLAIM_MINUTES` 调整，非正值不再为新报警设置时限。截止时间从报警记录创建时起算，达到截止时间仍未接单才进入超时范围。迟到补判不会缩短处理时间。重启调整时限不改变已生成的截止时间，历史报警没有截止时间。
 
 ### 长时间未上报提醒
 

@@ -1,0 +1,118 @@
+package com.zzyl.nursing;
+
+import com.zzyl.nursing.iot.AlertChange;
+import com.zzyl.nursing.iot.AlertRecord;
+import com.zzyl.nursing.iot.AlertResponseService;
+import com.zzyl.nursing.iot.mapper.AlertResponseMapper;
+import java.time.LocalDateTime;
+import java.util.List;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mybatis.spring.SqlSessionFactoryBean;
+import org.mybatis.spring.SqlSessionTemplate;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import org.springframework.transaction.annotation.EnableTransactionManagement;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+@SpringJUnitConfig(AlertResponseTest.Config.class)
+class AlertResponseTest
+{
+    @Configuration
+    @EnableTransactionManagement
+    static class Config
+    {
+        @Bean
+        DataSource source()
+        {
+            return new DriverManagerDataSource("jdbc:h2:mem:alertResponse;MODE=MySQL;DB_CLOSE_DELAY=-1");
+        }
+
+        @Bean
+        DataSourceTransactionManager transactions(DataSource source)
+        {
+            return new DataSourceTransactionManager(source);
+        }
+
+        @Bean
+        AlertResponseMapper mapper(DataSource source) throws Exception
+        {
+            var factory = new SqlSessionFactoryBean();
+            factory.setDataSource(source);
+            factory.setMapperLocations(new ClassPathResource("mapper/nursing/AlertResponseMapper.xml"));
+            return new SqlSessionTemplate(factory.getObject()).getMapper(AlertResponseMapper.class);
+        }
+
+        @Bean
+        AlertResponseService response(AlertResponseMapper mapper)
+        {
+            return new AlertResponseService(mapper, 10);
+        }
+    }
+
+    private final LocalDateTime created = LocalDateTime.of(2026, 1, 1, 23, 55);
+    @Autowired private DataSourceTransactionManager transactions;
+    @Autowired private AlertResponseMapper mapper;
+    @Autowired private ApplicationEventPublisher events;
+    private JdbcTemplate db;
+
+    @BeforeEach
+    void setup()
+    {
+        db = new JdbcTemplate(transactions.getDataSource());
+        db.execute("drop all objects");
+        db.execute("create table alert_data (id bigint primary key, status int, type int, create_time timestamp, "
+            + "alarm_time timestamp, claimed_at timestamp, processing_time timestamp)");
+        db.execute("create table alert_recipient (alert_id bigint, user_id bigint, primary key(alert_id,user_id))");
+        db.execute("create table alert_response (alert_id bigint primary key, deadline_at timestamp, escalated_at timestamp)");
+        db.update("insert into alert_data (id,status,type,create_time,alarm_time) values(43,0,1,?,?),(44,0,0,?,?)",
+            created, created.minusMinutes(4), created.minusDays(3), created.minusDays(3));
+        db.update("insert into alert_recipient values(43,7),(43,1),(44,7)");
+    }
+
+    private AlertChange change(int kind)
+    {
+        AlertRecord record = new AlertRecord();
+        record.setId(43L);
+        record.setType(1);
+        return new AlertChange(record, List.of(7L, 1L), kind);
+    }
+
+    private void publish(int kind)
+    {
+        new TransactionTemplate(transactions).executeWithoutResult(tx -> events.publishEvent(change(kind)));
+    }
+
+    @Test
+    void deadlineStartsAtCreationAndDoesNotRetroactivelyIncludeOldOrClaimedRecords()
+    {
+        publish(AlertChange.CREATED);
+        assertEquals(List.of(), mapper.due(created.plusMinutes(10).minusSeconds(1)));
+        assertEquals(List.of(43L), mapper.due(created.plusMinutes(10)));
+        db.update("update alert_data set status=2, claimed_at=? where id=43", created.plusMinutes(11));
+        assertTrue(mapper.due(created.plusDays(1)).isEmpty());
+        db.update("update alert_data set status=1 where id=43");
+        assertTrue(mapper.due(created.plusDays(1)).isEmpty());
+    }
+
+    @Test
+    void rolledBackOrDisabledTimersDoNotScheduleEscalation()
+    {
+        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
+            events.publishEvent(change(AlertChange.CREATED));
+            tx.setRollbackOnly();
+        });
+        new AlertResponseService(mapper, 0).track(change(AlertChange.CREATED));
+        assertEquals(0, db.queryForObject("select count(*) from alert_response", Integer.class));
+    }
+}
