@@ -20,7 +20,7 @@ Dify 和 RAGFlow 通过 Docker 在本地部署。对话生成调用 DeepSeek 云
 | 选床签约 | 根据房型和护理等级核对费用，确认入住 | [入住服务](zzyl/zzyl-nursing-platform/src/main/java/com/zzyl/nursing/service/impl/CheckInServiceImpl.java)在同一事务中占床、复核价格，保存长者档案、入住配置和合同。 |
 | 日常护理 | 编排护理项目，配置频次、时间和等级费用 | [护理计划](zzyl/zzyl-nursing-platform/src/main/java/com/zzyl/nursing/service/impl/NursingPlanServiceImpl.java)维护项目关联，变更提交后使相关缓存失效。 |
 | 设备监测 | 按楼层查看房间、床位和随身设备的最新读数 | [智能床位](zzyl/zzyl-nursing-platform/src/main/java/com/zzyl/nursing/iot/SmartBedService.java)按设备位置与当前入住关系展示数据，区分本次绑定与历史绑定。 |
-| 异常处理 | 设置监测规则、查看报警、记录处理结果 | [报警判断](zzyl/zzyl-nursing-platform/src/main/java/com/zzyl/nursing/iot/AlertEngine.java)按连续异常时长和静默期判断是否需要通知，由接收人处理。 |
+| 异常处理 | 设置监测规则、确认接单、记录处理结果 | [报警判断](zzyl/zzyl-nursing-platform/src/main/java/com/zzyl/nursing/iot/AlertEngine.java)按连续异常时长和静默期触发通知。多人收到同一报警时，由一人接单并完成，处理期间床位保持高亮。 |
 | 家属查询 | 绑定家人，查看手表上报的心率、体温、血氧及趋势 | [查询授权](zzyl/zzyl-nursing-platform/src/main/resources/mapper/nursing/MemberHealthMapper.xml)复核有效合同和当前入住，按设备绑定版本与时间限定可见数据。 |
 
 ![智能床位，显示房间环境、床位读数和待处理报警](docs/images/smart-beds.png)
@@ -114,3 +114,5 @@ cd qixun-care/zzyl
 | 部署与运维 | [容器部署](zzyl/deploy/README.md) · [Jenkins 流水线](zzyl/deploy/README.md#jenkins-流水线) · [ELK 日志排查](zzyl/deploy/logging/README.md) |
 
 若依上游代码的 MIT 许可见[后端许可证](zzyl/LICENSE)和[管理端许可证](zzyl-vue3/LICENSE)。
+
+[![Powered by Alma](https://alma.now/badge.svg)](https://alma.now)

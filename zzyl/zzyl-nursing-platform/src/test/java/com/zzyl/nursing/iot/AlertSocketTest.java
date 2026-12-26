@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
+import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -37,6 +38,24 @@ class AlertSocketTest
     }
 
     @Test
+    void claimOnlyRefreshesRecipientsWithoutSharingTheClaimantOrReading() throws Exception
+    {
+        WebSocketSession receiver = connect(7L);
+        WebSocketSession other = connect(8L);
+        AlertRecord record = new AlertRecord();
+        record.setId(42L);
+        record.setType(1);
+        record.setDataValue("测试读数");
+        record.setProcessorName("测试员工");
+        socket.notifyUsers(new AlertChange(record, List.of(7L), AlertChange.CLAIMED));
+        var message = org.mockito.ArgumentCaptor.forClass(TextMessage.class);
+        verify(receiver).sendMessage(message.capture());
+        assertEquals(Map.of("alertId", 42, "type", 1, "notifyType", 3, "isAllConsumer", false),
+            new ObjectMapper().readValue(message.getValue().getPayload(), Map.class));
+        verify(other, never()).sendMessage(any());
+    }
+
+    @Test
     void sendsOnlyToLoggedInRecipientsAndRechecksSessionBeforeDelivery() throws Exception
     {
         WebSocketSession nurse = connect(7L);
@@ -45,7 +64,7 @@ class AlertSocketTest
         record.setId(15L);
         record.setType(0);
         record.setDataValue("sensitive-reading");
-        AlertChange change = new AlertChange(record, List.of(7L), false);
+        AlertChange change = new AlertChange(record, List.of(7L), AlertChange.CREATED);
         socket.notifyUsers(change);
         verify(nurse).sendMessage(argThat(m -> m.getPayload().toString().contains("\"alertId\":15")
                 && !m.getPayload().toString().contains("sensitive-reading")));

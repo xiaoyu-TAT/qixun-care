@@ -126,7 +126,7 @@ public class AlertSocket extends TextWebSocketHandler implements HandshakeInterc
                     continue;
                 }
                 AlertRecord event = change.getRecord();
-                int type = change.isResolved() ? 2 : 1;
+                int type = change.getNotifyType();
                 if (SecurityUtils.hasPermi(user.getPermissions(), "elder:floor:smart"))
                 {
                     // 看板仅刷新对应的状态，读数仍由有权限的床位接口提供。

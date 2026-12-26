@@ -33,8 +33,18 @@ public class AlertController extends BaseController
         return getDataTable(alerts.inbox(query, user));
     }
 
-    @ApiOperation("处理本人收到且未处理的报警")
-    @PreAuthorize("@ss.hasPermi('nursing:alertData:handle')")
+    @ApiOperation("确认接收本人收件箱中的报警")
+    @PreAuthorize("@ss.hasPermi('nursing:alertData:list') and @ss.hasPermi('nursing:alertData:handle')")
+    @Log(title = "报警接单", businessType = BusinessType.UPDATE, isSaveRequestData = false)
+    @PutMapping("/claim/{id}")
+    public AjaxResult claim(@PathVariable Long id)
+    {
+        alerts.claim(id, getUserId());
+        return success();
+    }
+
+    @ApiOperation("完成本人已接单的报警")
+    @PreAuthorize("@ss.hasPermi('nursing:alertData:list') and @ss.hasPermi('nursing:alertData:handle')")
     @Log(title = "处理报警", businessType = BusinessType.UPDATE, isSaveRequestData = false)
     @PutMapping("/handleAlertData/{id}")
     public AjaxResult resolve(@PathVariable Long id, @Validated @RequestBody AlertResolution form)

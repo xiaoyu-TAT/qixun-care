@@ -12,8 +12,9 @@
       </el-form-item>
       <el-form-item label="处理状态">
         <el-select v-model="query.status" clearable placeholder="全部状态" style="width: 130px">
-          <el-option label="待处理" :value="0" />
-          <el-option label="已处理" :value="1" />
+          <el-option label="未处理" :value="0" />
+          <el-option label="处理中" :value="2" />
+          <el-option label="已完成" :value="1" />
         </el-select>
       </el-form-item>
       <el-form-item label="报警时间">
@@ -58,18 +59,20 @@
       </el-table-column>
       <el-table-column label="处理状态" width="100" align="center">
         <template #default="{ row }">
-          <el-tag :type="row.status === 0 ? 'danger' : 'success'">{{ row.status === 0 ? '待处理' : '已处理' }}</el-tag>
+          <el-tag :type="states[row.status].type">{{ states[row.status].label }}</el-tag>
         </template>
       </el-table-column>
       <el-table-column label="操作" align="center" width="135" fixed="right">
         <template #default="{ row }">
           <el-button link type="primary" @click="show(row, false)">查看</el-button>
-          <el-button v-if="!row.status" v-hasPermi="['nursing:alertData:handle']" link type="primary" @click="show(row, true)">处理</el-button>
+          <el-button v-if="canAct(row)" v-hasPermi="['nursing:alertData:handle']" link type="primary" @click="show(row, true)">
+            {{ row.status === 0 ? '接单' : '处理' }}
+          </el-button>
         </template>
       </el-table-column>
     </el-table>
     <pagination v-show="total > 0" v-model:page="query.pageNum" v-model:limit="query.pageSize" :total="total" @pagination="refresh" />
-    <el-dialog v-if="selected" :model-value="true" :title="handling ? '处理报警' : '报警详情'" append-to-body
+    <el-dialog v-if="selected" :model-value="true" :title="claiming ? '确认接单' : handling ? '处理报警' : '报警详情'" append-to-body
       width="min(620px, 94vw)" :close-on-click-modal="false" @close="closeDialog">
       <el-descriptions :column="2" border>
         <el-descriptions-item label="报警规则" :span="2">{{ selected.alertRuleName }}</el-descriptions-item>
@@ -78,20 +81,26 @@
         <el-descriptions-item :label="selected.alertRuleId === 0 ? '检查时间' : '上报时间'">{{ parseTime(selected.alarmTime) }}</el-descriptions-item>
         <el-descriptions-item :label="selected.alertRuleId === 0 ? '上报状态' : '上报值'">{{ valueOf(selected) }}</el-descriptions-item>
         <el-descriptions-item label="报警原因" :span="2">{{ selected.alertReason }}</el-descriptions-item>
-        <template v-if="selected.status">
+        <el-descriptions-item label="处理状态">{{ states[selected.status].label }}</el-descriptions-item>
+        <el-descriptions-item v-if="selected.status === 2" label="接单人">
+          {{ selected.claimedByMe ? '本人' : '其他员工' }}
+        </el-descriptions-item>
+        <el-descriptions-item v-if="selected.claimedAt" label="接单时间" :span="2">{{ parseTime(selected.claimedAt) }}</el-descriptions-item>
+        <template v-if="selected.status === 1">
           <el-descriptions-item label="处理人">{{ selected.processorName }}</el-descriptions-item>
           <el-descriptions-item label="处理时间">{{ parseTime(selected.processingTime) }}</el-descriptions-item>
           <el-descriptions-item label="处理结果" :span="2">{{ selected.processingResult }}</el-descriptions-item>
         </template>
       </el-descriptions>
-      <el-form v-if="handling" class="resolution" label-position="top" :model="form" ref="editor">
+      <p v-if="claiming">接单后，这条报警将由你负责处理并提交结果。</p>
+      <el-form v-else-if="handling" class="resolution" label-position="top" :model="form" ref="editor">
         <el-form-item label="处理结果" prop="processingResult" :rules="{ required: true, whitespace: true, message: '请填写处理结果' }">
           <el-input type="textarea" v-model.trim="form.processingResult" :rows="4" maxlength="500" show-word-limit
             placeholder="请记录核实情况和已采取的措施" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button v-if="handling" type="primary" :loading="saving" @click="submit">确认处理</el-button>
+        <el-button v-if="handling" type="primary" :loading="saving" @click="submit">{{ claiming ? '确认接单' : '确认处理' }}</el-button>
         <el-button :disabled="saving" @click="closeDialog">{{ handling ? '取消' : '关闭' }}</el-button>
       </template>
     </el-dialog>
@@ -99,9 +108,9 @@
 </template>
 
 <script setup name="AlertData">
-import { getCurrentInstance, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
+import { computed, getCurrentInstance, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { listAlerts, resolveAlert } from '@/api/nursing/alert'
+import { claimAlert, listAlerts, resolveAlert } from '@/api/nursing/alert'
 import { alertsConnected, voiceEnabled } from '@/composables/useAlertSocket'
 import { useMonitorList } from '../iot/useMonitorList'
 import { displayValue } from '../iot/readings'
@@ -113,6 +122,12 @@ const showSearch = ref(true)
 const selected = ref(null)
 const range = ref([])
 const handling = ref(false)
+const claiming = computed(() => handling.value && selected.value?.status === 0)
+const states = {
+  0: { label: '未处理', type: 'danger' },
+  2: { label: '处理中', type: 'warning' },
+  1: { label: '已完成', type: 'success' }
+}
 const saving = ref(false)
 const editor = ref()
 const form = reactive({ processingResult: '' })
@@ -129,8 +144,13 @@ function saveVoice(enabled) {
   localStorage.setItem('zzyl:alert-voice', enabled ? '1' : '0')
 }
 
+function canAct(record) {
+  return record.status === 0 || (record.status === 2 && record.claimedByMe === true)
+}
+
 function show(record, edit) {
   if (query.id && String(record.id) !== String(query.id)) return
+  if (edit && !canAct(record)) return
   // 同一条报警重新打开也属于新弹窗，旧校验和回包不能沿用。
   selected.value = { ...record }
   handling.value = edit
@@ -152,18 +172,25 @@ function clear() {
 
 async function submit() {
   const record = selected.value
-  if (!record || !handling.value || saving.value || !editor.value) return
+  if (!record || !handling.value || saving.value) return
+  const isClaim = claiming.value
   saving.value = true
   try {
-    if (!await editor.value.validate().catch(() => false) || selected.value !== record) return
-    await resolveAlert(record.id, form.processingResult)
+    if (isClaim) {
+      await claimAlert(record.id)
+    } else {
+      if (!editor.value || !await editor.value.validate().catch(() => false) || selected.value !== record) return
+      await resolveAlert(record.id, form.processingResult)
+    }
     if (selected.value !== record) return
-    proxy.$modal.msgSuccess('报警已处理')
+    proxy.$modal.msgSuccess(isClaim ? '已接单' : '报警已完成')
     closeDialog()
     await refresh()
   } catch {
-    // 其他接收人可能已经处理。刷新列表并保留未提交的文字。
-    if (selected.value === record) await refresh()
+    if (selected.value !== record) return
+    // 接单冲突后重新核对归属，提交处理结果失败时保留草稿。
+    if (isClaim) closeDialog()
+    await refresh()
   } finally {
     if (selected.value === record) saving.value = false
   }

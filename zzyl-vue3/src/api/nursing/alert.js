@@ -14,6 +14,9 @@ export const recipients = () => request({ url: rules + '/receivers' })
 export const assignNurses = (id, nurseIds) => request({ url: rules + '/receivers/' + id, method: 'put', data: { nurseIds } })
 
 export const listAlerts = params => request({ url: alerts + '/pageQuery', params })
+export const claimAlert = id => request({
+  url: alerts + '/claim/' + id, method: 'put', headers: { repeatSubmit: false }
+})
 export const resolveAlert = (id, processingResult) => request({
   url: alerts + '/handleAlertData/' + id, method: 'put', data: { processingResult }, headers: { repeatSubmit: false }
 })
