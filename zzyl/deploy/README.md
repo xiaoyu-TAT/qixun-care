@@ -49,7 +49,7 @@
 
 [CI](../../.github/workflows/ci.yml) 继续检查 dev、main 的推送和合并请求，也支持手动触发。五个必要任务为 `Backend Tests & Build`、`Database Integration`、`Frontend Tests & Build`、`WeChat Mini Program`、`AI & IoT Tests`。任务名称变动时同步维护[发布核验](ci_gate.py)。
 
-数据库任务在 [GitHub 托管运行器](https://docs.github.com/en/actions/reference/workflows-and-actions/variables)中创建本次专用的 MySQL 8.4 和 Redis 6，使用随机口令、临时回环端口与空库。验证全新初始化、旧数据增量重放、Redis、会员持久化和智能手表接口，以及并发接单。任一集成测试缺失、跳过或失败都会阻止发布。该任务不接入部署网络和凭据。请勿在本机模拟托管运行器变量或对现有数据库执行初始化。
+数据库任务在 [GitHub 托管运行器](https://docs.github.com/en/actions/reference/workflows-and-actions/variables)中创建本次专用的 MySQL 8.4 和 Redis 6，使用随机口令、临时回环端口与空库。验证全新初始化、旧数据增量重放、Redis、会员持久化、智能手表接口、报警接单与升级、护理排期及跨班交接。任一集成测试缺失、跳过或失败都会阻止发布。该任务不接入部署网络和凭据。请勿在本机模拟托管运行器变量或对现有数据库执行初始化。
 
 以下检查完全使用临时目录与模拟外部调用，适合在开发机离线验证。第二条命令需事先准备 CI 中同版本、同校验值的 Groovy 3.0.25 JAR，使用 JDK 17。模拟检查覆盖流水线分支、阻断和通知调用。插件加载、脚本审批、浏览器操作与真实邮件收发需在专用 Jenkins 上验收。
 
