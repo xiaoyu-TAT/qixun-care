@@ -69,6 +69,9 @@ const _sfc_main = {
             g: common_vendor.o(($event) => handleToHealthyData(item), index)
           } : {}, {
             h: common_vendor.o(($event) => handleUnbind(item.mid), index),
+            care: common_vendor.o(() => common_vendor.index.navigateTo({
+              url: "/subPages/care/index?link=" + encodeURIComponent(item.mid)
+            }), index),
             i: index
           });
         }),

@@ -1,1 +1,14 @@
 
+.careEntry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 12rpx 20rpx;
+  padding: 0 22rpx;
+  min-height: 84rpx;
+  background: #fff4ed;
+  border-radius: 16rpx;
+  color: #a03d16;
+  font-size: 28rpx;
+  font-weight: 500;
+}

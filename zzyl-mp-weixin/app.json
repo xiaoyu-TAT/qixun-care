@@ -15,6 +15,7 @@
     {
       "root": "subPages",
       "pages": [
+        "care/index",
         "healthy/index",
         "wuDataDetail/index",
         "appointment/index",
