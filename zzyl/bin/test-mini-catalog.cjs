@@ -52,6 +52,7 @@ function open(path, request) {
         if (name.endsWith("api/service.js")) return load("pages/api/service");
         if (name.endsWith("api/index.js")) return load("pages/api/index");
         if (name.endsWith("utils/index.js")) return load("utils/index");
+        if (name.endsWith("utils/booking.js")) return load("utils/booking");
         if (name.endsWith("env.js") || name.endsWith("api/family.js")) return {};
         throw Error("未配置依赖 " + name);
       }

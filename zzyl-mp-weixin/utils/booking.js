@@ -15,6 +15,13 @@ const dayStart = text => {
   return day(ms) === match.slice(1).map(n => n.padStart(2, "0")).join(".") ? ms : NaN;
 };
 
+const serviceStart = text => {
+  const match = /^(\d{4}\.\d{1,2}\.\d{1,2}) (\d{1,2}):(\d{1,2})$/.exec(text);
+  if (!match || Number(match[2]) > 23 || Number(match[3]) > 59) return NaN;
+  return dayStart(match[1]) + (Number(match[2]) * 60 + Number(match[3])) * 60000;
+};
+
+exports.serviceStart = serviceStart;
 exports.day = day;
 exports.dayStart = dayStart;
 exports.today = today;

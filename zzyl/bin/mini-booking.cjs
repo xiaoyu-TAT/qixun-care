@@ -32,7 +32,7 @@ function open(path, request, user = {}, Clock = Date) {
     ref: value => ({ value }), reactive: value => value, unref: value => value,
     computed: getter => ({ get value() { return getter(); } }),
     p: value => value, t: value => value, n: value => value, o: fn => fn,
-    e: (...args) => Object.assign({}, ...args), f: (items, fn) => (items || []).map(fn),
+    e: (...args) => Object.assign({}, ...args), f: (items, fn) => items.map(fn),
     sr(ref, id, { k }) { state.refs[k] = ref; },
     onMounted(fn) { state.mount = fn; }, onLoad(fn) { state.load = fn; },
     onUnload(fn) { state.unload = fn; },
@@ -46,7 +46,7 @@ function open(path, request, user = {}, Clock = Date) {
     const exports = {};
     const code = readFileSync(join(__dirname, "../../zzyl-mp-weixin", file), "utf8");
     runInNewContext(code, {
-      exports, wx, Date: Clock, setTimeout, clearTimeout, getCurrentPages: () => [{ route: path }],
+      exports, wx, Date: Clock, getCurrentPages: () => [{ route: path }],
       require(name) {
         if (name.endsWith("/vendor.js")) return vendor;
         if (name.endsWith("/env.js")) return {};

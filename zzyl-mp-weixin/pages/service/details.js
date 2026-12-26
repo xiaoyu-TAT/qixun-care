@@ -1,6 +1,7 @@
 "use strict";
 const common_vendor = require("../../common/vendor.js");
 const utils_index = require("../../utils/index.js");
+const booking = require("../../utils/booking.js");
 const pages_api_family = require("../api/family.js");
 const pages_api_service = require("../api/service.js");
 require("../../utils/request.js");
@@ -116,14 +117,7 @@ const _sfc_main = {
     const handleTime = type => {
       if (!token) return login();
       if (isClick.value) return;
-      if (!nowDate.value) {
-        const now = new Date();
-        pickerPopup.value.getMon(now);
-        pickerPopup.value.getDate(now);
-        pickerPopup.value.getHour(now);
-        pickerPopup.value.getMins(now);
-      }
-      pickerPopup.value.popup.open(type);
+      pickerPopup.value.open(type);
       ispicView.value = true;
     };
     const handleSub = () => {
@@ -133,7 +127,7 @@ const _sfc_main = {
       if (!linkId || !elderId) return utils_index.tostTip("请选择服务家人。");
       if (!nowDate.value) return utils_index.tostTip("请选择期望服务时间。");
       const serviceTime = nowDate.value.replace(/\./g, "-") + ":00";
-      const planned = Date.parse(serviceTime.replace(" ", "T") + "+08:00");
+      const planned = booking.serviceStart(nowDate.value);
       if (!Number.isFinite(planned) || planned <= Date.now()) return utils_index.tostTip("请重新选择之后的服务时间。");
       isClick.value = true;
       // 关联编号仅保存在内存中，确认页读取后立即清除。
@@ -149,11 +143,12 @@ const _sfc_main = {
         }
       });
     };
-    const bindPicker = (val, time) => {
-      const pad = n => String(n).padStart(2, "0");
-      const [day, clock] = val.split(" ");
-      const [hour, minutes] = clock.split(":");
-      nowDate.value = day.split(".").map(pad).join(".") + " " + pad(time ? time.hour : hour) + ":" + pad(time ? time.mins : minutes);
+    const bindPicker = val => {
+      const planned = booking.serviceStart(val);
+      if (!Number.isFinite(planned) || planned <= Date.now()) {
+        return utils_index.tostTip("请重新选择之后的服务时间。");
+      }
+      nowDate.value = booking.day(planned) + " " + booking.clock(planned);
     };
     const bindFamily = val => {
       formData.value = { name: val.elderName, elderId: val.elderId, linkId: val.id };

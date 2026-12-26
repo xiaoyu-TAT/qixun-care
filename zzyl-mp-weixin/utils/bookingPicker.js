@@ -16,9 +16,14 @@ function build(minimum, requested) {
     indexes.push(value - start);
     atMinimum = atMinimum && value === minimum[i];
   };
-  add(minimum[0], minimum[0] + 10);
+  const timed = minimum.length === 5;
+  add(minimum[0], minimum[0] + (timed ? 1 : 10));
   add(1, 12);
   add(1, new Date(Date.UTC(values[0], values[1], 0)).getUTCDate());
+  if (timed) {
+    add(0, 23);
+    add(0, 59);
+  }
   return { minimum, values, columns, indexes };
 }
 
@@ -29,10 +34,20 @@ function initial(text) {
   return build(minimum, saved >= booking.dayStart(today) ? text.split(".").map(Number) : minimum);
 }
 
+function initialService(text) {
+  // 保留原有的半小时预留时间，先按分钟进位，再按机构时区生成五列。
+  const first = (Math.floor(Date.now() / 60000) + 30) * 60000;
+  const parts = ms => (booking.day(ms) + " " + booking.clock(ms)).split(/[. :]/).map(Number);
+  const saved = booking.serviceStart(text);
+  const minimum = parts(first);
+  return build(minimum, saved >= first ? parts(saved) : minimum);
+}
+
 function change(state, indexes) {
   const requested = state.columns.map((column, i) => column[indexes[i]] === undefined ? state.values[i] : column[indexes[i]]);
   return build(state.minimum, requested);
 }
 
 exports.initial = initial;
+exports.initialService = initialService;
 exports.change = change;
