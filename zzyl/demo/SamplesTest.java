@@ -24,7 +24,15 @@ public class SamplesTest {
     }
 
     public static void main(String[] args) throws Exception {
-        Samples samples = new Samples(NOW, SamplesTest::record);
+        for (int day = 0; day < 7; day++) {
+            rows.clear();
+            exercise(NOW.plusDays(day).withHour(day == 0 ? 0 : day == 1 ? 23 : 14));
+        }
+        System.out.println("合成样例离线检查通过");
+    }
+
+    static void exercise(LocalDateTime now) throws Exception {
+        Samples samples = new Samples(now, SamplesTest::record);
         samples.generate();
         assert samples.counts.get("floor") == 3 && samples.counts.get("bed") == 87;
         assert count("bed", "bed_status", 1) == 72;
@@ -44,6 +52,33 @@ public class SamplesTest {
         for (Map<String, Object> family : rows.get("family_member")) {
             assert family.get("phone").toString().matches("0000000[0-9]{4}");
         }
-        System.out.println("合成样例离线检查通过");
+        assert count("care_task", "status", 0) > 0 && count("care_task", "status", 1) > 1000;
+        assert count("care_task", "status", 2) > 0 && count("care_task", "assignee_id", null) > 0;
+        assert count("care_transfer", "kind", 1) > 0 && count("care_reminder", "kind", 2) > 0;
+        for (int shift = 0; shift < 3; shift++) assert count("care_task", "shift_no", shift) > 0;
+        for (int type = 0; type < 2; type++) assert count("reservation_slot", "visit_type", type) > 0;
+        for (int state = 0; state < 3; state++) {
+            assert count("reservation", "status", state) > 0;
+            assert count("care_order", "status", state) > 0;
+        }
+        int n = 0;
+        for (var slot : rows.get("reservation_slot")) {
+            long id = ++n;
+            long occupied = rows.get("reservation").stream().filter(row -> row.get("slot_id").equals(id)
+                && !row.get("status").equals(2)).count();
+            assert occupied == (int) slot.get("booked") && occupied <= (int) slot.get("capacity");
+        }
+        assert count("care_order", "status", 1) == rows.get("care_bill").size();
+        for (var bill : rows.get("care_bill")) {
+            var order = rows.get("care_order").get((int) (long) bill.get("order_id") - 1);
+            assert order.get("status").equals(1) && order.get("amount").equals(bill.get("amount"));
+        }
+        for (var task : rows.get("care_task")) {
+            var at = (LocalDateTime) task.get("scheduled_at");
+            var stay = rows.get("check_in").get((int) (long) task.get("check_in_id") - 1);
+            assert !at.isBefore((LocalDateTime) stay.get("start_date")) && !at.isAfter((LocalDateTime) stay.get("end_date"));
+            assert !at.plusHours(1).isAfter((LocalDateTime) task.get("due_at"));
+            assert task.get("executed_at") == null || !((LocalDateTime) task.get("executed_at")).isAfter(now);
+        }
     }
 }

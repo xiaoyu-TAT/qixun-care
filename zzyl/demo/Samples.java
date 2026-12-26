@@ -51,6 +51,7 @@ final class Samples {
         }
         catalogue();
         residence();
+        new CareSamples(this).generate();
     }
 
     private void catalogue() throws SQLException {
