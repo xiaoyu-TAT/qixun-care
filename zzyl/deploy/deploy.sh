@@ -84,11 +84,12 @@ infra() {
 }
 
 preflight() {
-  compose config --quiet
-  python3 -B deploy/migrations.py query |
-    compose exec -T mysql sh -ec 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql --protocol=tcp -h127.0.0.1 -u"$MYSQL_USER" -N -B "$MYSQL_DATABASE"' |
-    python3 -B deploy/migrations.py check
-  compose exec -T redis redis-cli ping | grep -qx PONG || fail '部署缓存未就绪，请检查 Redis。'
+  local mysql redis
+  mysql=$(compose ps -q mysql 2>/dev/null) || fail '无法定位 MySQL，请检查独立部署配置和服务状态。'
+  redis=$(compose ps -q redis 2>/dev/null) || fail '无法定位 Redis，请检查独立部署配置和服务状态。'
+  # 已有容器保留旧配置。只在管道中读取候选 API 的实际连接参数。
+  compose config --format json 2>/dev/null |
+    env -i "PATH=$PATH" "HOME=$HOME" python3 -B deploy/preflight.py "$mysql" "$redis"
 }
 
 check_image_ids() {

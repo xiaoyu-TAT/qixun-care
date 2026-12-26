@@ -1,11 +1,12 @@
 """用独立沙箱和模拟 Docker 命令检查环境隔离与部署时序。"""
+import json
 import shutil
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
-from migrations import ROOT
+from migrations import ROOT, init_files, required_objects
 
 
 class DeploymentTests(unittest.TestCase):
@@ -62,20 +63,79 @@ printf '%s\\n' "$*" >> called
         self.assertEqual("kept", target.read_text())
         self.assertEqual("development", dev.read_text())
 
-    def test_incompatible_schema_never_switches_application_images(self):
+    def probe_sandbox(self, extra=""):
         path = self.work / "deployment"
         path.write_text("independent")
+        shutil.copy2(ROOT / "deploy/preflight.py", self.work / "deploy")
         shutil.copy2(ROOT / "deploy/migrations.py", self.work / "deploy")
         shutil.copy2(ROOT / "compose.yaml", self.work)
         shutil.copytree(ROOT / "sql", self.work / "sql")
+        (self.work / "schema").write_text("\n".join(set().union(*required_objects(init_files()).values())))
+        self.render_config()
         self.executable("docker", """
 printf '%s\\n' "$*" >> called
-if [[ "$*" == *"exec -T mysql"* ]]; then cat >/dev/null; echo 'table:sys_config'; fi
-""")
+case "$*" in
+  *"config --format json") cat candidate ;;
+  *"ps -q mysql") printf '%064d\\n' 1 ;;
+  *"ps -q redis") if [[ ! -f missing ]]; then printf '%064d\\n' 2; fi ;;
+  *"exec -T mysql"*) cat >/dev/null; cat schema ;;
+  *"exec -T redis"*) echo PONG ;;
+  "exec -i -e MYSQL_PWD "*)
+    grep -q 'information_schema.columns' || exit 8
+    [[ "$MYSQL_PWD" == 'sample db $*' && -z "${REDISCLI_AUTH:-}" ]] || exit 3
+    cat schema ;;
+  "exec -i -e REDISCLI_AUTH "*)
+    [[ "$REDISCLI_AUTH" == 'sample redis $*' && -z "${MYSQL_PWD:-}" ]] || exit 4
+    if [[ -f auth-error ]]; then echo 'sample auth failure' >&2; fi
+    echo PONG ;;
+""" + extra + "\nesac\n")
+        return path
+
+    def render_config(self, db="sample db $*", redis="sample redis $*"):
+        env = {"ZZYL_DB_PASSWORD": db, "ZZYL_REDIS_PASSWORD": redis}
+        (self.work / "candidate").write_text(json.dumps({"services": {"api": {"environment": env}}}))
+
+    def test_candidate_credentials_override_old_working_credentials(self):
+        path = self.probe_sandbox()
+        options = {"ZZYL_ENV_FILE": str(path), "MYSQL_PWD": "development", "REDISCLI_AUTH": "development"}
+        result = self.command("./deploy/deploy.sh", "preflight", **options)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertNotIn("sample", result.stdout + result.stderr + self.calls.read_text())
+        for override in ({"db": "sample wrong"}, {"redis": "sample wrong"}, {"db": ""}, {"redis": None}):
+            with self.subTest(override=override):
+                self.render_config(**override)
+                result = self.command("./deploy/deploy.sh", "activate", **options)
+                self.assertNotEqual(0, result.returncode)
+                self.assertNotIn("api web", self.calls.read_text())
+                self.assertNotIn("sample", result.stdout + result.stderr + self.calls.read_text())
+        self.render_config()
+        (self.work / "auth-error").touch()
+        result = self.command("./deploy/deploy.sh", "preflight", **options)
+        self.assertNotEqual(0, result.returncode)
+        self.assertNotIn("sample", result.stderr)
+
+    def test_missing_service_or_invalid_config_blocks_all_probes(self):
+        path = self.probe_sandbox()
+        for issue in ("config", "container"):
+            with self.subTest(issue=issue):
+                if issue == "config":
+                    (self.work / "candidate").write_text("sample broken")
+                else:
+                    self.render_config()
+                    (self.work / "missing").touch()
+                result = self.command("./deploy/deploy.sh", "activate", ZZYL_ENV_FILE=str(path))
+                self.assertNotEqual(0, result.returncode)
+                self.assertNotIn("sample", result.stderr + result.stdout)
+                self.assertNotIn("exec ", self.calls.read_text())
+                self.assertNotIn("api web", self.calls.read_text())
+
+    def test_incompatible_schema_never_switches_application_images(self):
+        path = self.probe_sandbox()
+        (self.work / "schema").write_text("table:sys_config")
         result = self.command("./deploy/deploy.sh", "up", ZZYL_ENV_FILE=str(path))
         self.assertNotEqual(0, result.returncode)
         self.assertIn("28-alert-claim.sql", result.stderr)
-        self.assertIn("exec -T mysql", self.calls.read_text())
+        self.assertIn("-e MYSQL_PWD", self.calls.read_text())
         self.assertNotIn("api web", self.calls.read_text())
 
     def test_health_checks_include_websocket_denial_and_application_codes(self):
@@ -126,21 +186,13 @@ if [[ "$*" == "image ls "* && -f occupied ]]; then echo occupied; fi
         self.assertNotIn("build ", self.calls.read_text())
 
     def test_compare_approved_image_ids_before_and_after_switch(self):
-        config = self.work / "deployment"
-        config.write_text("independent")
-        (self.work / "deploy/migrations.py").write_text("import sys\nsys.stdin.read() if sys.argv[1]=='check' else print(1)")
-        image = "sha256:" + "b" * 64
-        options = {"ZZYL_ENV_FILE": str(config), "ZZYL_API_ID": image, "ZZYL_WEB_ID": image}
-        self.executable("docker", """
-printf '%s\\n' "$*" >> called
-case "$*" in
-  *"exec -T mysql"*) cat >/dev/null ;;
-  *"exec -T redis"*) echo PONG ;;
+        config = self.probe_sandbox("""
   "image inspect "*) cat image-id ;;
   *"ps -q"*) echo container ;;
   "container inspect "*) echo wrong ;;
-esac
 """)
+        image = "sha256:" + "b" * 64
+        options = {"ZZYL_ENV_FILE": str(config), "ZZYL_API_ID": image, "ZZYL_WEB_ID": image}
         for tag, switched in [("wrong", False), (image, True)]:
             (self.work / "image-id").write_text(tag)
             result = self.command("./deploy/deploy.sh", "activate", **options)
