@@ -54,7 +54,9 @@ public class SamplesTest {
             assert family.get("phone").toString().matches("0000000[0-9]{4}");
         }
         assert count("nursing_plan", "status", 0) == 3 && count("nursing_level", "status", 1) == 3;
-        assert count("care_reminder", "kind", 2) == count("care_task", "status", 0);
+        long late = rows.get("care_task").stream().filter(task -> task.get("executed_at") != null
+            && ((LocalDateTime) task.get("executed_at")).isAfter((LocalDateTime) task.get("due_at"))).count();
+        assert late > 0 && count("care_reminder", "kind", 2) == count("care_task", "status", 0) + late;
         assert count("care_task", "status", 0) > 0 && count("care_task", "status", 1) > 1000;
         assert count("care_task", "status", 2) > 0 && count("care_task", "assignee_id", null) > 0;
         assert count("care_transfer", "kind", 1) > 0 && count("care_reminder", "kind", 2) > 0;
@@ -64,6 +66,21 @@ public class SamplesTest {
             assert count("reservation", "status", state) > 0;
             assert count("care_order", "status", state) > 0;
         }
+        Set<Object> pendingTimes = new HashSet<>();
+        for (var order : rows.get("care_order")) {
+            var service = (LocalDateTime) order.get("service_time");
+            assert ((LocalDateTime) order.get("create_time")).isBefore(service) && service.getSecond() == 0;
+            if (order.get("status").equals(0)) {
+                assert service.isAfter(now);
+                pendingTimes.add(service);
+            }
+        }
+        assert pendingTimes.size() >= 8;
+        assert count("reservation_slot", "enabled", 0) > 0;
+        assert rows.get("reservation_slot").stream().filter(slot ->
+            ((LocalDateTime) slot.get("visit_time")).toLocalDate().equals(now.toLocalDate())).count() >= 6;
+        assert rows.get("reservation").stream().anyMatch(visit -> visit.get("status").equals(0)
+            && ((LocalDateTime) visit.get("visit_time")).isBefore(now.minusMinutes(30)));
         int n = 0;
         for (var slot : rows.get("reservation_slot")) {
             long id = ++n;
