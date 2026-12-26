@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TZ: Asia/Shanghai
+
+jobs:
+  backend:
+    name: Backend Tests & Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: zzyl/**/pom.xml
+      - name: 运行后端测试并打包
+        working-directory: zzyl
+        run: mvn -B -ntp -pl zzyl-admin -am clean package
+
+  frontend:
+    name: Frontend Tests & Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: zzyl-vue3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: zzyl-vue3/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: 运行管理端测试
+        run: node --test tests/*.test.js
+      - name: 构建管理端
+        run: npm run build
+
+  mini-program:
+    name: WeChat Mini Program
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - name: 检查家属端 JavaScript 语法
+        run: find zzyl-mp-weixin -type f -name '*.js' -print0 | xargs -0 -n 1 node --check
+      - name: 核对页面注册并模拟登录和服务目录
+        run: node --test zzyl/bin/test-mini-*.cjs
+
+  assistant-iot:
+    name: AI & IoT Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: zzyl
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: zzyl/bin/requirements-test.txt
+      - run: python -m pip install -r bin/requirements-test.txt
+      - name: 检查护理助手工作流模板和模拟设备上报
+        run: python -m pytest -q bin/test_*.py

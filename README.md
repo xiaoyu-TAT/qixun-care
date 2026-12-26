@@ -1,5 +1,7 @@
 # 栖巡 · 智慧养老照护与监测平台
 
+[![主分支持续集成](https://github.com/xiaoyu-TAT/qixun-care/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaoyu-TAT/qixun-care/actions/workflows/ci.yml?query=branch%3Amain)
+
 栖巡（Qixun Care）面向养老机构的护理人员、运营人员和长者家属。工作人员在 **栖巡照护管理平台** 办理入住、安排护理、查看床位设备并处理报警。家属在微信小程序 **栖巡家属端** 浏览房型和服务，绑定家人后查看授权范围内的健康数据。
 
 **栖巡护理助手**支持护理知识问答和业务查询。工作人员询问护理规范时，助手从 RAGFlow 知识库检索相关资料，在回答中标明出处。查询探访预约、在住老人档案或最新健康评估时，Dify 工作流调用栖巡后端，由后端核验员工权限并返回查询结果。
@@ -88,6 +90,19 @@ cd qixun-care/zzyl
 已有项目可直接在原来的 `zzyl/` 目录运行 `./dev.sh status` 和 `./dev.sh start`，无需重新克隆。旧库可按[数据库升级](zzyl/README.md#数据库升级)中的第 24 项更新机构名称、岗位和公告。
 
 首次启动会生成 `zzyl/.env` 并初始化空数据库。已有数据库请先查看[升级说明](zzyl/README.md#数据库升级)。在 `zzyl/` 执行 `./dev.sh stop` 可停止服务并保留数据。
+
+## 持续集成
+
+推送到 `dev`、`main` 或向这两个分支提交拉取请求时，[GitHub Actions](https://github.com/xiaoyu-TAT/qixun-care/actions/workflows/ci.yml) 会并行运行以下四项检查。也可以在 Actions 页面选择分支手动运行。构建完成后不会自动部署。
+
+| 检查 | 覆盖范围 |
+| --- | --- |
+| 后端 | 使用 JDK 17 运行默认 Maven 测试，打包管理服务及其依赖模块 |
+| 管理端 | 使用 Node.js 22 安装锁定依赖，运行页面和业务测试，执行 Vite 生产构建 |
+| 家属端 | 检查小程序 JavaScript 语法及页面注册，在模拟微信环境中测试登录和服务目录 |
+| 护理助手与设备 | 使用 Python 3.12 校验工作流模板，模拟 MQTT 设备上报 |
+
+[工作流配置](.github/workflows/ci.yml)列出了各项检查的执行目录和命令。依赖真实 MySQL、Redis 的专项测试、微信真机体验及云端服务联调需要单独验证。
 
 ## 开发文档
 
