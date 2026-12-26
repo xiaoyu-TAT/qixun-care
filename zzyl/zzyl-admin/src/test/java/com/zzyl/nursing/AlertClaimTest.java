@@ -12,9 +12,11 @@ import com.zzyl.nursing.iot.mapper.AlertMapper;
 import com.zzyl.nursing.iot.mapper.AlertRuleMapper;
 import com.zzyl.nursing.iot.mapper.SmartBedMapper;
 import java.sql.Timestamp;
+import java.util.ArrayList;
 import java.util.Set;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
@@ -222,17 +224,27 @@ class AlertClaimTest
     @Test
     void concurrentRecipientsHaveExactlyOneWinner() throws Exception
     {
-        var pool = Executors.newFixedThreadPool(2);
-        var start = new CyclicBarrier(2);
+        for (long id = 9; id <= 14; id++) db.update("insert into alert_recipient values (43,?)", id);
+        var pool = Executors.newFixedThreadPool(8);
+        var start = new CyclicBarrier(8);
         var started = db.queryForObject("select now()", Timestamp.class);
-        long winner;
+        long winner = 0;
         try
         {
-            var first = pool.submit(() -> compete(start, 7L));
-            var second = pool.submit(() -> compete(start, 8L));
-            long a = first.get(10, TimeUnit.SECONDS), b = second.get(10, TimeUnit.SECONDS);
-            assertTrue((a == 7 && b == 0) || (a == 0 && b == 8));
-            winner = a == 0 ? b : a;
+            var attempts = new ArrayList<Future<Long>>();
+            for (long id = 7; id <= 14; id++)
+            {
+                long user = id;
+                attempts.add(pool.submit(() -> compete(start, user)));
+            }
+            for (var attempt : attempts)
+            {
+                long claimed = attempt.get(10, TimeUnit.SECONDS);
+                if (claimed == 0) continue;
+                assertEquals(0, winner, "同一报警只能有一位接单人");
+                winner = claimed;
+            }
+            assertTrue(winner >= 7 && winner <= 14);
         }
         finally
         {
@@ -290,6 +302,43 @@ class AlertClaimTest
             assertEquals(CLAIM_CONFLICT, conflict.getMessage());
             assertNull(conflict.getCode());
             return 0;
+        }
+    }
+
+    @Test
+    void twoTabsCannotOverwriteEachOthersCompletion() throws Exception
+    {
+        service.claim(43L, 7L);
+        var pool = Executors.newFixedThreadPool(2);
+        var start = new CyclicBarrier(2);
+        try
+        {
+            var attempts = new ArrayList<Future<String>>();
+            for (String result : new String[]{"已核实一", "已核实二"})
+            {
+                attempts.add(pool.submit(() -> {
+                    start.await(5, TimeUnit.SECONDS);
+                    try
+                    {
+                        service.resolve(43L, 7L, "员工7", result);
+                        return result;
+                    }
+                    catch (ServiceException conflict)
+                    {
+                        assertTrue(Set.of(COMPLETED, "报警状态已变化，请刷新列表查看。").contains(conflict.getMessage()));
+                        return null;
+                    }
+                }));
+            }
+            String a = attempts.get(0).get(10, TimeUnit.SECONDS);
+            String b = attempts.get(1).get(10, TimeUnit.SECONDS);
+            assertNotEquals(a == null, b == null);
+            assertEquals(a == null ? b : a, db.queryForObject(
+                "select processing_result from alert_data where id=43 and status=1 and processor_id=7", String.class));
+        }
+        finally
+        {
+            pool.shutdownNow();
         }
     }
 
