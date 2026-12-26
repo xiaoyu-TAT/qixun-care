@@ -39,13 +39,13 @@ class HealthMetricsTest
         db.update("insert into care_task values(22,3,4,0,'2027-01-11',null)");
         assertEquals(22L, service.residents(3L, false, NOW).get(0).getCheckInId());
         assertEquals(403, assertThrows(ServiceException.class,
-            () -> service.report(4L, false, 22L, 7, NOW)).getCode());
+            () -> service.report(4L, false, 22L, new MetricWindow(7, NOW))).getCode());
         db.update("update care_task set status=1");
         assertTrue(service.residents(3L, false, NOW).isEmpty());
         db.update("update sys_user set status='1' where user_id=4");
-        assertThrows(ServiceException.class, () -> service.report(4L, false, 21L, 7, NOW));
+        assertThrows(ServiceException.class, () -> service.report(4L, false, 21L, new MetricWindow(7, NOW)));
         db.update("update contract set status=2 where check_in_id=21");
-        assertThrows(ServiceException.class, () -> service.report(3L, true, 21L, 7, NOW));
+        assertThrows(ServiceException.class, () -> service.report(3L, true, 21L, new MetricWindow(7, NOW)));
     }
 
     @Test
@@ -62,7 +62,7 @@ class HealthMetricsTest
         db.update(sql, 42, 2, 11, "HeartRate", "100", NOW);
         db.update(sql, 41, 2, 11, "HeartRate", "未知", NOW);
         db.update(sql, 41, 2, 11, "xueyang", "0", NOW);
-        var report = service.report(4L, false, 21L, 7, NOW);
+        var report = service.report(4L, false, 21L, new MetricWindow(7, NOW));
         assertEquals(3, report.getEligibleDays());
         var heart = report.getIndicators().get(0);
         assertEquals("HeartRate", heart.getKey());
@@ -76,20 +76,20 @@ class HealthMetricsTest
         assertEquals(new BigDecimal("0.00"), report.getIndicators().get(1).getAverage());
         assertNull(report.getIndicators().get(2).getAverage());
         db.update("update device set binding_version=3");
-        assertEquals(0, service.report(4L, false, 21L, 30, NOW).getIndicators().get(0).getSamples());
+        assertEquals(0, service.report(4L, false, 21L, new MetricWindow(30, NOW)).getIndicators().get(0).getSamples());
     }
 
     @Test
     void noDeviceOrOutOfStayValuesNeverBecomeReadings()
     {
-        var none = service.report(3L, true, 22L, 30, NOW);
+        var none = service.report(3L, true, 22L, new MetricWindow(30, NOW));
         assertFalse(none.isHasWatch());
         assertEquals(0, none.getEligibleDays());
         assertEquals(30, none.getIndicators().get(0).getDays().size());
         db.update("update device set binding_time='2026-01-01'");
         db.update("insert into device_data values(41,2,11,'watch_services','HeartRate','77','2027-01-09')");
-        assertEquals(0, service.report(4L, false, 21L, 7, NOW).getIndicators().get(0).getSamples());
-        assertThrows(ServiceException.class, () -> service.report(4L, false, 21L, 14, NOW));
+        assertEquals(0, service.report(4L, false, 21L, new MetricWindow(7, NOW)).getIndicators().get(0).getSamples());
+        assertThrows(ServiceException.class, () -> service.report(4L, false, 21L, new MetricWindow(14, NOW)));
         db.update("update elder set bed_id=3");
         assertTrue(service.residents(3L, true, NOW).isEmpty());
     }

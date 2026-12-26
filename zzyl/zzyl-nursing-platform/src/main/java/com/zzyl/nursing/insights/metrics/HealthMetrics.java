@@ -58,9 +58,9 @@ public class HealthMetrics
         return mapper.residents(user, manager, null, now, now.getHour() / 8);
     }
 
-    public Report report(Long user, boolean manager, Long checkInId, int days, LocalDateTime now)
+    public Report report(Long user, boolean manager, Long checkInId, MetricWindow window)
     {
-        var window = new MetricWindow(days, now);
+        LocalDateTime now = window.getNow();
         var allowed = mapper.residents(user, manager, checkInId, now, now.getHour() / 8);
         if (checkInId == null || allowed.isEmpty())
             throw new ServiceException("你没有查看该长者健康趋势的权限，请核对当前入住和护理分工。", 403);

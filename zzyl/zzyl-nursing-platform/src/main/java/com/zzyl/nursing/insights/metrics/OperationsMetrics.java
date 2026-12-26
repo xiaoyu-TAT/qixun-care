@@ -120,11 +120,10 @@ public class OperationsMetrics
         }
     }
 
-    public Report report(int days, LocalDateTime now)
+    public Report report(MetricWindow window)
     {
-        var window = new MetricWindow(days, now);
         var series = new LinkedHashMap<LocalDate, Day>();
-        for (int i = 0; i < days; i++)
+        for (int i = 0; i < window.getDays(); i++)
         {
             var day = new Day();
             day.setDay(window.getStart().toLocalDate().plusDays(i));
@@ -148,7 +147,7 @@ public class OperationsMetrics
             if (day.getDueTasks() > 0) careDays++;
             if (day.getBills() > 0) billDays++;
         }
-        return new Report(now, mapper.beds(), total, new ArrayList<>(series.values()), careDays, billDays);
+        return new Report(window.getNow(), mapper.beds(), total, new ArrayList<>(series.values()), careDays, billDays);
     }
 
     private static BigDecimal percentage(long count, long total)

@@ -37,7 +37,7 @@ class OperationsMetricsTest
             + "('2027-01-11','2027-01-11 00:00:03'),('2027-01-11','2027-01-11 00:00:06'),"
             + "('2027-01-12 09:00','2027-01-12 08:00'),('2027-01-12 09:45','2027-01-12 10:02'),"
             + "('2027-01-12',null),('2027-01-12 12:00',null)");
-        var report = service.report(7, NOW);
+        var report = service.report(new MetricWindow(7, NOW));
         assertEquals(3, report.getBeds().getTotal());
         assertEquals(2, report.getBeds().getOccupied());
         assertEquals(new BigDecimal("66.67"), report.getBeds().getOccupancyRate());
@@ -54,7 +54,7 @@ class OperationsMetricsTest
         assertEquals(7, report.getDays().size());
         assertEquals(NOW.toLocalDate(), report.getDays().get(6).getDay());
         assertNull(report.getDays().get(6).getAverageResponseSeconds());
-        assertEquals(4, service.report(30, NOW).getTotal().getDueTasks());
+        assertEquals(4, service.report(new MetricWindow(30, NOW)).getTotal().getDueTasks());
     }
 
     @Test
@@ -67,7 +67,7 @@ class OperationsMetricsTest
             + "('2027-01-12 10:00',0,21.73), ('2027-01-12 11:00',0,44.40)");
         db.update("insert into care_bill values ('2027-01-11','2027-01-12',12.35),('2027-01-11',null,0.01),"
             + "('2027-01-12','2027-01-12 10:30',1),('2027-01-14',null,100)");
-        var report = service.report(7, NOW);
+        var report = service.report(new MetricWindow(7, NOW));
         var total = report.getTotal();
         assertEquals(4, total.getVisits());
         assertEquals(1, total.getCompletedVisits());
@@ -90,13 +90,13 @@ class OperationsMetricsTest
     void emptyDenominatorsRemainUnknown()
     {
         db.update("delete from bed");
-        var result = service.report(30, NOW);
+        var result = service.report(new MetricWindow(30, NOW));
         assertEquals(30, result.getDays().size());
         assertNull(result.getBeds().getOccupancyRate());
         assertNull(result.getCompletedPerCareDay());
         assertNull(result.getBilledPerBillDay());
         assertNull(result.getTotal().getAverageResponseSeconds());
         assertNull(result.getTotal().getCompletionRate());
-        assertThrows(ServiceException.class, () -> service.report(365, NOW));
+        assertThrows(ServiceException.class, () -> service.report(new MetricWindow(365, NOW)));
     }
 }
