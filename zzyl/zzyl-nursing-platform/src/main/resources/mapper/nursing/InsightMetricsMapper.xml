@@ -40,4 +40,54 @@
           and x.data_value regexp '^-?[0-9]{1,12}([.][0-9]{1,6})?$'
         group by cast(x.alarm_time as date), x.function_id
     </select>
+
+    <!-- 各业务表先独立按天聚合，避免一个订单关联多条其他记录后重复累计金额。 -->
+    <select id="beds" resultType="com.zzyl.nursing.insights.metrics.OperationsMetrics$Beds">
+        select count(*) as total, count(case when bed_status = 1 then 1 end) as occupied from bed
+    </select>
+    <select id="admissions" resultType="com.zzyl.nursing.insights.metrics.OperationsMetrics$Day">
+        select cast(greatest(start_date, create_time) as date) as day, count(*) as admissions
+        from check_in where greatest(start_date, create_time) between #{start} and #{now}
+        group by cast(greatest(start_date, create_time) as date)
+    </select>
+    <select id="tasks" resultType="com.zzyl.nursing.insights.metrics.OperationsMetrics$Day">
+        select cast(scheduled_at as date) as day, count(*) as dueTasks,
+               count(case when status = 1 and executed_at between scheduled_at and #{now} then 1 end) as completedTasks,
+               count(case when status = 2 and executed_at between scheduled_at and #{now} then 1 end) as abnormalTasks
+        from care_task where scheduled_at between #{start} and #{now} and status in (0, 1, 2)
+        group by cast(scheduled_at as date)
+    </select>
+    <select id="alerts" resultType="com.zzyl.nursing.insights.metrics.OperationsMetrics$Day">
+        select cast(create_time as date) as day, count(*) as alerts,
+               count(case when claimed_at between create_time and #{now} then 1 end) as responseCount,
+               sum(case when claimed_at between create_time and #{now}
+                        then timestampdiff(second, create_time, claimed_at) else 0 end) as responseSeconds
+        from alert_data where create_time between #{start} and #{now}
+        group by cast(create_time as date)
+    </select>
+    <select id="visits" resultType="com.zzyl.nursing.insights.metrics.OperationsMetrics$Day">
+        select cast(visit_time as date) as day, count(*) as visits,
+               count(case when status = 1 and cancel_time is null then 1 end) as completedVisits,
+               count(case when status = 2 or cancel_time is not null then 1 end) as cancelledVisits,
+               count(case when status = 0 and cancel_time is null
+                          and timestampadd(minute, 30, visit_time) &lt;= #{now} then 1 end) as expiredVisits
+        from reservation where visit_time between #{start} and #{now} and status in (0, 1, 2)
+        group by cast(visit_time as date)
+    </select>
+    <select id="orders" resultType="com.zzyl.nursing.insights.metrics.OperationsMetrics$Day">
+        select cast(create_time as date) as day, count(*) as orders,
+               count(case when status = 1 then 1 end) as completedOrders,
+               count(case when status = 2 then 1 end) as cancelledOrders,
+               sum(case when status in (0, 1) then amount else 0 end) as orderAmount
+        from care_order where create_time between #{start} and #{now}
+        group by cast(create_time as date)
+    </select>
+    <select id="bills" resultType="com.zzyl.nursing.insights.metrics.OperationsMetrics$Day">
+        select cast(create_time as date) as day, count(*) as bills,
+               count(case when confirmed_at between create_time and #{now} then 1 end) as confirmedBills,
+               sum(amount) as billedAmount,
+               sum(case when confirmed_at between create_time and #{now} then amount else 0 end) as confirmedAmount
+        from care_bill where create_time between #{start} and #{now}
+        group by cast(create_time as date)
+    </select>
 </mapper>
