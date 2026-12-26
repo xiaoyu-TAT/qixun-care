@@ -5,6 +5,7 @@ import com.zzyl.common.core.domain.entity.SysUser;
 import com.zzyl.common.core.domain.model.LoginUser;
 import com.zzyl.framework.web.service.PermissionService;
 import com.zzyl.nursing.task.CareTaskJob;
+import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,6 +16,8 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
 import org.springframework.test.web.servlet.MockMvc;
@@ -36,9 +39,11 @@ class CarePermissionTest
 
     @TestConfiguration
     @EnableMethodSecurity
-    @Import({PermissionService.class, CareController.class})
+    @Import({PermissionService.class, CareController.class, CareFamilyController.class})
     static class Config {}
 
+    @MockBean private CareFamilyService family;
+    @Autowired private CareFamilyController familyController;
     @MockBean private CareOperations operations;
     @MockBean private CareTaskJob job;
     @Autowired private CareController controller;
@@ -47,7 +52,9 @@ class CarePermissionTest
     @BeforeEach
     void setup()
     {
-        mvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new CareExceptionHandler())
+        mvc = MockMvcBuilders.standaloneSetup(controller, familyController)
+            .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
+            .setControllerAdvice(new CareExceptionHandler())
             .defaultRequest(get("/").accept("application/json")).build();
     }
 
@@ -120,5 +127,18 @@ class CarePermissionTest
         mvc.perform(get(endpoint).param("view", "incoming").param("manager", "true"))
             .andExpect(jsonPath("$.rows").isArray()).andExpect(jsonPath("$.total").value(0));
         verify(operations).list(any(), eq(7L), eq(false), any());
+    }
+
+    @Test
+    void onlyMemberIdentityCanReadFamilyFeedback() throws Exception
+    {
+        String url = "/member/care/15/feedback";
+        login(LIST, MANAGE, EXECUTE);
+        mvc.perform(get(url)).andExpect(jsonPath("$.code").value(403));
+        verifyNoInteractions(family);
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+            44L, null, List.of(new SimpleGrantedAuthority("MEMBER"))));
+        mvc.perform(get(url).param("member", "45")).andExpect(jsonPath("$.code").value(200));
+        verify(family).feedback(eq(44L), eq(15L), isNull(), eq(1), any());
     }
 }

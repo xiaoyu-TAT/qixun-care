@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zzyl.nursing.care.mapper.CareFamilyMapper">
+    <select id="scope" resultType="com.zzyl.nursing.care.mapper.CareFamilyMapper$Scope">
+        select c.id as stayId, e.id as elderId, greatest(c.start_date, c.create_time, k.start_date) as since
+        from family_member m join family_watch_link l on l.member_id = m.id
+        join check_in c on c.id = l.check_in_id and c.status = 0
+        join elder e on e.id = c.elder_id and e.bed_id = c.bed_id and e.status = 1
+        join bed b on b.id = c.bed_id and b.bed_status = 1
+        join contract k on k.check_in_id = c.id and k.elder_id = c.elder_id and k.status = 1
+        where l.id = #{link} and m.id = #{member} and m.phone != '' and k.third_party_phone = m.phone
+          and c.create_time &lt;= #{now} and #{now} between c.start_date and c.end_date
+          and #{now} between k.start_date and k.end_date
+    </select>
+
+    <!-- 仅返回本次入住已经记录的结果，不查询任何内部备注、员工或交班信息。 -->
+    <sql id="reported">
+        from care_task t where t.check_in_id = #{scope.stayId} and t.elder_id = #{scope.elderId}
+          and t.status in (1, 2) and t.scheduled_at &gt;= #{scope.since}
+          and t.executed_at &gt;= t.scheduled_at and t.executed_at &lt;= #{now}
+          and t.executed_at &gt;= #{from} and t.executed_at &lt; #{until}
+    </sql>
+    <select id="feedback" resultType="com.zzyl.nursing.care.mapper.CareFamilyMapper$Feedback">
+        select t.project_name as projectName, t.scheduled_at as scheduledAt,
+               t.executed_at as executedAt, t.status
+        <include refid="reported"/>
+        order by t.executed_at desc, t.id desc limit #{size} offset #{offset}
+    </select>
+</mapper>
