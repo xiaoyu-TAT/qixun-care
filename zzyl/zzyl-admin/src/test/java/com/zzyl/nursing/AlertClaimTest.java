@@ -170,6 +170,24 @@ class AlertClaimTest
     }
 
     @Test
+    void manualRetryRequiresSeparatePermissionAndUsesLoggedInIdentity() throws Exception
+    {
+        String retry = "nursing:alertData:retry";
+        for (String permission : new String[]{ LIST, retry })
+        {
+            login(7, permission);
+            mvc.perform(get("/alert-data/notices/failed")).andExpect(jsonPath("$.code").value(403));
+            write("/alert-data/notices/25/retry", "", 403);
+        }
+        org.mockito.Mockito.verifyNoInteractions(delivery);
+        login(7, LIST, retry);
+        mvc.perform(get("/alert-data/notices/failed").param("user", "9")).andExpect(jsonPath("$.code").value(200));
+        org.mockito.Mockito.verify(delivery).failed(7L);
+        write("/alert-data/notices/25/retry", "{\"user\":9}", 200);
+        org.mockito.Mockito.verify(delivery).retry(7L, 25L);
+    }
+
+    @Test
     void onlyTheAuthenticatedInboxCanAcknowledgeValidNoticeIds() throws Exception
     {
         String path = "/alert-data/notices/ack";

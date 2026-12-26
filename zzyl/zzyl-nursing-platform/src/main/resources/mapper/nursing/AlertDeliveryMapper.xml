@@ -40,6 +40,28 @@
         <include refid="active"/>
         where d.user_id = #{user} and d.status in (0, 3) order by d.id limit 50
     </select>
+    <sql id="visibleFailure">
+        exists (select 1 from alert_recipient viewer
+            join sys_user v on v.user_id = viewer.user_id and v.status = '0' and v.del_flag = '0'
+            where viewer.alert_id = d.alert_id and viewer.user_id = #{user})
+    </sql>
+    <select id="failed" resultType="com.zzyl.nursing.iot.AlertNotice">
+        select d.id, d.alert_id as alertId, d.notify_type as notifyType, a.type, d.attempts,
+               d.next_retry_at as nextRetryAt,
+               case when d.user_id = #{user} then '本人' when d.user_id = 1 then '系统管理员'
+                    else '其他收件人' end as receiver
+        <include refid="active"/>
+        where d.status = 3 and <include refid="visibleFailure"/>
+        order by d.next_retry_at, d.id limit 100
+    </select>
+    <update id="requeue">
+        update alert_delivery d set status = 0, attempts = 0, next_retry_at = current_timestamp
+        where d.id = #{id} and d.status = 3 and <include refid="visibleFailure"/>
+            and exists (select 1 from alert_recipient r
+                join sys_user u on u.user_id = r.user_id and u.status = '0' and u.del_flag = '0'
+                join alert_data a on a.id = r.alert_id and a.status = 0
+                where r.alert_id = d.alert_id and r.user_id = d.user_id)
+    </update>
     <update id="acknowledge">
         update alert_delivery set status = 1, acknowledged_at = current_timestamp
         where user_id = #{user} and status in (0, 3) and id in

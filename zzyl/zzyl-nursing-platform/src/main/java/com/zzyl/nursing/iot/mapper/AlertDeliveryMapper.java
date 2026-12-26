@@ -22,5 +22,9 @@ public interface AlertDeliveryMapper
 
     List<AlertNotice> pending(@Param("user") Long user);
 
+    List<AlertNotice> failed(@Param("user") Long user);
+
+    int requeue(@Param("user") Long user, @Param("id") Long id);
+
     int acknowledge(@Param("user") Long user, @Param("ids") List<Long> ids);
 }

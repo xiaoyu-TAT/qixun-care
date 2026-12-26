@@ -17,5 +17,6 @@ public class AlertNotice
     private Integer notifyType;
     @JsonIgnore private Long userId;
     private Integer attempts;
+    private String receiver;
     private LocalDateTime nextRetryAt;
 }

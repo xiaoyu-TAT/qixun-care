@@ -1,6 +1,7 @@
 package com.zzyl.nursing.iot;
 
 import com.zzyl.nursing.iot.mapper.AlertDeliveryMapper;
+import com.zzyl.common.exception.ServiceException;
 import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +37,17 @@ public class AlertDeliveryService
     public void acknowledge(Long user, List<Long> ids)
     {
         mapper.acknowledge(user, ids);
+    }
+
+    public List<AlertNotice> failed(Long user)
+    {
+        return mapper.failed(user);
+    }
+
+    public void retry(Long user, Long id)
+    {
+        if (mapper.requeue(user, id) != 1)
+            throw new ServiceException("该提醒已更新或不在你的收件范围，请刷新后查看。");
     }
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)

@@ -1,6 +1,8 @@
 package com.zzyl.nursing.iot;
 
 import com.zzyl.common.core.controller.BaseController;
+import com.zzyl.common.annotation.Log;
+import com.zzyl.common.enums.BusinessType;
 import com.zzyl.common.core.domain.AjaxResult;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
@@ -23,6 +25,25 @@ import org.springframework.web.bind.annotation.*;
 public class AlertDeliveryController extends BaseController
 {
     private final AlertDeliveryService delivery;
+    private static final String CAN_RETRY = "@ss.hasPermi('nursing:alertData:list') and @ss.hasPermi('nursing:alertData:retry')";
+
+    @GetMapping("/failed")
+    @PreAuthorize(CAN_RETRY)
+    @ApiOperation("查看本人收件范围内重试耗尽的提醒")
+    public AjaxResult failed()
+    {
+        return success(delivery.failed(getUserId()));
+    }
+
+    @PutMapping("/{id}/retry")
+    @PreAuthorize(CAN_RETRY)
+    @ApiOperation("将仍有效的提醒交给下轮调度补发")
+    @Log(title = "补发报警提醒", businessType = BusinessType.UPDATE, isSaveRequestData = false)
+    public AjaxResult retry(@PathVariable Long id)
+    {
+        delivery.retry(getUserId(), id);
+        return success();
+    }
 
     @GetMapping
     @ApiOperation("补收本人仍需处理的报警提醒")

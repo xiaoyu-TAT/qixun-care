@@ -22,3 +22,9 @@ INSERT INTO sys_job (job_name, job_group, invoke_target, cron_expression, misfir
 SELECT '报警提醒补发', 'DEFAULT', 'alertDeliveryTask.dispatch', '35 * * * * ?', '3', '1', '0', 'admin', NOW(),
        '每分钟检查超时未接单和待回执的报警提醒'
 WHERE NOT EXISTS (SELECT 1 FROM sys_job WHERE REPLACE(TRIM(invoke_target), '()', '') = 'alertDeliveryTask.dispatch');
+
+INSERT INTO sys_menu (menu_name, parent_id, order_num, path, menu_type, perms, create_by, create_time)
+SELECT '补发报警提醒', m.menu_id, 2, '#', 'F', 'nursing:alertData:retry', 'admin', NOW()
+FROM sys_menu m WHERE m.perms = 'nursing:alertData:list' AND m.menu_type = 'C'
+    AND NOT EXISTS (SELECT 1 FROM sys_menu WHERE perms = 'nursing:alertData:retry')
+ORDER BY m.menu_id LIMIT 1;

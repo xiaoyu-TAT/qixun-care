@@ -218,6 +218,32 @@ class AlertResponseTest
     }
 
     @Test
+    void onlyARecipientCanRequeueAnActiveFailureOnceAndNoStaffDetailsLeaveTheServer() throws Exception
+    {
+        publish(AlertChange.CREATED);
+        db.update("update alert_delivery set status=3, attempts=4 where user_id=7");
+        var failures = notifications.failed(1L);
+        assertEquals(1, failures.size());
+        var failure = failures.get(0);
+        assertEquals("其他收件人", failure.getReceiver());
+        assertNull(failure.getUserId());
+        assertTrue(notifications.failed(8L).isEmpty());
+        assertThrows(com.zzyl.common.exception.ServiceException.class, () -> notifications.retry(8L, failure.getId()));
+        notifications.retry(1L, failure.getId());
+        assertTrue(notifications.failed(1L).isEmpty());
+        assertThrows(com.zzyl.common.exception.ServiceException.class, () -> notifications.retry(1L, failure.getId()));
+        assertEquals(0, db.queryForObject("select attempts from alert_delivery where user_id=7", Integer.class));
+        db.update("update alert_delivery set status=3 where user_id=7");
+        db.update("update sys_user set status='1' where user_id=7");
+        assertTrue(notifications.failed(1L).isEmpty());
+        assertThrows(com.zzyl.common.exception.ServiceException.class, () -> notifications.retry(1L, failure.getId()));
+        db.update("update sys_user set status='0' where user_id=7");
+        db.update("update alert_data set status=2 where id=43");
+        assertTrue(notifications.failed(1L).isEmpty());
+        assertThrows(com.zzyl.common.exception.ServiceException.class, () -> notifications.retry(1L, failure.getId()));
+    }
+
+    @Test
     void concurrentEscalationKeepsOneNewNoticeOnlyForTheOriginalAdministrator() throws Exception
     {
         publish(AlertChange.CREATED);
