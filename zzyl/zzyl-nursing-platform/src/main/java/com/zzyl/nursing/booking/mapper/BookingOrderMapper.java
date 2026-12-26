@@ -1,5 +1,7 @@
 package com.zzyl.nursing.booking.mapper;
 
+import com.zzyl.nursing.booking.BillQuery;
+import com.zzyl.nursing.booking.BillView;
 import com.zzyl.nursing.booking.CareOrder;
 import com.zzyl.nursing.booking.OrderQuery;
 import com.zzyl.nursing.booking.OrderView;
@@ -26,4 +28,10 @@ public interface BookingOrderMapper
                  @Param("now") LocalDateTime now);
     int createBill(@Param("id") Long id, @Param("now") LocalDateTime now);
     int cancelPending(@Param("id") Long id, @Param("user") Long user, @Param("now") LocalDateTime now);
+
+    List<BillView> bills(@Param("member") Long member, @Param("query") BillQuery query,
+                         @Param("start") LocalDateTime start, @Param("end") LocalDateTime end,
+                         @Param("now") LocalDateTime now);
+    BillView bill(@Param("member") Long member, @Param("id") Long id, @Param("now") LocalDateTime now);
+    int confirmBill(@Param("member") Long member, @Param("id") Long id, @Param("now") LocalDateTime now);
 }

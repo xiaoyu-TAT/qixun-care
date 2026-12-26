@@ -6,6 +6,7 @@ import com.zzyl.nursing.booking.mapper.BookingMemberMapper;
 import com.zzyl.nursing.booking.mapper.BookingOrderMapper;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -104,5 +105,26 @@ public class CareOrderService
     {
         if (orders.cancelPending(id, user, LocalDateTime.now(SHANGHAI)) != 1)
             throw new ServiceException("仅能取消待服务订单，请刷新后再核对。", 409);
+    }
+
+    public List<BillView> bills(Long member, BillQuery query)
+    {
+        LocalDateTime start = query.getMonth() == null ? null : YearMonth.parse(query.getMonth()).atDay(1).atStartOfDay();
+        LocalDateTime end = start == null ? null : start.plusMonths(1);
+        PageHelper.startPage(query.getPageNum(), query.getPageSize());
+        return orders.bills(member, query, start, end, LocalDateTime.now(SHANGHAI));
+    }
+
+    public BillView bill(Long member, Long id)
+    {
+        BillView bill = orders.bill(member, id, LocalDateTime.now(SHANGHAI));
+        if (bill == null) throw new ServiceException("请返回我的账单，选择本人的服务账单。", 403);
+        return bill;
+    }
+
+    public void confirmBill(Long member, Long id)
+    {
+        if (orders.confirmBill(member, id, LocalDateTime.now(SHANGHAI)) != 1)
+            throw new ServiceException("仅能确认本人的待核对账单，请刷新后查看。", 409);
     }
 }

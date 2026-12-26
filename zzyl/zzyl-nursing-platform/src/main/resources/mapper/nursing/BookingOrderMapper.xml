@@ -91,4 +91,30 @@
         update care_order set status = 2, cancel_time = #{now}, cancelled_by = #{user}
         where id = #{id} and status = 0
     </update>
+
+    <sql id="ownBills">
+        select b.id, b.order_id as orderId, b.amount, b.create_time as createTime, b.confirmed_at as confirmedAt,
+               o.project_name as projectName, o.unit, o.completed_at as completedAt,
+               coalesce(e.name, '关联已失效') as elderName,
+               case when e.id is not null then o.service_note end as serviceNote
+        <include refid="currentFamily"/>
+        where o.member_id = #{member} and o.status = 1 and b.id is not null
+    </sql>
+    <select id="bills" resultType="com.zzyl.nursing.booking.BillView">
+        <include refid="ownBills"/>
+        <if test="start != null">and b.create_time >= #{start} and b.create_time &lt; #{end}</if>
+        <if test="query.elderId != null">and e.id = #{query.elderId}</if>
+        <if test="query.confirmed != null and query.confirmed == 0">and b.confirmed_at is null</if>
+        <if test="query.confirmed == 1">and b.confirmed_at is not null</if>
+        order by b.id desc
+    </select>
+    <select id="bill" resultType="com.zzyl.nursing.booking.BillView">
+        <include refid="ownBills"/> and b.id = #{id}
+    </select>
+    <update id="confirmBill">
+        update care_bill set confirmed_at = #{now}
+        where id = #{id} and confirmed_at is null and order_id in (
+            select id from care_order where member_id = #{member} and status = 1
+        )
+    </update>
 </mapper>
