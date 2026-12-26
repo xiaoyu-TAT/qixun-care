@@ -36,6 +36,27 @@ jobs:
         working-directory: zzyl
         run: mvn -B -ntp -pl zzyl-admin -am clean package
 
+  database:
+    name: Database Integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: zzyl/**/pom.xml
+      - name: 核对迁移清单与交付规则
+        working-directory: zzyl
+        run: python3 -B -m unittest discover -s deploy -p 'test_*.py'
+      - name: 临时数据库升级、并发接单、会员及缓存集成测试
+        working-directory: zzyl
+        run: python3 -B deploy/ci_integration.py
+
   frontend:
     name: Frontend Tests & Build
     runs-on: ubuntu-24.04
