@@ -117,3 +117,55 @@ test('加载可选长者时切换周期，仍保留首个授权列表响应', as
   assert.equal(page.residents.length, 2)
   assert.equal(page.days, 30)
 })
+
+function operations(size = 7) {
+  const sample = {
+    admissions: 1, dueTasks: 3, completedTasks: 2, abnormalTasks: 1, completionRate: 66.67,
+    alerts: 3, responseCount: 1, averageResponseSeconds: 0, visits: 0, completedVisits: 0,
+    expiredVisits: 0, cancelledVisits: 0, orders: 1, completedOrders: 1, cancelledOrders: 0,
+    orderAmount: '12.30', bills: 1, confirmedBills: 1, billedAmount: '12.30', confirmedAmount: '12.30'
+  }
+  return {
+    asOf: '2027-01-30T13:00:00', beds: { total: 4, occupied: 2, occupancyRate: 50 },
+    total: sample, careDays: 1, billDays: 1, completedPerCareDay: 2, billedPerBillDay: '12.30',
+    days: Array.from({ length: size }, (_, i) => ({
+      ...sample, day: '2027-01-' + String(31 - size + i).padStart(2, '0'),
+      completionRate: i === 0 ? null : 66.67
+    }))
+  }
+}
+
+test('切换运营类别不重发请求，区分无样本、零秒和账单的两位小数', async t => {
+  const { page, calls } = await mount(t, 'OperationsOverview', ({ params }) => operations(params.days))
+  assert.equal(calls[0].url, '/nursing/insights/operations')
+  assert.equal(calls[0].method, 'get')
+  assert.deepEqual(calls[0].params, { days: 7 })
+  assert.equal(page.cards.length, 6)
+  assert.equal(page.bars[0].label, '—')
+  page.selectCategory('alerts')
+  assert.equal(page.bars[0].label, '0 秒')
+  page.selectCategory('bills')
+  assert.equal(page.bars[0].label, '12.30 元')
+  assert.equal(calls.length, 1)
+  await page.load(30)
+  assert.equal(page.bars.length, 30)
+  assert.equal(page.recent[0].day, '2027-01-30')
+})
+
+test('运营查询失败和切换周期时立即清空旧统计，过期响应不能复原', async t => {
+  const pending = []
+  const { page } = await mount(t, 'OperationsOverview', () => new Promise((resolve, reject) => pending.push({ resolve, reject })))
+  const newer = page.load(30)
+  pending[1].resolve(operations(30))
+  pending[0].resolve(operations())
+  await newer
+  await setImmediate()
+  assert.equal(page.bars.length, 30)
+  const retry = page.load(7)
+  assert.equal(page.report, null)
+  pending[2].reject(new Error('合成错误'))
+  await retry
+  assert.equal(page.failed, true)
+  assert.equal(page.report, null)
+  assert.equal(page.loading, false)
+})
