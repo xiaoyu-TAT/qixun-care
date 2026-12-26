@@ -70,7 +70,7 @@
     </el-table>
     <pagination v-show="total > 0" v-model:page="query.pageNum" v-model:limit="query.pageSize" :total="total" @pagination="refresh" />
     <el-dialog v-if="selected" :model-value="true" :title="handling ? '处理报警' : '报警详情'" append-to-body
-      width="min(620px, 94vw)" :close-on-click-modal="false" @close="selected = null">
+      width="min(620px, 94vw)" :close-on-click-modal="false" @close="closeDialog">
       <el-descriptions :column="2" border>
         <el-descriptions-item label="报警规则" :span="2">{{ selected.alertRuleName }}</el-descriptions-item>
         <el-descriptions-item label="设备">{{ selected.deviceName }}</el-descriptions-item>
@@ -92,7 +92,7 @@
       </el-form>
       <template #footer>
         <el-button v-if="handling" type="primary" :loading="saving" @click="submit">确认处理</el-button>
-        <el-button :disabled="saving" @click="selected = null">{{ handling ? '取消' : '关闭' }}</el-button>
+        <el-button :disabled="saving" @click="closeDialog">{{ handling ? '取消' : '关闭' }}</el-button>
       </template>
     </el-dialog>
   </div>
@@ -130,8 +130,17 @@ function saveVoice(enabled) {
 }
 
 function show(record, edit) {
-  selected.value = record
+  if (query.id && String(record.id) !== String(query.id)) return
+  // 同一条报警重新打开也属于新弹窗，旧校验和回包不能沿用。
+  selected.value = { ...record }
   handling.value = edit
+  form.processingResult = ''
+}
+
+function closeDialog() {
+  selected.value = null
+  handling.value = false
+  saving.value = false
   form.processingResult = ''
 }
 
@@ -142,28 +151,37 @@ function clear() {
 }
 
 async function submit() {
-  if (saving.value || !await editor.value.validate().catch(() => false)) return
+  const record = selected.value
+  if (!record || !handling.value || saving.value || !editor.value) return
   saving.value = true
   try {
-    await resolveAlert(selected.value.id, form.processingResult)
+    if (!await editor.value.validate().catch(() => false) || selected.value !== record) return
+    await resolveAlert(record.id, form.processingResult)
+    if (selected.value !== record) return
     proxy.$modal.msgSuccess('报警已处理')
-    selected.value = null
+    closeDialog()
     await refresh()
   } catch {
     // 其他接收人可能已经处理。刷新列表并保留未提交的文字。
-    await refresh()
+    if (selected.value === record) await refresh()
   } finally {
-    saving.value = false
+    if (selected.value === record) saving.value = false
   }
 }
 
 function focusAlert() {
   if (route.path !== '/iot/alertData') return
-  if (route.query.id) {
+  const id = route.query.id
+  if (selected.value && String(selected.value.id) !== String(id)) closeDialog()
+  if (query.id !== id) {
+    rows.value = []
+    total.value = 0
+  }
+  if (id) {
     range.value = []
     Object.assign(query, { deviceName: '', status: undefined, type: undefined })
   }
-  query.id = route.query.id
+  query.id = id
   search()
 }
 
@@ -177,11 +195,11 @@ function start() {
 
 function stop() {
   active = false
-  selected.value = null
+  closeDialog()
   window.removeEventListener('zzyl:alert-change', refresh)
 }
 
-watch(() => route.query.id, () => { if (active) focusAlert() })
+watch(() => route.query.id, () => { if (active) focusAlert() }, { flush: 'sync' })
 onMounted(start)
 onActivated(start)
 onBeforeUnmount(stop)
