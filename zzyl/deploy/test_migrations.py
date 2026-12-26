@@ -66,3 +66,23 @@ class MigrationTests(unittest.TestCase):
         for query in SCHEMA_QUERY.lower().strip().rstrip(";").split(";"):
             self.assertTrue(query.strip().startswith("select "))
         self.assertNotIn("from family_member", SCHEMA_QUERY.lower())
+
+    def test_increment_gates_use_constraints_and_permissions_instead_of_menu_numbers(self):
+        expected = {
+            "29": {"unique:alert_response.primary(alert_id)"},
+            "30": {"column:reservation.completed_at", "column:reservation.family_name",
+                   "permission:nursing:reservation:edit", "permission:nursing:reservation:complete"},
+            "31": {"unique:care_reminder.primary(task_id,kind)", "column:care_task.pending_to_id"},
+            "32": {"permission:nursing:care:manage", "job:careTaskJob.run"},
+            "33": {"column:care_bill.confirmed_at", "permission:nursing:order:complete",
+                   "permission:nursing:order:cancel", "permission:nursing:order:list"},
+            "34": {"permission:nursing:insights:summarize"},
+            "35": {"column:alert_delivery.acknowledged_at", "job:alertDeliveryTask.dispatch"},
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            for number, required in expected.items():
+                with self.subTest(migration=number):
+                    script = Path(folder) / f"{number}-increment.sql"
+                    script.touch()
+                    self.assertFalse(required - required_objects([script])[script.name])
+        self.assertNotIn("menu_id", SCHEMA_QUERY.lower())
