@@ -1,7 +1,11 @@
 package com.zzyl.nursing.booking;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.zzyl.nursing.assistant.data.mapper.AssistantDataMapper;
 import java.util.Map;
+import org.mybatis.spring.SqlSessionFactoryBean;
+import org.mybatis.spring.SqlSessionTemplate;
+import org.springframework.core.io.ClassPathResource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.ResultActions;
@@ -174,5 +178,28 @@ class ReservationTest extends FamilyBookingTestBase
         mvc.perform(put(path)).andExpect(jsonPath("$.code").value(500));
         assertEquals(7L, db.queryForObject("select completed_by from reservation", Long.class));
         assertEquals(1, db.queryForObject("select status from reservation", Integer.class));
+    }
+
+    @Test
+    void assistantOnlyListsPendingVisitsWithAValidFamilyLinkForThisExactStay() throws Exception
+    {
+        var factory = new SqlSessionFactoryBean();
+        factory.setDataSource(db.getDataSource());
+        factory.setMapperLocations(new ClassPathResource("mapper/nursing/AssistantDataMapper.xml"));
+        var assistant = new SqlSessionTemplate(factory.getObject()).getMapper(AssistantDataMapper.class);
+        submit(1).andExpect(jsonPath("$.code").value(200));
+        long id = db.queryForObject("select id from reservation", Long.class);
+        db.update("insert into reservation(member_id, status, visit_type, visitor_name, elder_id, check_in_id, visit_time) "
+            + "values (1,0,0,'误填长者的参观单',42,91,?), (1,0,1,'前次入住',42,90,?), (1,1,1,'已到访',42,91,?)",
+            day.atTime(9, 0), day.atTime(11, 0), day.atTime(12, 0));
+        var list = assistant.visits(day, day.plusDays(1), 21);
+        assertEquals(1, list.size());
+        assertEquals(3, list.get(0).size());
+        assertTrue(list.get(0).containsValue(day + " 10:00"));
+        db.update("update contract set status=3");
+        assertTrue(assistant.visits(day, day.plusDays(1), 21).isEmpty());
+        db.update("update contract set status=1");
+        mvc.perform(put(URL + "/" + id + "/cancel")).andExpect(jsonPath("$.code").value(200));
+        assertTrue(assistant.visits(day, day.plusDays(1), 21).isEmpty());
     }
 }
