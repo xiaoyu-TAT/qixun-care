@@ -93,16 +93,17 @@ cd qixun-care/zzyl
 
 ## 持续集成
 
-推送到 `dev`、`main` 或向这两个分支提交拉取请求时，[GitHub Actions](https://github.com/xiaoyu-TAT/qixun-care/actions/workflows/ci.yml) 会并行运行以下四项检查。也可以在 Actions 页面选择分支手动运行。构建完成后不会自动部署。
+推送到 `dev`、`main` 或向这两个分支提交拉取请求时，[GitHub Actions](https://github.com/xiaoyu-TAT/qixun-care/actions/workflows/ci.yml) 会并行运行以下五项检查。也可以在 Actions 页面选择分支手动运行。构建完成后不会自动部署。
 
 | 检查 | 覆盖范围 |
 | --- | --- |
 | 后端 | 使用 JDK 17 运行默认 Maven 测试，打包管理服务及其依赖模块 |
+| 数据库集成 | 在临时 MySQL 8.4 和 Redis 6 上验证新库、26 号起的增量重放、八路并发接单、会员持久化、手表授权和缓存 |
 | 管理端 | 使用 Node.js 22 安装锁定依赖，运行页面和业务测试，执行 Vite 生产构建 |
 | 家属端 | 检查小程序 JavaScript 语法及页面注册，在模拟微信环境中测试登录和服务目录 |
 | 护理助手与设备 | 使用 Python 3.12 校验工作流模板，模拟 MQTT 设备上报 |
 
-[工作流配置](.github/workflows/ci.yml)列出了各项检查的执行目录和命令。依赖真实 MySQL、Redis 的专项测试、微信真机体验及云端服务联调需要单独验证。
+[工作流配置](.github/workflows/ci.yml)列出了各项检查的执行目录和命令。默认 Maven 构建跳过依赖 Redis 的测试，数据库集成任务要求专项用例实际运行。微信真机与云端服务另行联调。
 
 ## 开发文档
 
