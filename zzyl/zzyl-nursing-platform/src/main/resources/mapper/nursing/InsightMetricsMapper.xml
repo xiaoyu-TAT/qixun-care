@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zzyl.nursing.insights.metrics.mapper.InsightMetricsMapper">
+    <!-- 列表和明细共用权限条件。报警分工未记录入住编号，不能据此披露健康数据。 -->
+    <select id="residents" resultType="com.zzyl.nursing.insights.metrics.mapper.InsightMetricsMapper$Resident">
+        select c.id as checkInId, c.elder_name as elderName, c.bed_number as bedNumber
+        <if test="id != null">
+            , c.elder_id as elderId, d.id as deviceId, d.binding_version as bindingVersion,
+              case when d.binding_time is not null
+                   then greatest(c.start_date, c.create_time, k.start_date, d.binding_time) end as since
+        </if>
+        from check_in c join contract k on k.check_in_id = c.id and k.elder_id = c.elder_id and k.status = 1
+        join elder e on e.id = c.elder_id and e.bed_id = c.bed_id and e.status = 1
+        join bed b on b.id = c.bed_id and b.bed_status = 1
+        <if test="id != null">
+            left join device d on d.id = (select max(w.id) from device w
+                where w.bound_elder = c.elder_id and w.product_name like '%手表%')
+        </if>
+        where c.status = 0 and c.create_time &lt;= #{now}
+          and #{now} between c.start_date and c.end_date and #{now} between k.start_date and k.end_date
+        <if test="id != null">and c.id = #{id}</if>
+        <if test="!manager">
+          and exists (select 1 from sys_user u where u.user_id = #{user} and u.status = '0' and u.del_flag = '0')
+          and (
+              exists (select 1 from care_duty a where a.check_in_id = c.id and a.user_id = #{user} and a.shift_no = #{shift})
+              or exists (select 1 from care_task t where t.check_in_id = c.id and t.assignee_id = #{user} and t.status = 0)
+          )
+        </if>
+        order by c.bed_number, c.id
+    </select>
+
+    <select id="readings" resultType="com.zzyl.nursing.insights.metrics.mapper.InsightMetricsMapper$Reading">
+        select cast(x.alarm_time as date) as day, x.function_id as indicator,
+               count(*) as samples, sum(cast(x.data_value as decimal(18,6))) as total
+        from device_data x
+        where x.device_id = #{scope.deviceId} and x.binding_version = #{scope.bindingVersion}
+          and x.binding_location = #{scope.elderId} and x.service_id = 'watch_services'
+          and x.function_id in ('HeartRate', 'BodyTemp', 'xueyang')
+          and x.alarm_time between #{start} and #{now}
+          and x.data_value regexp '^-?[0-9]{1,12}([.][0-9]{1,6})?$'
+        group by cast(x.alarm_time as date), x.function_id
+    </select>
+</mapper>
