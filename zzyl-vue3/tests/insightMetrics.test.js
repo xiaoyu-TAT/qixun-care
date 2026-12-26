@@ -144,6 +144,7 @@ test('切换运营类别不重发请求，区分无样本、零秒和账单的�
   assert.equal(page.bars[0].label, '—')
   page.selectCategory('alerts')
   assert.equal(page.bars[0].label, '0 秒')
+  assert.match(page.current.rule, /全院/)
   page.selectCategory('bills')
   assert.equal(page.bars[0].label, '12.30 元')
   assert.equal(calls.length, 1)

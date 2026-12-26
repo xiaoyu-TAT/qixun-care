@@ -103,7 +103,7 @@ const cards = computed(() => {
       detail: '有效接单 ' + t.responseCount + ' / ' + t.alerts + ' 条',
       extra: '无有效计时 ' + (t.alerts - t.responseCount) + ' 条',
       trend: '每日平均接单用时', count: t.alerts,
-      rule: '按报警生成日，用生成到接单的总秒数除以有效计时条数。缺失或异常时间不参与平均。',
+      rule: '全院报警按生成日统计，个人收件箱只显示本人收到的报警。平均用时只计入接单时间有效的记录。',
       fields: [['averageResponseSeconds', '平均用时', ' 秒'], ['alerts', '报警数'], ['responseCount', '有效接单'], ['responseSeconds', '总用时', ' 秒']]
     },
     {
