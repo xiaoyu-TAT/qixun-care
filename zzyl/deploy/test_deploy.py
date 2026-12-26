@@ -12,7 +12,8 @@ class DeploymentTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.work = Path(temp.name)
+        self.work = Path(temp.name) / "zzyl"
+        self.work.mkdir()
         self.env = {"PATH": f"{self.work}:/usr/bin:/bin", "HOME": str(self.work)}
         for name in ("deploy/deploy.sh", "bin/init-env.sh"):
             (self.work / name).parent.mkdir()
@@ -98,3 +99,52 @@ esac
             result = self.command("./deploy/deploy.sh", "verify", ZZYL_ENV_FILE=str(config),
                                   SOCKET_RESULT=ws, CAPTCHA=captcha)
             self.assertEqual(success, result.returncode == 0, result.stderr)
+
+    def test_versioned_build_records_revision_and_rejects_tag_reuse(self):
+        target = self.work / "zzyl-admin/target"
+        target.mkdir(parents=True)
+        (target / "zzyl-admin.jar").write_text("synthetic")
+        self.executable("jar", "echo BOOT-INF/classes/com/zzyl/RuoYiApplication.class")
+        frontend = self.work.parent / "zzyl-vue3/dist"
+        frontend.mkdir(parents=True)
+        (frontend / "index.html").write_text('<script src="/static/js/app.js"></script>')
+        for name in ("api.Dockerfile", "web.Dockerfile", "zzyl-vue.conf"):
+            (self.work / "deploy" / name).touch()
+        self.executable("docker", """
+printf '%s\\n' "$*" >> called
+if [[ $1 == build ]]; then cat >/dev/null; fi
+if [[ "$*" == "image ls "* && -f occupied ]]; then echo occupied; fi
+""")
+        sha = "a" * 40
+        options = {"ZZYL_RELEASE": sha + "-7", "ZZYL_SHA": sha}
+        result = self.command("./deploy/deploy.sh", "images", **options)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(2, self.calls.read_text().count("--label org.opencontainers.image.revision=" + sha))
+        self.calls.unlink()
+        (self.work / "occupied").touch()
+        self.assertNotEqual(0, self.command("./deploy/deploy.sh", "images", **options).returncode)
+        self.assertNotIn("build ", self.calls.read_text())
+
+    def test_compare_approved_image_ids_before_and_after_switch(self):
+        config = self.work / "deployment"
+        config.write_text("independent")
+        (self.work / "deploy/migrations.py").write_text("import sys\nsys.stdin.read() if sys.argv[1]=='check' else print(1)")
+        image = "sha256:" + "b" * 64
+        options = {"ZZYL_ENV_FILE": str(config), "ZZYL_API_ID": image, "ZZYL_WEB_ID": image}
+        self.executable("docker", """
+printf '%s\\n' "$*" >> called
+case "$*" in
+  *"exec -T mysql"*) cat >/dev/null ;;
+  *"exec -T redis"*) echo PONG ;;
+  "image inspect "*) cat image-id ;;
+  *"ps -q"*) echo container ;;
+  "container inspect "*) echo wrong ;;
+esac
+""")
+        for tag, switched in [("wrong", False), (image, True)]:
+            (self.work / "image-id").write_text(tag)
+            result = self.command("./deploy/deploy.sh", "activate", **options)
+            self.assertNotEqual(0, result.returncode)
+            self.assertEqual(switched, "--pull never" in self.calls.read_text(), result.stderr)
+            self.assertIn("镜像", result.stderr)
+            self.calls.unlink()

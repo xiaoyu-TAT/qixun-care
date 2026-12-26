@@ -8,6 +8,10 @@ jar_path="$PWD/zzyl-admin/target/zzyl-admin.jar"
 
 fail() { echo "$*" >&2; exit 1; }
 
+local_docker() {
+  env -i "PATH=$PATH" "HOME=$HOME" docker "$@"
+}
+
 compose() {
   [[ $env_file == /* && -f $env_file && -s $env_file && ! $env_file -ef .env ]] ||
     fail '请指定独立部署配置的绝对路径 ZZYL_ENV_FILE，或检查 .local/deploy.env。'
@@ -33,11 +37,19 @@ build() {
 
 images() {
   check_artifacts
+  local revision="${ZZYL_SHA:-local}" existing service
+  [[ $ZZYL_RELEASE =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]] || fail '请检查镜像版本号。'
+  if [[ $ZZYL_RELEASE != local ]]; then
+    for service in api web; do
+      existing=$(local_docker image ls --quiet --filter "reference=zzyl-$service:$ZZYL_RELEASE")
+      [[ -z $existing ]] || fail '镜像标签已存在，请使用新构建号。'
+    done
+  fi
   # 通过文件清单限制构建上下文，不发送工作区、配置或运行数据。
   tar -cf - -C "$PWD/deploy" api.Dockerfile -C "$(dirname "$jar_path")" zzyl-admin.jar |
-    docker build -f api.Dockerfile -t "zzyl-api:$ZZYL_RELEASE" -
+    local_docker build --label "org.opencontainers.image.revision=$revision" -f api.Dockerfile -t "zzyl-api:$ZZYL_RELEASE" -
   tar -cf - -C "$PWD/deploy" web.Dockerfile zzyl-vue.conf -C "$frontend" dist |
-    docker build -f web.Dockerfile -t "zzyl-web:$ZZYL_RELEASE" -
+    local_docker build --label "org.opencontainers.image.revision=$revision" -f web.Dockerfile -t "zzyl-web:$ZZYL_RELEASE" -
 }
 
 verify() {
@@ -79,9 +91,27 @@ preflight() {
   compose exec -T redis redis-cli ping | grep -qx PONG || fail '部署缓存未就绪，请检查 Redis。'
 }
 
+check_image_ids() {
+  local service expected actual container
+  if [[ -z ${ZZYL_API_ID:-} && -z ${ZZYL_WEB_ID:-} ]]; then return; fi
+  for service in api web; do
+    if [[ $service == api ]]; then expected="${ZZYL_API_ID:-}"; else expected="${ZZYL_WEB_ID:-}"; fi
+    [[ $expected =~ ^sha256:[0-9a-f]{64}$ ]] || fail "缺少 $service 完整镜像 ID，请重新审批。"
+    if [[ $1 == running ]]; then
+      container=$(compose ps -q "$service")
+      actual=$(local_docker container inspect --format '{{.Image}}' "$container")
+    else
+      actual=$(local_docker image inspect --format '{{.Id}}' "zzyl-$service:$ZZYL_RELEASE")
+    fi
+    [[ $actual == "$expected" ]] || fail "$service 镜像与审批记录不一致，请检查版本。"
+  done
+}
+
 activate() {
   preflight
+  check_image_ids tagged
   compose up -d --no-deps --no-build --pull never --wait --wait-timeout 240 api web
+  check_image_ids running
   verify
 }
 
