@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
 @Setter
 public class Device
 {
+    static final String SAMPLE_PRODUCT = "qx-demo-band";
     private Long id;
     private String iotId;
     private String nodeId;
@@ -30,6 +31,13 @@ public class Device
     private LocalDateTime updateTime;
     private String deviceStatus;
     private String activeTime;
+
+    // 与 AlertMapper 中的正式设备筛选保持一致，只识别本批次的离线手表。
+    public boolean isOfflineSample()
+    {
+        return !managed && SAMPLE_PRODUCT.equals(productKey) && iotId != null && iotId.matches("qx[.]demo[.]v1[.]band[0-9]+");
+    }
+
     public int getHaveEntranceGuard()
     {
         return productName != null && productName.contains("门禁") ? 1 : 0;
