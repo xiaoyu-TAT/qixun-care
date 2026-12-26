@@ -24,7 +24,7 @@ const vite = await createServer({
 after(() => vite.close())
 const { createApp } = createRenderer({ createComment: () => ({}), insert() {}, remove() {} })
 
-async function mount(t, view, request) {
+async function mount(t, view, request, props = {}) {
   const { default: component } = await vite.ssrLoadModule('/src/views/nursing/insights/' + view + '.vue')
   const calls = []
   globalThis.window = {
@@ -33,7 +33,7 @@ async function mount(t, view, request) {
       return { data: await request(config) }
     }
   }
-  const app = createApp({ ...component, render: () => null })
+  const app = createApp({ ...component, render: () => null }, props)
   app.provide(ssrContextKey, {})
   const page = app.mount({}).$.setupState
   t.after(() => {
@@ -168,4 +168,59 @@ test('运营查询失败和切换周期时立即清空旧统计，过期响应�
   assert.equal(page.failed, true)
   assert.equal(page.report, null)
   assert.equal(page.loading, false)
+})
+
+const brief = (source = 'SYSTEM') => ({
+  summary: { source, overview: '合成概览', focus: ['done'] },
+  snapshot: { counts: { done: 3, waiting: 0 }, sources: [{ id: 15 }], residents, window: {} }
+})
+
+test('切换护理记录周期立即收起旧信息，迟到的摘要不能覆盖新结果', async t => {
+  const pending = []
+  const { page, calls } = await mount(t, 'BriefPanel', () =>
+    new Promise((resolve, reject) => pending.push({ resolve, reject })), { records: true, canGenerate: true })
+  assert.deepEqual(calls[0].params, { period: 'week' })
+  assert.equal(calls[0].method, 'get')
+  pending[0].resolve(brief())
+  await setImmediate()
+  const old = page.generate()
+  page.generate()
+  assert.equal(calls.length, 2)
+  assert.equal(calls[1].method, 'post')
+  assert.equal(calls[1].data, 'period=week')
+  assert.equal(calls[1].headers['Content-Type'], 'application/x-www-form-urlencoded')
+  const current = page.changePeriod('month')
+  assert.equal(page.report, null)
+  pending[2].resolve(brief())
+  pending[1].resolve(brief('AI'))
+  await Promise.all([current, old])
+  assert.equal(page.report.summary.source, 'SYSTEM')
+  assert.equal(page.generating, false)
+  assert.deepEqual(calls[2].params, { period: 'month' })
+})
+
+test('只读岗位与空数据不请求生成，长者范围失效后不残留姓名或旧任务', async t => {
+  const { page, calls } = await mount(t, 'BriefPanel', ({ params }) => {
+    if (params.checkInId) throw new Error('模拟退住')
+    return brief()
+  })
+  await page.generate()
+  assert.equal(calls.length, 1)
+  await page.choose(12)
+  assert.deepEqual(calls[1].params, { period: 'shift', checkInId: 12 })
+  assert.equal(page.report, null)
+  assert.equal(page.selected, null)
+  assert.equal(page.failed, true)
+  assert.deepEqual(page.residents, [])
+  assert.equal(page.loading, false)
+})
+test('无任务时不调用模型', async t => {
+  const { page, calls } = await mount(t, 'BriefPanel', () => {
+    const empty = brief()
+    empty.snapshot.counts.done = 0
+    empty.snapshot.sources = []
+    return empty
+  }, { canGenerate: true })
+  await page.generate()
+  assert.equal(calls.length, 1)
 })
