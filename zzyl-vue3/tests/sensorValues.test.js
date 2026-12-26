@@ -19,8 +19,8 @@ const vite = await createServer({
 after(() => vite.close())
 const { default: SensorValues } = await vite.ssrLoadModule('/src/views/nursing/floor/SensorValues.vue')
 
-async function renderSensor(deviceDataVos, alerting = false, now = Date.parse('2026-12-26T00:00:03+08:00')) {
-  const device = { deviceName: '测试设备', physicalLocationType: 2, alerting, deviceDataVos }
+async function renderSensor(deviceDataVos, alerting = false, now = Date.parse('2026-12-26T00:00:03+08:00'), offlineSample = false) {
+  const device = { deviceName: '测试设备', physicalLocationType: 2, alerting, deviceDataVos, offlineSample }
   const app = createSSRApp(SensorValues, { device, now })
   app.config.globalProperties.parseTime = parseTime
   app.component('ElTag', (_, { slots }) => slots.default())
@@ -119,4 +119,12 @@ test('已有读数但时间未知与暂无上报分开显示', async () => {
   const { header, readings } = await renderSensor([])
   assert.match(header, /暂无上报/)
   assert.deepEqual(readings, [])
+})
+
+test('离线样例标记与历史报警、读数上报时间可同时显示', async () => {
+  const item = { functionId: 'HeartRate', dataValue: '75', alarmTime: '2026-12-25T23:54:00' }
+  const { header, readings } = await renderSensor([item], true, undefined, true)
+  assert.match(header, /离线样例/)
+  assert.match(header, /报警未完成 最后上报 2026-12-25 23:54:00/)
+  assert.deepEqual(readings, ['心率 75次/分 上报 2026-12-25 23:54:00 6 分钟未更新'])
 })

@@ -35,6 +35,11 @@ public class Device
     // 与 AlertMapper 中的正式设备筛选保持一致，只识别本批次的离线手表。
     public boolean isOfflineSample()
     {
+        return isOfflineBand(productKey, iotId, managed);
+    }
+
+    static boolean isOfflineBand(String productKey, String iotId, boolean managed)
+    {
         return !managed && SAMPLE_PRODUCT.equals(productKey) && iotId != null && iotId.matches("qx[.]demo[.]v1[.]band[0-9]+");
     }
 

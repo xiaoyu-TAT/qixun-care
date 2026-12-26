@@ -1,5 +1,6 @@
 package com.zzyl.nursing;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.pagehelper.PageHelper;
 import com.zzyl.common.core.domain.entity.SysUser;
 import com.zzyl.common.core.domain.model.LoginUser;
@@ -400,7 +401,7 @@ class AlertClaimTest
     @Test
     void deviceAlertRollsBackAndRemainsHighlightedUntilCompletion()
     {
-        db.execute("create table device(id bigint, binding_version int, device_name varchar, iot_id varchar, "
+        db.execute("create table device(id bigint, binding_version int, managed int default 1, device_name varchar, iot_id varchar, "
             + "product_key varchar, product_name varchar, location_type int, physical_location_type int, "
             + "binding_location bigint, bound_floor bigint, bound_bed bigint, bound_elder bigint)");
         db.execute("create table check_in(id bigint, status int, bed_id bigint, elder_id bigint, "
@@ -423,5 +424,14 @@ class AlertClaimTest
         assertTrue(beds.floorSensors().get(0).isAlerting());
         service.resolve(42L, 7L, "员工7", "已检查");
         assertFalse(beds.floorSensors().get(0).isAlerting());
+
+        // 报警完成后样例仍需标明，避免将历史记录误看成实时数据。
+        ObjectMapper json = new ObjectMapper();
+        db.update("update device set product_key='qx-demo-band', iot_id='qx.demo.v1.band9', managed=0");
+        var sample = json.valueToTree(beds.floorSensors().get(0));
+        assertTrue(sample.path("offlineSample").asBoolean());
+        assertFalse(sample.has("managed"));
+        db.update("update device set managed=1");
+        assertFalse(json.valueToTree(beds.floorSensors().get(0)).path("offlineSample").asBoolean());
     }
 }
