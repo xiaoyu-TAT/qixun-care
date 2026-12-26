@@ -87,9 +87,18 @@ const nurses = ref([])
 const history = ref([])
 const loading = ref(false)
 const failed = ref(false)
-const error = ref('')
+const attempted = ref(false)
 const saving = ref(false)
 const form = reactive({ userId: undefined, saveDuty: false, abnormal: undefined, note: '' })
+const error = computed(() => {
+  if (!attempted.value) return ''
+  if (chooseNurse.value && !nurses.value.some(n => n.id === form.userId)) return '请选择一位护理员。'
+  if (props.mode === 'execute') {
+    if (form.abnormal == null) return '请选择执行结果。'
+    if (form.abnormal && !form.note.trim()) return '请填写异常情况，再提交记录。'
+  }
+  return ''
+})
 let active = true
 
 async function load() {
@@ -119,17 +128,9 @@ function close() {
 function payload() {
   const data = { version: props.row.version }
   if (chooseNurse.value) {
-    if (!nurses.value.some(n => n.id === form.userId)) {
-      error.value = '请选择一位护理员。'
-      return
-    }
     data.userId = form.userId
     if (props.mode === 'assign') data.saveDuty = form.saveDuty
   } else if (props.mode === 'execute') {
-    if (form.abnormal == null || (form.abnormal && !form.note.trim())) {
-      error.value = form.abnormal == null ? '请选择执行结果。' : '请填写异常情况，再提交记录。'
-      return
-    }
     data.abnormal = form.abnormal
     data.note = form.note.trim()
   }
@@ -138,9 +139,9 @@ function payload() {
 
 async function submit() {
   if (!active || saving.value || loading.value || failed.value || props.mode === 'detail') return
-  error.value = ''
+  attempted.value = true
+  if (error.value) return
   const data = payload()
-  if (!data) return
   saving.value = true
   try {
     await updateCareTask(props.row.id, props.mode, data)

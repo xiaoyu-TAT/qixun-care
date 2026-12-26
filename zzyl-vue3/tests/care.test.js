@@ -145,7 +145,9 @@ test('执行异常必填说明，失败保留草稿，连点只写入一次并�
   page.form.note = '   '
   await page.submit()
   assert.equal(calls.length, 0)
+  assert.match(page.error, /请填写异常情况/)
   page.form.note = ' 合成备注 '
+  assert.equal(page.error, '')
   await page.submit()
   assert.equal(page.form.note, ' 合成备注 ')
   assert.equal(saved, 0)
