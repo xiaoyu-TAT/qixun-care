@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zzyl.nursing.booking.mapper.BookingReservationMapper">
+    <select id="lockSlot" resultType="long">
+        select id from reservation_slot where visit_type = #{type} and visit_time = #{time} for update
+    </select>
+    <select id="cancellations" resultType="int">
+        select count(*) from reservation where member_id = #{member}
+          and cancel_time &gt;= #{from} and cancel_time &lt; #{to}
+    </select>
+    <select id="occupied" resultType="boolean">
+        select exists(select 1 from reservation where member_id = #{member} and slot_id = #{slot} and status = 0)
+    </select>
+    <update id="take">
+        update reservation_slot set booked = booked + 1
+        where id = #{slot} and enabled = 1 and booked &lt; capacity and visit_time &gt; #{now}
+    </update>
+    <insert id="add">
+        insert into reservation (member_id, slot_id, visit_type, visit_time, visitor_name, mobile_tail,
+            family_name, elder_id, check_in_id, status)
+        values (#{member}, #{slot}, #{form.type}, #{form.time}, trim(#{form.name}), #{tail},
+        <choose>
+            <when test="stay == null">trim(#{form.visitor}), null, null,</when>
+            <otherwise>null, #{form.elderId}, #{stay},</otherwise>
+        </choose>
+        0)
+    </insert>
+</mapper>

@@ -4,7 +4,10 @@ import com.zzyl.common.core.controller.BaseController;
 import com.zzyl.common.core.domain.AjaxResult;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
+import io.swagger.annotations.ApiParam;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -16,11 +19,21 @@ import org.springframework.web.bind.annotation.*;
 public class MemberReservationController extends BaseController
 {
     private final VisitSlotService slots;
+    private final ReservationService reservations;
 
     @ApiOperation("按日期和类型查询开放时段及余量")
     @GetMapping("/countByTime")
     public AjaxResult available(@RequestParam long time, @RequestParam(defaultValue = "0") int type)
     {
         return success(slots.available(time, type));
+    }
+
+    @ApiOperation("预约参观或探访当前绑定的家人")
+    @PostMapping
+    public AjaxResult submit(@ApiParam(hidden = true) @AuthenticationPrincipal Long member,
+                             @Validated @RequestBody ReservationForm form)
+    {
+        reservations.reserve(member, form);
+        return success();
     }
 }

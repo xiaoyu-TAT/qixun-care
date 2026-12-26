@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zzyl.nursing.booking.mapper.BookingMemberMapper">
+    <select id="lock" resultType="long">
+        select id from family_member where id = #{member} for update
+    </select>
+    <!-- 家属关系和当前入住都必须匹配。提交时仍有效、但服务日已结束的合同不能用于预约。 -->
+    <select id="lockStay" resultType="long">
+        select c.id
+        from family_member m join family_watch_link l on l.member_id = m.id
+        join check_in c on c.id = l.check_in_id and c.status = 0
+        join elder e on e.id = c.elder_id and e.bed_id = c.bed_id and e.status = 1
+        join contract k on k.check_in_id = c.id and k.elder_id = e.id and k.status = 1
+        where m.id = #{member} and l.id = #{link} and e.id = #{elder}
+          and m.phone != '' and m.phone = k.third_party_phone
+          and c.start_date &lt;= #{now} and k.start_date &lt;= #{now}
+          and c.end_date &gt;= #{planned} and k.end_date &gt;= #{planned}
+        for update
+    </select>
+</mapper>
