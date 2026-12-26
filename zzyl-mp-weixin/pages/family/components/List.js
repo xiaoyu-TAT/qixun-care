@@ -42,7 +42,7 @@ const _sfc_main = {
       store.commit("setFootStatus", 1);
       store.commit("user/setBackLike", "family");
       common_vendor.index.navigateTo({
-        url: `/subPages/bill/index?id=${val.elderId}&name=${val.name}`
+        url: "/subPages/bill/index?link=" + encodeURIComponent(val.mid)
       });
     };
     common_vendor.onReachBottom(() => {

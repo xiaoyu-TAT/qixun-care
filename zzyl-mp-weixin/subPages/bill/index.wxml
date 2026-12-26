@@ -1,6 +1,10 @@
 <view class="pageCon data-v-047f72df">
   <nav-bar wx:if="{{a}}" u-i="047f72df-0" bind:__l="__l" u-p="{{a}}" />
-  <view wx:if="{{b}}" class="qx-records" style="{{'padding-top:' + top}}">
+  <view wx:if="{{checking}}" class="qx-records" style="{{'padding-top:' + top}}">
+    <view class="qx-hint">{{familyError || '正在核对家人信息…'}}</view>
+    <view wx:if="{{familyError}}" class="qx-action secondary" bindtap="{{retryFamily}}">重新核对</view>
+  </view>
+  <view wx:elif="{{b}}" class="qx-records" style="{{'padding-top:' + top}}">
     <view class="qx-line">
       <view class="bill-filter" bindtap="{{d}}">{{familyName}} ▾</view>
       <picker mode="date" fields="month" bindchange="{{monthChange}}">
