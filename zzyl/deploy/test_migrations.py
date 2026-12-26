@@ -67,6 +67,34 @@ class MigrationTests(unittest.TestCase):
             self.assertTrue(query.strip().startswith("select "))
         self.assertNotIn("from family_member", SCHEMA_QUERY.lower())
 
+    def test_preflight_rejects_legacy_dates_or_partial_device_bindings(self):
+        complete = set().union(*required_objects(init_files()).values())
+        # 普通同名列不能替代存储生成列，外键必须指向本库对应的对象。
+        targets = ["floor", "room", "bed", "elder"]
+        complete.update("column:device.bound_" + target for target in targets)
+        defects = {
+            "11-residence-time.sql": [
+                "datetime:check_in.start_date", "datetime:check_in.end_date",
+                "datetime:check_in_config.fee_start_date", "datetime:check_in_config.fee_end_date",
+                "datetime:contract.start_date", "datetime:contract.end_date",
+            ],
+            "17-iot-data.sql": [
+                "datetime:device.binding_time", "version:device.binding_version",
+                "unique:device_data.uk_report(iot_id,service_id,function_id,alarm_time)",
+            ],
+            "18-smart-bed.sql": [
+                *["stored:device.bound_" + target for target in targets],
+                *[f"foreign:device.bound_{target}->{target}.id" for target in targets],
+            ],
+        }
+        for script, markers in defects.items():
+            for missing in markers:
+                with self.subTest(missing=missing):
+                    with self.assertRaisesRegex(ValueError, script):
+                        verify_schema("\n".join(complete - {missing}))
+        self.assertIn("STORED GENERATED", SCHEMA_QUERY)
+        self.assertIn("referenced_table_schema=database()", SCHEMA_QUERY)
+
     def test_increment_gates_use_constraints_and_permissions_instead_of_menu_numbers(self):
         expected = {
             "29": {"unique:alert_response.primary(alert_id)"},

@@ -77,6 +77,18 @@ SCHEMA_QUERY = """
 select concat('table:',lower(table_name)) from information_schema.tables where table_schema=database();
 select concat('column:',lower(table_name),'.',lower(column_name))
 from information_schema.columns where table_schema=database();
+select concat('datetime:',lower(table_name),'.',lower(column_name))
+from information_schema.columns where table_schema=database() and data_type='datetime'
+    and table_name in ('check_in','check_in_config','contract','device');
+select 'version:device.binding_version' from information_schema.columns
+where table_schema=database() and table_name='device' and column_name='binding_version'
+    and data_type='int' and is_nullable='NO' and column_default='1';
+select concat('stored:device.',lower(column_name)) from information_schema.columns
+where table_schema=database() and table_name='device' and data_type='bigint' and extra='STORED GENERATED'
+    and generation_expression like '%physical_location_type%' and generation_expression like '%binding_location%';
+select concat('foreign:device.',lower(column_name),'->',lower(referenced_table_name),'.',lower(referenced_column_name))
+from information_schema.key_column_usage
+where table_schema=database() and table_name='device' and referenced_table_schema=database();
 select concat(if(non_unique=0,'unique:','index:'),lower(table_name),'.',lower(index_name),'(',
        group_concat(coalesce(lower(column_name), if(lower(expression) like '%report_check_in_id%',
            'report_check_in_id','?')) order by seq_in_index),')')
@@ -95,7 +107,14 @@ def required_objects(files):
     # 新增表自动纳入。对已知的字段升级、并发约束和非建表迁移逐项确认。
     upgrades = {
         "08": {"column:check_in_config.invoice_image"},
+        "11": {"datetime:" + table + "." + prefix + edge + "_date"
+               for table, prefix in (("check_in", ""), ("check_in_config", "fee_"), ("contract", ""))
+               for edge in ("start", "end")},
         "15": {"phone:optional"},
+        "17": {"datetime:device.binding_time", "version:device.binding_version",
+               "unique:device_data.uk_report(iot_id,service_id,function_id,alarm_time)"},
+        "18": {marker for target in ("floor", "room", "bed", "elder")
+               for marker in (f"stored:device.bound_{target}", f"foreign:device.bound_{target}->{target}.id")},
         "19": {"job:iotAlertTask.evaluate", "permission:nursing:alertData:handle"},
         "26": {"column:reservation." + name for name in ("elder_id", "visitor_name", "visit_time", "status")},
         "27": {"device-time:3:3", "column:alert_data.report_check_in_id",
