@@ -9,13 +9,14 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zzyl.common.exception.ServiceException;
 import lombok.extern.slf4j.Slf4j;
 
-/** 只对接员工助手的四种操作，外部响应不直接返回给管理端。 */
+/** 对接员工助手和照护摘要，外部响应不直接返回给管理端。 */
 @Slf4j
 @Service
 public class DifyClient
@@ -48,6 +49,14 @@ public class DifyClient
         {
             stop(user, e.taskId);
         }
+    }
+
+    /** 独立、一次性的摘要会话不具备员工工具的回调权限。 */
+    public String composeBrief(String prompt)
+    {
+        var body = Map.<String, Object>of("user", "brief-" + UUID.randomUUID(), "inputs", Map.of(),
+            "query", prompt, "response_mode", "streaming");
+        return request("POST", "/chat-messages", body, DifyReply::brief);
     }
 
     private void stop(String user, String taskId)
