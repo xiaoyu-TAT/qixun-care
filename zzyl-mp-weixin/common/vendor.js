@@ -9356,20 +9356,6 @@ const pages = [
       backgroundColor: "#f4f3f7",
       enablePullDownRefresh: false
     }
-  },
-  {
-    path: "components/Foot/index",
-    style: {
-      navigationBarTitleText: "",
-      enablePullDownRefresh: false
-    }
-  },
-  {
-    path: "components/uni-phone/index",
-    style: {
-      navigationBarTitleText: "",
-      enablePullDownRefresh: false
-    }
   }
 ];
 const subPackages = [

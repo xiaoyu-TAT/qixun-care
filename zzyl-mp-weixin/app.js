@@ -12,8 +12,6 @@ if (!Math) {
   "./pages/service/orderVerify.js";
   "./pages/login/index.js";
   "./pages/my/index.js";
-  "./components/Foot/index.js";
-  "./components/uni-phone/index.js";
   "./subPages/healthy/index.js";
   "./subPages/wuDataDetail/index.js";
   "./subPages/appointment/index.js";
