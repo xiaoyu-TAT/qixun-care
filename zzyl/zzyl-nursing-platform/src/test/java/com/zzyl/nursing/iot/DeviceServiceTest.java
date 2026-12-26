@@ -1,6 +1,7 @@
 package com.zzyl.nursing.iot;
 
 import com.zzyl.common.exception.ServiceException;
+import com.zzyl.nursing.iot.mapper.DeviceDataMapper;
 import com.zzyl.nursing.iot.mapper.DeviceMapper;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -15,9 +16,10 @@ import static org.mockito.Mockito.*;
 class DeviceServiceTest
 {
     private final DeviceMapper mapper = mock(DeviceMapper.class);
+    private final DeviceDataMapper data = mock(DeviceDataMapper.class);
     private final IotGateway cloud = mock(IotGateway.class);
     private final ProductCatalog catalog = mock(ProductCatalog.class);
-    private final DeviceService service = new DeviceService(mapper, cloud, catalog);
+    private final DeviceService service = new DeviceService(mapper, cloud, catalog, data);
     private final DeviceForm form = new DeviceForm();
 
     @BeforeEach
@@ -156,7 +158,7 @@ class DeviceServiceTest
     {
         form.setProductKey("qx-demo-band");
         var catalog = new ProductCatalog(cloud, null, null, null);
-        var service = new DeviceService(mapper, cloud, catalog);
+        var service = new DeviceService(mapper, cloud, catalog, data);
         assertThrows(ServiceException.class, () -> service.register(form, "tester"));
         form.setIotId("qx.demo.v1.band0");
         assertThrows(ServiceException.class, () -> service.register(form, "tester"));

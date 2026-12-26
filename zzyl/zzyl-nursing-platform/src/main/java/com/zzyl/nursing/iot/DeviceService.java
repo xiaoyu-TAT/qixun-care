@@ -1,10 +1,12 @@
 package com.zzyl.nursing.iot;
 
 import com.zzyl.common.exception.ServiceException;
+import com.zzyl.nursing.iot.mapper.DeviceDataMapper;
 import com.zzyl.nursing.iot.mapper.DeviceMapper;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
@@ -16,9 +18,11 @@ import org.springframework.util.StringUtils;
 @RequiredArgsConstructor
 public class DeviceService
 {
+    private static final Set<String> SAMPLE_METRICS = Set.of("HeartRate", "xueyang", "BodyTemp");
     private final DeviceMapper mapper;
     private final IotGateway cloud;
     private final ProductCatalog catalog;
+    private final DeviceDataMapper data;
 
     public List<Device> list(String name, String product, Integer locationType)
     {
@@ -146,6 +150,16 @@ public class DeviceService
     public List<PropertyReading> properties(String iotId)
     {
         Device device = require(mapper.find(iotId));
+        if (device.isOfflineSample())
+        {
+            // 各项单独取最近上报。查询期间若绑定变更，不能把新住户的数据交给旧详情。
+            return data.latest(List.of(device.getId())).stream()
+                .filter(row -> device.getBindingVersion().equals(row.getBindingVersion()))
+                .filter(row -> "watch_services".equals(row.getServiceId()) && SAMPLE_METRICS.contains(row.getFunctionId()))
+                .filter(row -> !row.getAlarmTime().isBefore(device.getBindingTime()))
+                .map(row -> new PropertyReading(row.getServiceId(), row.getFunctionId(), row.getDataValue(), row.getAlarmTime()))
+                .collect(Collectors.toList());
+        }
         return cloud.shadow(iotId).stream()
             .filter(value -> !value.getEventTime().isBefore(device.getBindingTime()))
             .collect(Collectors.toList());
