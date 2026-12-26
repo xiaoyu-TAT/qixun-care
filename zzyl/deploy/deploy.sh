@@ -108,9 +108,31 @@ check_image_ids() {
   done
 }
 
+snapshot() {
+  local service container
+  for service in api web; do
+    # 包括已停止的容器，避免把停机或未完成的切换误判为首次部署。
+    container=$(compose ps -a -q "$service" 2>/dev/null) || fail '无法读取部署项目中的应用状态。'
+    if [[ -z $container ]]; then
+      echo "$service missing"
+      continue
+    fi
+    [[ $container =~ ^[0-9a-f]{12,64}$ ]] || fail "无法确定唯一的 $service 容器，请核对部署项目。"
+    printf '%s ' "$service"
+    local_docker container inspect --format \
+      '{{.Id}} {{.Image}} {{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' \
+      "$container" || fail "无法读取 $service 容器，请重新核对。"
+  done
+}
+
 activate() {
   preflight
   check_image_ids tagged
+  if [[ -n ${ZZYL_API_ID:-} || -n ${ZZYL_WEB_ID:-} ]]; then
+    local actual
+    actual=$(snapshot)
+    [[ -n ${ZZYL_ORIGIN:-} && $actual == "$ZZYL_ORIGIN" ]] || fail '在役容器与审批起点不一致，请重新审批。'
+  fi
   compose up -d --no-deps --no-build --pull never --wait --wait-timeout 240 api web
   check_image_ids running
   verify
@@ -122,11 +144,12 @@ case ${1:-all} in
   images)  images ;;
   infra)   infra ;;
   preflight) preflight ;;
+  snapshot) snapshot ;;
   activate) activate ;;
   up)      infra; activate ;;
   verify)  verify ;;
   status)  compose ps -a ;;
   stop)    compose stop ;;
   config)  compose config --quiet ;;
-  *)       fail '用法：./deploy/deploy.sh [all|build|images|infra|preflight|activate|up|verify|status|stop|config]' ;;
+  *)       fail '用法：./deploy/deploy.sh [all|build|images|infra|preflight|snapshot|activate|up|verify|status|stop|config]' ;;
 esac

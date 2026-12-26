@@ -33,6 +33,7 @@ class DeliveryTests(unittest.TestCase):
         self.verify = self.mock(patch.object(release, "verify"))
         self.images = self.mock(patch.object(release, "image_ids", return_value=self.ids))
         self.deploy = self.mock(patch.object(release, "run_deploy"))
+        self.live = self.mock(patch("release.subprocess.check_output", return_value="api missing\nweb missing\n"))
 
     def mock(self, stub):
         self.addCleanup(stub.stop)
@@ -43,6 +44,95 @@ class DeliveryTests(unittest.TestCase):
         os.environ["ZZYL_PLAN"] = release.run("preflight")
         os.environ["ZZYL_APPROVED_BY"] = "test"
 
+    def observed(self, container="1", state="running healthy", image=None):
+        return (f"api {container * 64} {image or self.ids['api']} {state}\n"
+                f"web {'2' * 64} {self.ids['web']} running healthy\n")
+
+    def first_release(self):
+        self.approve()
+        release.run("activate")
+        self.live.return_value = self.observed()
+        self.deploy.reset_mock()
+        os.environ.update(ZZYL_RELEASE=self.sha + "-8", BUILD_NUMBER="8")
+
+    def test_first_deploy_rejects_existing_untracked_and_stopped_services(self):
+        release.run("prepare")
+        for observed in (self.observed(), self.observed(state="exited unhealthy"), "api missing\nweb missing\nweb missing"):
+            with self.subTest(observed=observed), self.assertRaises(ValueError):
+                self.live.return_value = observed
+                release.run("preflight")
+        self.deploy.assert_not_called()
+
+    def test_deploy_blocks_partial_switch_missing_history_and_unhealthy_apps(self):
+        self.first_release()
+        release.run("prepare")
+        for observed in (self.observed(image="sha256:" + "e" * 64), self.observed(state="running unhealthy"),
+                         self.observed(state="exited healthy"), "api missing\nweb missing\n"):
+            with self.subTest(observed=observed), self.assertRaises(ValueError):
+                self.live.return_value = observed
+                release.run("preflight")
+        (self.ledger / "current.json").unlink()
+        with self.assertRaises(ValueError):
+            release.run("preflight")
+        self.deploy.assert_not_called()
+
+    def test_approval_binds_same_image_replacement_and_health_transitions(self):
+        self.first_release()
+        self.approve()
+        for observed in (self.observed(container="3"), self.observed(state="running unhealthy")):
+            with self.subTest(observed=observed), self.assertRaises(ValueError):
+                self.live.return_value = observed
+                release.run("activate")
+        self.live.return_value = self.observed()
+        release.run("activate")
+        self.assertEqual(self.observed().strip(), self.deploy.call_args.args[1]["ZZYL_ORIGIN"])
+        self.assertEqual(["preflight", "activate"], [c.args[0] for c in self.deploy.call_args_list])
+
+    def test_missing_original_receipt_never_counts_as_a_verified_version(self):
+        self.first_release()
+        (self.ledger / (self.version + ".json")).unlink()
+        with self.assertRaisesRegex(ValueError, "成功发布记录"):
+            self.approve()
+        os.environ.update(ZZYL_ACTION="ROLLBACK", ZZYL_RELEASE=self.version)
+        with self.assertRaises((FileNotFoundError, ValueError)):
+            self.approve()
+        self.deploy.assert_not_called()
+
+    def test_only_explicit_recovery_can_restore_missing_current_pointer(self):
+        self.first_release()
+        (self.ledger / "current.json").unlink()
+        with self.assertRaisesRegex(ValueError, "缺少当前版本台账"):
+            self.approve()
+        os.environ.update(ZZYL_ACTION="ROLLBACK", ZZYL_RELEASE=self.version)
+        self.approve()
+        (release.ARTIFACTS / "origin.json").write_text("{}")
+        with self.assertRaisesRegex(ValueError, "审批"):
+            release.run("activate")
+        self.approve()
+        release.run("activate")
+        restored = json.loads((self.ledger / "current.json").read_text())
+        self.assertEqual("ROLLBACK", restored["action"])
+        self.assertEqual(self.version, restored["candidate"]["version"])
+
+    def test_approved_recovery_from_partial_switch_or_stop_binds_actual_state(self):
+        self.first_release()
+        os.environ.update(ZZYL_ACTION="ROLLBACK", ZZYL_RELEASE=self.version)
+        for observed in (self.observed(image="sha256:" + "e" * 64), self.observed(state="exited unhealthy"),
+                         "api missing\nweb missing\n"):
+            with self.subTest(observed=observed):
+                self.live.return_value = observed
+                self.approve()
+                before = (release.ARTIFACTS / "origin.json").read_text()
+                self.assertIn(self.version, before)
+                self.assertIn("恢复", before)
+                self.assertNotIn("demo-only", before)
+                self.live.return_value = self.observed(container="4")
+                with self.assertRaises(ValueError):
+                    release.run("activate")
+                self.live.return_value = observed
+                release.run("activate")
+                self.assertEqual(observed.strip(), self.deploy.call_args.args[1]["ZZYL_ORIGIN"])
+
     def test_build_records_candidate_without_deployment_credentials(self):
         os.environ["ZZYL_ACTION"] = "BUILD"
         del os.environ["ZZYL_ENV_FILE"], os.environ["ZZYL_RELEASE_DIR"]
@@ -51,6 +141,7 @@ class DeliveryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             release.run("activate")
         self.deploy.assert_not_called()
+        self.live.assert_not_called()
 
     def test_send_only_approved_images_and_recheck_original_ci_for_rollback(self):
         self.approve()

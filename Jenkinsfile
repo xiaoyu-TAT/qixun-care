@@ -148,8 +148,9 @@ pipeline {
                         error('未取得有效的部署核验结果。')
                     }
                     def manifest = readFile("${env.ZZYL_WORK}/zzyl/target/delivery/candidate.json")
+                    def origin = readFile("${env.ZZYL_WORK}/zzyl/target/delivery/origin.json")
                     timeout(time: 15, unit: 'MINUTES') {
-                        def user = input message: "确认在专用演示环境执行 ${params.ACTION}？请核对镜像、数据库备份和恢复预案。\n${manifest}",
+                        def user = input message: "确认在专用演示环境执行 ${params.ACTION}？请核对现场、备份和恢复预案。\n切换起点\n${origin}\n候选版本\n${manifest}",
                                          submitter: env.ZZYL_APPROVERS, submitterParameter: 'APPROVER', ok: '批准切换'
                         if (user instanceof Map) { user = user['APPROVER'] }
                         if (!user?.toString()?.trim()) { error('未取得审批人，已停止切换。') }

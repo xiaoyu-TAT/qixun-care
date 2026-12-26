@@ -192,7 +192,8 @@ if [[ "$*" == "image ls "* && -f occupied ]]; then echo occupied; fi
   "container inspect "*) echo wrong ;;
 """)
         image = "sha256:" + "b" * 64
-        options = {"ZZYL_ENV_FILE": str(config), "ZZYL_API_ID": image, "ZZYL_WEB_ID": image}
+        options = {"ZZYL_ENV_FILE": str(config), "ZZYL_API_ID": image, "ZZYL_WEB_ID": image,
+                   "ZZYL_ORIGIN": "api missing\nweb missing"}
         for tag, switched in [("wrong", False), (image, True)]:
             (self.work / "image-id").write_text(tag)
             result = self.command("./deploy/deploy.sh", "activate", **options)
@@ -200,3 +201,32 @@ if [[ "$*" == "image ls "* && -f occupied ]]; then echo occupied; fi
             self.assertEqual(switched, "--pull never" in self.calls.read_text(), result.stderr)
             self.assertIn("镜像", result.stderr)
             self.calls.unlink()
+
+    def test_stopped_container_is_visible_and_changed_origin_blocks_final_switch(self):
+        config = self.probe_sandbox("""
+  *"ps -a -q api") printf '%064d\\n' 3 ;;
+  "container inspect "*) printf '%064d sha256:%064d exited unhealthy\\n' 3 4 ;;
+  "image inspect "*) printf 'sha256:%064d\\n' 5 ;;
+""")
+        options = {"ZZYL_ENV_FILE": str(config)}
+        result = self.command("./deploy/deploy.sh", "snapshot", **options)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn(f"api {3:064d} sha256:{4:064d} exited unhealthy\nweb missing", result.stdout)
+        image = f"sha256:{5:064d}"
+        result = self.command("./deploy/deploy.sh", "activate", **options, ZZYL_API_ID=image,
+                              ZZYL_WEB_ID=image, ZZYL_ORIGIN="api missing\nweb missing")
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("审批", result.stderr)
+        self.assertNotIn("--pull never", self.calls.read_text())
+        for command in self.calls.read_text().splitlines():
+            if command.startswith("compose "):
+                self.assertIn("--project-name zzyl-deploy ", command)
+
+    def test_ambiguous_container_ids_never_count_as_an_empty_site(self):
+        config = self.probe_sandbox("""
+  *"ps -a -q web") printf '%064d\\n' 1 2 ;;
+""")
+        result = self.command("./deploy/deploy.sh", "snapshot", ZZYL_ENV_FILE=str(config))
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("唯一", result.stderr)
+        self.assertNotIn("inspect ", self.calls.read_text())

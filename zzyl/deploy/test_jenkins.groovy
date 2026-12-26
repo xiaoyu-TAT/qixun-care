@@ -36,11 +36,12 @@ def exercise = { String action, String problem = '', boolean notification = fals
         [GIT_COMMIT: problem == 'drift' && branch == sha ? 'd' * 40 : sha]
     }
     bindings.fileExists = { name -> problem == 'occupied' }
-    bindings.readFile = { name -> 'candidate' }
+    bindings.readFile = { name -> name.endsWith('/origin.json') ? 'deployed-apps' : 'candidate' }
     bindings.deleteDir = { -> events << 'cleanup' }
     bindings.error = { message -> throw new IllegalStateException(message) }
     bindings.input = { Map opts ->
         assert opts.submitter == 'ops'
+        assert opts.message.contains('deployed-apps') && opts.message.contains('candidate')
         events << 'approval'
         problem == 'denied' ? null : 'operator'
     }

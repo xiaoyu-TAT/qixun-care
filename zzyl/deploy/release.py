@@ -15,6 +15,8 @@ from ci_gate import REPOSITORY, check_checkout, verify
 from migrations import ROOT, init_files
 
 ARTIFACTS = ROOT / "target/delivery"
+VERSION = re.compile(r"[a-f0-9]{40}-[1-9][0-9]*")
+IMAGE = re.compile(r"sha256:[a-f0-9]{64}")
 
 
 def layout():
@@ -39,14 +41,14 @@ def image_ids(version, sha):
             f"zzyl-{service}:{version}",
         ], env=local_env(), text=True)
         image, revision = info.strip().split()
-        if not re.fullmatch(r"sha256:[a-f0-9]{64}", image) or revision != sha:
+        if not IMAGE.fullmatch(image) or revision != sha:
             raise ValueError("镜像提交号或标识不符，请核对本机镜像。")
         images[service] = image
     return images
 
 
 def candidate(action, version, ledger):
-    if not re.fullmatch(r"[a-f0-9]{40}-[1-9][0-9]*", version):
+    if not VERSION.fullmatch(version):
         raise ValueError("请使用完整提交号和原构建号指定版本。")
     sha, build = version.split("-")
     previous = None
@@ -71,13 +73,64 @@ def candidate(action, version, ledger):
 
 def save(path, data):
     with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False) as handle:
-        json.dump(data, handle, sort_keys=True, indent=2)
+        json.dump(data, handle, sort_keys=True, indent=2, ensure_ascii=False)
         handle.write("\n")
     os.replace(handle.name, path)
 
 
 def run_deploy(stage, env):
     subprocess.run(["./deploy/deploy.sh", stage], cwd=ROOT, env=env, stdout=sys.stderr, check=True)
+
+
+def observed_services(env):
+    raw = subprocess.check_output(["./deploy/deploy.sh", "snapshot"], cwd=ROOT, env=env, text=True).strip()
+    rows = raw.splitlines()
+    if len(rows) != 2:
+        raise ValueError("未取得完整的应用状态，请检查部署项目。")
+    live = {}
+    for service, row in zip(("api", "web"), rows):
+        if row == service + " missing":
+            live[service] = None
+            continue
+        name, container, image, status, health = row.split()
+        if (name != service or not re.fullmatch("[a-f0-9]{64}", container) or not IMAGE.fullmatch(image)
+                or not re.fullmatch("[a-z]+", status) or not re.fullmatch("[a-z]+", health)):
+            raise ValueError("应用状态不明确，请检查部署容器。")
+        live[service] = {"container": container, "image": image, "status": status, "health": health}
+    # 基础服务检查完成后，切换命令还会在执行前逐字核对这份快照。
+    env["ZZYL_ORIGIN"] = raw
+    return live
+
+
+def starting_point(action, ledger, live):
+    active = ledger / "current.json"
+    version, expected, problem = None, {}, None
+    if active.exists():
+        record = json.loads(active.read_text())
+        if record.get("status") != "success" or record.get("action") not in {"DEPLOY", "ROLLBACK"}:
+            raise ValueError("当前版本台账无效，请先核对最近成功记录。")
+        prior = record["candidate"]
+        version, expected = prior["version"], prior["images"]
+        if (prior["repository"] != REPOSITORY or not VERSION.fullmatch(version) or set(expected) != set(live)
+                or not all(IMAGE.fullmatch(value) for value in expected.values())):
+            raise ValueError("当前版本或镜像记录不完整，请检查发布目录。")
+        path = ledger / (version + ".json")
+        original = json.loads(path.read_text()) if path.is_file() else {}
+        if (original.get("action") != "DEPLOY" or original.get("status") != "success"
+                or original.get("candidate") != prior):
+            problem = "当前版本缺少匹配的成功发布记录"
+        elif any(not app or app["status"] != "running" or app["health"] != "healthy" for app in live.values()):
+            problem = "应用缺失、停机或未就绪"
+        elif any(app["image"] != expected[name] for name, app in live.items()):
+            problem = "在役镜像与最近成功发布不一致"
+    elif any(live.values()) or any(ledger.glob("*.json")):
+        problem = "已有应用或发布历史，但缺少当前版本台账"
+
+    if problem and action != "ROLLBACK":
+        raise ValueError(problem + "，请核对现场并按需发起受控回退。")
+    mode = "在役镜像与台账一致" if version else "首次部署"
+    return {"mode": "受控恢复，" + problem if problem else mode, "version": version,
+            "expected": expected, "observed": live}
 
 
 def run(stage):
@@ -110,19 +163,22 @@ def run(stage):
     with (ledger / ".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         active = ledger / "current.json"
-        current = json.loads(active.read_text())["candidate"]["version"] if active.exists() else None
+        origin = starting_point(action, ledger, observed_services(env))
+        origin_path = ARTIFACTS / "origin.json"
         # 审批仅对同一配置、镜像和切换起点生效，不在归档中存储配置内容或摘要。
-        plan = [action, os.environ["BUILD_NUMBER"], os.environ["ZZYL_CHECKOUT"], manifest, current,
+        plan = [action, os.environ["BUILD_NUMBER"], os.environ["ZZYL_CHECKOUT"], manifest, origin,
                 env.get("ZZYL_WEB_PORT"), hashlib.sha256(config.read_bytes()).hexdigest()]
         digest = hashlib.sha256(json.dumps(plan, sort_keys=True).encode()).hexdigest()
         if stage == "activate" and (not os.environ.get("ZZYL_APPROVED_BY", "").strip()
-                                    or digest != os.environ.get("ZZYL_PLAN")):
+                                    or digest != os.environ.get("ZZYL_PLAN")
+                                    or json.loads(origin_path.read_text()) != origin):
             raise ValueError("尚未审批或审批内容已变化，请重新核对。")
         verify(manifest["sha"], manifest["ci"], historical=action == "ROLLBACK")
         if stage == "preflight":
             run_deploy(stage, env)
+            save(origin_path, origin)
             return digest
-        result = {"candidate": manifest, "action": action, "previous": current,
+        result = {"candidate": manifest, "action": action, "previous": origin["version"],
                   "build": os.environ["BUILD_NUMBER"], "status": "failure"}
         try:
             run_deploy(stage, env)
