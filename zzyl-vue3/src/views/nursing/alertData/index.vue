@@ -170,7 +170,7 @@ function closeDialog() {
 
 function clear() {
   range.value = []
-  if (route.query.id) router.replace({ path: route.path })
+  if (route.query.id || route.query.pending) router.replace({ path: route.path })
   reset()
 }
 
@@ -208,9 +208,9 @@ function focusAlert() {
     rows.value = []
     total.value = 0
   }
-  if (id) {
+  if (id || route.query.pending === '1') {
     range.value = []
-    Object.assign(query, { deviceName: '', status: undefined, type: undefined })
+    Object.assign(query, { deviceName: '', status: id ? undefined : 0, type: undefined })
   }
   query.id = id
   search()
@@ -231,7 +231,7 @@ function stop() {
   window.removeEventListener('zzyl:alert-change', refresh)
 }
 
-watch(() => route.query.id, () => { if (active) focusAlert() }, { flush: 'sync' })
+watch([() => route.query.id, () => route.query.pending], () => { if (active) focusAlert() }, { flush: 'sync' })
 onMounted(start)
 onActivated(start)
 onBeforeUnmount(stop)

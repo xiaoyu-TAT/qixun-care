@@ -15,6 +15,10 @@ export const assignNurses = (id, nurseIds) => request({ url: rules + '/receivers
 
 export const listAlerts = params => request({ url: alerts + '/pageQuery', params })
 export const alertResponse = days => request({ url: alerts + '/response', params: { days } })
+export const pendingAlerts = () => request({ url: alerts + '/notices' })
+export const receiveAlerts = ids => request({
+  url: alerts + '/notices/ack', method: 'put', data: { ids }, headers: { repeatSubmit: false }
+})
 export const claimAlert = id => request({
   url: alerts + '/claim/' + id, method: 'put', headers: { repeatSubmit: false }
 })
