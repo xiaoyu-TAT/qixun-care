@@ -102,3 +102,19 @@ class CiGateTests(unittest.TestCase):
         for api in (no_runs, restarted):
             with self.assertRaises(ValueError):
                 verify(self.SHA, fetch=api)
+
+    def test_rollback_checks_recorded_attempt_without_requiring_current_head(self):
+        self.main["object"]["sha"] = "d" * 40
+        def original(path):
+            if path == "actions/runs/42/attempts/2":
+                return self.run
+            return self.api(path)
+        self.assertEqual("42.2", verify(self.SHA, "42.2", original, historical=True))
+        for key, value in [("id", 41), ("run_attempt", 3), ("head_sha", "b" * 40),
+                           ("conclusion", "failure"), ("event", "pull_request")]:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                self.setUp()
+                self.run[key] = value
+                verify(self.SHA, "42.2", original, historical=True)
+        with self.assertRaises(ValueError):
+            verify(self.SHA, fetch=original, historical=True)
