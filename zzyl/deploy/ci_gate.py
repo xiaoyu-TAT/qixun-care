@@ -17,6 +17,26 @@ REQUIREMENTS = {"Backend Tests & Build", "Database Integration", "Frontend Tests
 def github(path):
     headers = {"Accept": "application/vnd.github+json", "User-Agent": "Qixun-Jenkins",
                "X-GitHub-Api-Version": "2026-03-10"}
+    transport = os.environ.get("ZZYL_GITHUB_TRANSPORT", "https")
+    if transport == "gh":
+        if os.environ.get("ZZYL_GITHUB_TOKEN"):
+            raise ValueError("请只选择一种 GitHub 只读访问方式。")
+        # 仅由专用节点上的客户端处理认证。查询范围、请求方法和全部 CI 校验与直连一致。
+        args = ["gh", "api", "--hostname", "github.com", "--method", "GET"]
+        for key, value in headers.items():
+            args.extend(["-H", f"{key}: {value}"])
+        args.append(f"repos/{REPOSITORY}/{path}")
+        env = {key: os.environ[key] for key in ("PATH", "HOME", "GH_CONFIG_DIR") if key in os.environ}
+        env["GH_PROMPT_DISABLED"] = "1"
+        try:
+            result = subprocess.run(args, env=env, text=True, capture_output=True, timeout=30)
+        except (OSError, subprocess.TimeoutExpired):
+            raise ValueError("GitHub CLI 不可用，请核对专用节点和网络。") from None
+        if result.returncode:
+            raise ValueError("GitHub CLI 查询失败，请核对只读访问权限和请求额度。")
+        return json.loads(result.stdout)
+    if transport != "https":
+        raise ValueError("请将 GitHub 读取方式设置为 https 或 gh。")
     if os.environ.get("ZZYL_GITHUB_TOKEN"):
         headers["Authorization"] = "Bearer " + os.environ["ZZYL_GITHUB_TOKEN"]
     connection = http.client.HTTPSConnection("api.github.com", timeout=20)

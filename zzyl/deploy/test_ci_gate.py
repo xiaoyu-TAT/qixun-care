@@ -1,8 +1,44 @@
 """仅使用构造的 GitHub Actions 响应，不访问网络。"""
+import os
+import subprocess
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
-from ci_gate import REPOSITORY, REQUIREMENTS, verify
+from ci_gate import REPOSITORY, REQUIREMENTS, github, verify
+
+
+class GitHubReadTests(unittest.TestCase):
+    def setUp(self):
+        isolated = patch.dict(os.environ, {"PATH": "/bin", "HOME": "/tmp", "ZZYL_GITHUB_TRANSPORT": "gh"}, clear=True)
+        isolated.start()
+        self.addCleanup(isolated.stop)
+        https = patch("ci_gate.http.client.HTTPSConnection", side_effect=AssertionError("禁止回退到匿名请求"))
+        https.start()
+        self.addCleanup(https.stop)
+
+    @patch("ci_gate.subprocess.run")
+    def test_gh_get_is_explicit_and_uses_no_build_secrets(self, call):
+        call.return_value = subprocess.CompletedProcess([], 0, '{"id":7}', "")
+        os.environ["ZZYL_ENV_FILE"] = "private-deployment-file"
+        self.assertEqual({"id": 7}, github("actions/runs/7/attempts/1"))
+        args, options = call.call_args
+        self.assertEqual(["gh", "api", "--hostname", "github.com", "--method", "GET"], args[0][:6])
+        self.assertEqual(f"repos/{REPOSITORY}/actions/runs/7/attempts/1", args[0][-1])
+        self.assertNotIn("ZZYL_ENV_FILE", options["env"])
+        self.assertEqual("1", options["env"]["GH_PROMPT_DISABLED"])
+
+    @patch("ci_gate.subprocess.run")
+    def test_invalid_transport_conflicting_auth_or_gh_failure_stops_release(self, call):
+        with patch.dict(os.environ, ZZYL_GITHUB_TRANSPORT="other"), self.assertRaises(ValueError):
+            github("git/ref/heads/main")
+        with patch.dict(os.environ, ZZYL_GITHUB_TOKEN="synthetic"), self.assertRaises(ValueError):
+            github("git/ref/heads/main")
+        call.assert_not_called()
+        call.return_value = subprocess.CompletedProcess([], 1, "", "private-diagnostic")
+        with self.assertRaises(ValueError) as raised:
+            github("git/ref/heads/main")
+        self.assertNotIn("private-diagnostic", str(raised.exception))
 
 
 class CiGateTests(unittest.TestCase):

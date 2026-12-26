@@ -55,6 +55,45 @@ class DeliveryTests(unittest.TestCase):
         self.deploy.reset_mock()
         os.environ.update(ZZYL_RELEASE=self.sha + "-8", BUILD_NUMBER="8")
 
+    def test_approval_and_rollback_are_bound_to_the_same_compose_project(self):
+        os.environ.update(ZZYL_DEPLOY_PROJECT="zzyl-deploy-verify", ZZYL_WEB_PORT="18081")
+        self.approve()
+        record = json.loads((release.ARTIFACTS / "candidate.json").read_text())
+        self.assertEqual("zzyl-deploy-verify", record["project"])
+        self.assertEqual(record["project"], self.deploy.call_args.args[1]["ZZYL_DEPLOY_PROJECT"])
+        with patch.dict(os.environ, ZZYL_DEPLOY_PROJECT="zzyl-deploy"), self.assertRaises(ValueError):
+            release.run("activate")
+        release.run("activate")
+        self.live.return_value = self.observed()
+        os.environ.update(ZZYL_DEPLOY_PROJECT="zzyl-deploy", BUILD_NUMBER="8", ZZYL_RELEASE=self.sha + "-8")
+        with self.assertRaises(ValueError):
+            self.approve()
+        os.environ.update(ZZYL_ACTION="ROLLBACK", ZZYL_RELEASE=self.version)
+        with self.assertRaises(ValueError):
+            release.run("prepare")
+
+    def test_legacy_receipts_can_only_restore_default_project(self):
+        self.first_release()
+        for path in (self.ledger / "current.json", self.ledger / (self.version + ".json")):
+            record = json.loads(path.read_text())
+            del record["candidate"]["project"]
+            path.write_text(json.dumps(record))
+        os.environ.update(ZZYL_ACTION="ROLLBACK", ZZYL_RELEASE=self.version)
+        with patch.dict(os.environ, ZZYL_DEPLOY_PROJECT="zzyl-deploy-verify"), self.assertRaises(ValueError):
+            release.run("prepare")
+        self.approve()
+        release.run("activate")
+        self.assertEqual("zzyl-deploy", self.deploy.call_args.args[1]["ZZYL_DEPLOY_PROJECT"])
+        os.environ.update(ZZYL_ACTION="DEPLOY", ZZYL_RELEASE=self.sha + "-8")
+        self.approve()
+
+    def test_invalid_deployment_target_never_calls_docker(self):
+        for project in ("", "zzyl", "zzyl-deploy-verify-extra"):
+            with self.subTest(project=project), patch.dict(os.environ, ZZYL_DEPLOY_PROJECT=project):
+                with self.assertRaises(ValueError):
+                    release.run("prepare")
+        self.images.assert_not_called()
+
     def test_first_deploy_rejects_existing_untracked_and_stopped_services(self):
         release.run("prepare")
         for observed in (self.observed(), self.observed(state="exited unhealthy"), "api missing\nweb missing\nweb missing"):

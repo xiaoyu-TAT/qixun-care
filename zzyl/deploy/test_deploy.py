@@ -51,6 +51,23 @@ printf '%s\\n' "$*" >> called
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIn(f"--project-name zzyl-deploy --env-file {path} ", self.calls.read_text())
 
+    def test_verification_project_requires_explicit_configuration_and_excludes_dev(self):
+        target = self.work / "verification"
+        target.write_text("independent")
+        result = self.command("./deploy/deploy.sh", "config", ZZYL_ENV_FILE=str(target),
+                              ZZYL_DEPLOY_PROJECT="zzyl-deploy-verify", ZZYL_WEB_PORT="18081")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("--project-name zzyl-deploy-verify ", self.calls.read_text())
+        self.calls.unlink()
+        for name in ("zzyl", "zzyl-iot-test", "", "zzyl-deploy-verify "):
+            with self.subTest(project=name):
+                result = self.command("./deploy/deploy.sh", "config", ZZYL_ENV_FILE=str(target),
+                                      ZZYL_DEPLOY_PROJECT=name, ZZYL_WEB_PORT="18081")
+                self.assertNotEqual(0, result.returncode)
+        self.assertNotEqual(0, self.command("./deploy/deploy.sh", "config", ZZYL_ENV_FILE=str(target),
+                                           ZZYL_DEPLOY_PROJECT="zzyl-deploy-verify").returncode)
+        self.assertFalse(self.calls.exists())
+
     def test_deploy_init_preserves_both_existing_files(self):
         dev = self.work / ".env"
         dev.write_text("development")
