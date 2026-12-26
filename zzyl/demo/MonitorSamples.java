@@ -1,6 +1,7 @@
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.Locale;
+import java.util.SplittableRandom;
 
 /** 与新版后端约定的离线演示手表，不注册云设备。 */
 final class MonitorSamples {
@@ -35,19 +36,32 @@ final class MonitorSamples {
             iot, iot, name, PRODUCT, TYPE, 0, -1, stay.elder(), Long.toString(stay.elder()), stay.name(),
             0, Samples.MARK, bound, bound);
         for (int day = 29; day >= 0; day--) {
-            var at = data.now.minusDays(day).minusMinutes(day == 0 && n < 6 ? 18 : 2 + n % 4);
-            int seed = day * 19 + n * 7;
-            boolean closed = day == 5 + n % 5 || day == 16 + n % 12;
-            boolean open = day == 0 && n < 6;
-            int pulse = closed || open ? 103 + seed % 7 : 65 + seed % 19;
-            reading(stay, id, iot, name, "HeartRate", Integer.toString(pulse), at);
-            reading(stay, id, iot, name, "xueyang", Integer.toString(95 + seed % 5), at.minusSeconds(17 + n));
-            reading(stay, id, iot, name, "BodyTemp", String.format(Locale.ROOT, "%.1f", 36.1 + seed % 8 / 10.0),
-                at.minusMinutes(1 + n % 3));
-            if (closed || open) {
-                alert(stay, id, iot, name, at, pulse, closed ? 1 : n % 2 == 0 ? 0 : 2, seed);
+            // 部分手表保留两个整天的缺测，让趋势页可以核对断线和样本数。
+            if (n % 3 == 2 && (day == 3 || day == 14)) continue;
+            var random = new SplittableRandom(1307L * n + 71L * day);
+            var date = data.now.minusDays(day).toLocalDate();
+            for (int hour : new int[]{7, 13, 19}) {
+                var at = date.atTime(hour, random.nextInt(60), random.nextInt(60));
+                if (at.isAfter(data.now.minusMinutes(40))) continue;
+                boolean closed = hour == 13 && (day == 5 + n % 5 || day == 16 + n % 12);
+                observe(stay, id, iot, name, n, at, closed ? 1 : -1, random);
+            }
+            if (day == 0) {
+                var at = data.now.minusMinutes(n < 6 ? 18 : 2 + n % 4).minusSeconds(random.nextInt(50));
+                observe(stay, id, iot, name, n, at, n >= 6 ? -1 : (n % 2 == 0 ? 0 : 2), random);
             }
         }
+    }
+
+    private void observe(Samples.Stay stay, long id, String iot, String name, int n, LocalDateTime at,
+                         int alarmState, SplittableRandom random) throws SQLException {
+        int base = 63 + n % 8 + (at.getHour() == 13 ? 5 : 0);
+        int pulse = alarmState >= 0 ? random.nextInt(103, 110) : base + random.nextInt(14);
+        reading(stay, id, iot, name, "HeartRate", Integer.toString(pulse), at);
+        reading(stay, id, iot, name, "xueyang", Integer.toString(random.nextInt(95, 100)), at.minusSeconds(random.nextInt(12, 56)));
+        reading(stay, id, iot, name, "BodyTemp", String.format(Locale.ROOT, "%.1f", random.nextInt(361, 369) / 10.0),
+            at.minusMinutes(1 + n % 3));
+        if (alarmState >= 0) alert(stay, id, iot, name, at, pulse, alarmState, random.nextInt(1000));
     }
 
     private void reading(Samples.Stay stay, long id, String iot, String name, String function, String value, LocalDateTime at)

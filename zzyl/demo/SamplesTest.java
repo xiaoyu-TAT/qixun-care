@@ -82,7 +82,30 @@ public class SamplesTest {
             assert device.get("product_key").equals("qx-demo-band");
             assert device.get("iot_id").toString().startsWith("qx.demo.v1.band");
         }
-        assert count("device_data", "function_id", "HeartRate") == 540;
+        long pulses = count("device_data", "function_id", "HeartRate");
+        assert pulses > 1500 && pulses == count("device_data", "function_id", "BodyTemp")
+            && pulses == count("device_data", "function_id", "xueyang");
+        Set<String> uniqueReadings = new HashSet<>();
+        Map<Long, Set<String>> levels = new HashMap<>();
+        Map<Long, Set<Object>> dates = new HashMap<>();
+        for (var entry : rows.get("device_data")) {
+            long which = (Long) entry.get("device_id");
+            LocalDateTime at = (LocalDateTime) entry.get("alarm_time");
+            assert !at.isAfter(now) && !((LocalDateTime) entry.get("create_time")).isAfter(now);
+            assert uniqueReadings.add(which + "/" + entry.get("function_id") + "/" + at);
+            if ("HeartRate".equals(entry.get("function_id"))) {
+                String value = entry.get("data_value").toString();
+                if (Integer.parseInt(value) <= 100) levels.computeIfAbsent(which, k -> new HashSet<>()).add(value);
+                dates.computeIfAbsent(which, k -> new HashSet<>()).add(at.toLocalDate());
+            }
+        }
+        assert levels.size() == 18 && levels.values().stream().allMatch(set -> set.size() >= 8);
+        assert dates.values().stream().anyMatch(days -> days.size() < 29);
+        assert dates.values().stream().anyMatch(days -> days.size() >= 29);
+        for (var alert : rows.get("alert_data")) {
+            assert uniqueReadings.contains(alert.get("device_id") + "/HeartRate/" + alert.get("alarm_time"));
+            assert !((LocalDateTime) alert.get("create_time")).isAfter(now);
+        }
         assert count("alert_rule", "alert_effective_period", "00:00:00~23:59:59") == 1;
         assert count("alert_data", "status", 1) == 36 && count("alert_data", "status", 0) == 3;
         assert count("alert_data", "status", 2) == 3 && rows.get("alert_response").size() == 42;
