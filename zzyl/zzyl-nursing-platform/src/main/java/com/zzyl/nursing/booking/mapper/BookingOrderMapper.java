@@ -19,4 +19,11 @@ public interface BookingOrderMapper
                                @Param("now") LocalDateTime now);
     OrderView memberOrder(@Param("member") Long member, @Param("id") Long id, @Param("now") LocalDateTime now);
     int cancelOwn(@Param("member") Long member, @Param("id") Long id, @Param("now") LocalDateTime now);
+
+    List<OrderView> staffList(@Param("query") OrderQuery query, @Param("start") LocalDateTime start,
+                              @Param("end") LocalDateTime end, @Param("now") LocalDateTime now);
+    int complete(@Param("id") Long id, @Param("user") Long user, @Param("note") String note,
+                 @Param("now") LocalDateTime now);
+    int createBill(@Param("id") Long id, @Param("now") LocalDateTime now);
+    int cancelPending(@Param("id") Long id, @Param("user") Long user, @Param("now") LocalDateTime now);
 }

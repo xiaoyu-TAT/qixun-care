@@ -27,4 +27,10 @@ public class OrderView
     private LocalDateTime completedAt;
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime cancelTime;
+    private String bedNumber;
+    private Boolean canComplete;
+    private Long completedBy;
+    private Long billId;
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime confirmedAt;
 }

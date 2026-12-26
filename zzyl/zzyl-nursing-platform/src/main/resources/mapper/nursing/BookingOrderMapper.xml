@@ -29,21 +29,28 @@
     <sql id="summary">
         o.id, o.project_name as projectName, o.unit, o.amount, o.status,
         o.service_time as serviceTime, o.create_time as createTime, o.completed_at as completedAt,
-        o.cancel_time as cancelTime, coalesce(e.name, '关联已失效') as elderName,
+        o.cancel_time as cancelTime, b.id as billId, b.confirmed_at as confirmedAt,
+        coalesce(e.name, '关联已失效') as elderName,
         case when e.id is not null then o.service_note end as serviceNote
     </sql>
     <!-- 订单归本人保留，重新绑定或变更入住后不恢复历史服务记录和长者姓名。 -->
+    <sql id="authorized">
+        exists (
+            select 1 from family_member m join family_watch_link l on l.member_id = m.id
+            join check_in stay on stay.id = l.check_in_id and stay.status = 0
+            join elder resident on resident.id = stay.elder_id and resident.status = 1 and resident.bed_id = stay.bed_id
+            join contract k on k.check_in_id = stay.id and k.status = 1 and k.third_party_phone = m.phone
+            where m.id = o.member_id and l.id = o.link_id and stay.id = o.check_in_id and m.phone != ''
+              and k.elder_id = o.elder_id and stay.elder_id = o.elder_id
+              and #{now} between stay.start_date and stay.end_date and #{now} between k.start_date and k.end_date
+              and o.service_time between stay.start_date and stay.end_date and o.service_time between k.start_date and k.end_date
+        )
+    </sql>
     <sql id="currentFamily">
         from care_order o
-        left join check_in c on c.id = o.check_in_id and c.elder_id = o.elder_id and c.status = 0
-            and #{now} between c.start_date and c.end_date
-        left join elder e on e.id = c.elder_id and e.bed_id = c.bed_id and e.status = 1
-            and exists (
-                select 1 from family_member m join family_watch_link l on l.member_id = m.id
-                join contract k on k.check_in_id = l.check_in_id and k.status = 1 and k.third_party_phone = m.phone
-                where m.id = o.member_id and l.id = o.link_id and l.check_in_id = c.id
-                  and m.phone != '' and k.elder_id = o.elder_id and #{now} between k.start_date and k.end_date
-            )
+        left join check_in c on c.id = o.check_in_id and <include refid="authorized"/>
+        left join elder e on e.id = c.elder_id
+        left join care_bill b on b.order_id = o.id
     </sql>
     <select id="memberList" resultType="com.zzyl.nursing.booking.OrderView">
         select <include refid="summary"/>
@@ -60,5 +67,28 @@
     <update id="cancelOwn">
         update care_order set status = 2, cancel_time = #{now}
         where member_id = #{member} and id = #{id} and status = 0
+    </update>
+
+    <select id="staffList" resultType="com.zzyl.nursing.booking.OrderView">
+        select <include refid="summary"/>, c.bed_number as bedNumber, o.completed_by as completedBy,
+               (o.status = 0 and o.service_time &lt;= #{now} and e.id is not null) as canComplete
+        <include refid="currentFamily"/>
+        <where>
+            <if test="query.status != null">and o.status = #{query.status}</if>
+            <if test="start != null">and o.service_time >= #{start} and o.service_time &lt; #{end}</if>
+        </where>
+        order by o.service_time, o.id
+    </select>
+    <update id="complete">
+        update care_order o set status = 1, completed_by = #{user}, completed_at = #{now}, service_note = #{note}
+        where o.id = #{id} and o.status = 0 and o.service_time &lt;= #{now} and <include refid="authorized"/>
+    </update>
+    <insert id="createBill">
+        insert into care_bill(order_id, amount, create_time)
+        select id, amount, #{now} from care_order where id = #{id} and status = 1
+    </insert>
+    <update id="cancelPending">
+        update care_order set status = 2, cancel_time = #{now}, cancelled_by = #{user}
+        where id = #{id} and status = 0
     </update>
 </mapper>

@@ -4,6 +4,7 @@ import com.github.pagehelper.PageHelper;
 import com.zzyl.common.exception.ServiceException;
 import com.zzyl.nursing.booking.mapper.BookingMemberMapper;
 import com.zzyl.nursing.booking.mapper.BookingOrderMapper;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -78,5 +79,30 @@ public class CareOrderService
     {
         if (orders.cancelOwn(member, id, LocalDateTime.now(SHANGHAI)) != 1)
             throw new ServiceException("只能取消本人的待服务订单，请刷新列表核对。", 409);
+    }
+
+    public List<OrderView> staffList(OrderQuery query, LocalDate date)
+    {
+        LocalDateTime start = date == null ? null : date.atStartOfDay();
+        LocalDateTime end = start == null ? null : start.plusDays(1);
+        PageHelper.startPage(query.getPageNum(), query.getPageSize());
+        return orders.staffList(query, start, end, LocalDateTime.now(SHANGHAI));
+    }
+
+    @Transactional
+    public void complete(Long id, Long user, String note)
+    {
+        LocalDateTime now = LocalDateTime.now(SHANGHAI);
+        if (orders.complete(id, user, note, now) != 1)
+            throw new ServiceException("请刷新订单，核对服务时间、家属授权及入住状态。", 409);
+        // 与完成状态共用事务，账单金额直接取该笔订单，项目调价不追溯。
+        if (orders.createBill(id, now) != 1)
+            throw new ServiceException("账单生成失败，完成记录未保存，请稍后重试。");
+    }
+
+    public void cancelPending(Long id, Long user)
+    {
+        if (orders.cancelPending(id, user, LocalDateTime.now(SHANGHAI)) != 1)
+            throw new ServiceException("仅能取消待服务订单，请刷新后再核对。", 409);
     }
 }
