@@ -1,1 +1,24 @@
-<view class="timeSelect detailsBox"><uni-popup class="r" u-s="{{['d']}}" u-r="popup" u-i="4dbaaa3c-0" bind:__l="__l"><view class="{{['popup-content', r && 'popup-height']}}"><view class="uni-title"> 账单周期 <label class="day">{{a}}天</label><label class="time">{{b}}~{{c}}</label><view class="close" catchtap="{{d}}"></view></view><view class="billCon"><view class="con"><view class="item"><label>床位费</label><label class="col">{{e}}</label><label><label>+</label>￥{{f}}</label></view><view class="item"><label>护理费</label><label class="col">{{g}}</label><label><label>+</label>￥{{h}}</label></view><view class="item"><label>其他费用</label><label class="col">其他</label><label><label>+</label>￥{{i}}</label></view></view><view class="con"><view class="item"><label>医保支付</label><label><label>-</label>￥{{j}}</label></view><view class="item"><label>政府补贴</label><label><label>-</label>￥{{k}}</label></view></view><view class="con"><view class="item"><label>每月应付</label><label>￥{{l}}</label></view><view class="item"><label>本期应付</label><label>￥{{m}}</label></view><view class="item"><label>押金</label><label><label>+</label>￥{{n}}</label></view><view class="item"><label>账单金额</label><label>￥{{o}}</label></view><view class="item"><label>预缴款支付</label><label><label>-</label>￥{{p}}</label></view></view><view class="con pay"><view class="item"><label>应付金额</label><label class="amount"><label>￥</label><label>{{q}}</label></label></view></view></view></view></uni-popup></view>
+<view wx:if="{{bill}}" class="bill-layer">
+  <scroll-view scroll-y="true" class="bill-sheet">
+    <view class="qx-records">
+      <view class="qx-line"><text class="qx-title">账单 #{{bill.id}}</text><text bindtap="{{close}}">关闭</text></view>
+      <view class="qx-panel">
+        <view class="qx-line">
+          <text class="qx-title">{{bill.projectName}}</text>
+          <text class="qx-money">¥{{bill.price}}</text>
+        </view>
+        <view class="qx-row"><text>关联订单</text><text>#{{bill.orderId}}</text></view>
+        <view wx:if="{{bill.unit}}" class="qx-row"><text>服务数量</text><text>1 {{bill.unit}}</text></view>
+        <view class="qx-row"><text>服务家人</text><text>{{bill.elderName}}</text></view>
+        <view class="qx-row"><text>完成时间</text><text>{{bill.completedAt}}</text></view>
+        <view class="qx-row"><text>成账时间</text><text>{{bill.createTime}}</text></view>
+        <view wx:if="{{bill.serviceNote}}" class="qx-note">{{bill.serviceNote}}</view>
+      </view>
+      <view wx:if="{{bill.confirmedAt}}" class="qx-note">已于 {{bill.confirmedAt}} 核对</view>
+      <block wx:else>
+        <view class="qx-hint">确认后会记录核对时间，不会扣款。若项目或金额有误，请先与护理站核实。</view>
+        <view class="{{['qx-action', saving ? 'busy' : '']}}" bindtap="{{confirm}}">{{saving ? '正在登记…' : '确认已核对'}}</view>
+      </block>
+    </view>
+  </scroll-view>
+</view>

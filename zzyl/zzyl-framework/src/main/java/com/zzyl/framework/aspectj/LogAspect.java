@@ -43,7 +43,11 @@ public class LogAspect
     private static final Logger log = LoggerFactory.getLogger(LogAspect.class);
 
     /** 排除敏感属性字段 */
-    public static final String[] EXCLUDE_PROPERTIES = { "password", "oldPassword", "newPassword", "confirmPassword" };
+    public static final String[] EXCLUDE_PROPERTIES = {
+        "password", "oldPassword", "newPassword", "confirmPassword", "token", "accessToken", "refreshToken",
+        "Authorization", "authorization", "cookie", "openId", "unionId", "sessionKey", "loginCode", "phone",
+        "phonenumber", "mobile", "idCard", "idCardNo", "idNumber", "thirdPartyPhone", "email", "address"
+    };
 
     /** 计算操作消耗时间 */
     private static final ThreadLocal<Long> TIME_THREADLOCAL = new NamedThreadLocal<Long>("Cost Time");
@@ -93,7 +97,9 @@ public class LogAspect
             // 请求的地址
             String ip = IpUtils.getIpAddr();
             operLog.setOperIp(ip);
-            operLog.setOperUrl(StringUtils.substring(ServletUtils.getRequest().getRequestURI(), 0, 255));
+            Object route = ServletUtils.getRequest().getAttribute(
+                    org.springframework.web.servlet.HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+            operLog.setOperUrl(route == null ? null : StringUtils.substring(route.toString(), 0, 255));
             if (loginUser != null)
             {
                 operLog.setOperName(loginUser.getUsername());
@@ -107,7 +113,7 @@ public class LogAspect
             if (e != null)
             {
                 operLog.setStatus(BusinessStatus.FAIL.ordinal());
-                operLog.setErrorMsg(StringUtils.substring(e.getMessage(), 0, 2000));
+                operLog.setErrorMsg(e.getClass().getSimpleName());
             }
             // 设置方法名称
             String className = joinPoint.getTarget().getClass().getName();
@@ -125,8 +131,7 @@ public class LogAspect
         catch (Exception exp)
         {
             // 记录本地异常日志
-            log.error("异常信息:{}", exp.getMessage());
-            exp.printStackTrace();
+            log.error("S 操作日志保存失败，异常类型={}", exp.getClass().getSimpleName());
         }
         finally
         {
@@ -149,6 +154,12 @@ public class LogAspect
         operLog.setTitle(log.title());
         // 设置操作人类别
         operLog.setOperatorType(log.operatorType().ordinal());
+        // 护理业务只审计操作，不把表单、附件、照护备注或响应正文复制到日志。
+        Object target = joinPoint.getTarget();
+        if (target != null && target.getClass().getName().startsWith("com.zzyl.nursing."))
+        {
+            return;
+        }
         // 是否需要保存request，参数和值
         if (log.isSaveRequestData())
         {
@@ -158,7 +169,8 @@ public class LogAspect
         // 是否需要保存response，参数和值
         if (log.isSaveResponseData() && StringUtils.isNotNull(jsonResult))
         {
-            operLog.setJsonResult(StringUtils.substring(JSON.toJSONString(jsonResult), 0, 2000));
+            operLog.setJsonResult(StringUtils.substring(JSON.toJSONString(jsonResult,
+                    excludePropertyPreFilter(log.excludeParamNames())), 0, 2000));
         }
     }
 

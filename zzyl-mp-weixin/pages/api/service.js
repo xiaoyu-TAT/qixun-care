@@ -9,17 +9,17 @@ const goodsDetail = (id) => utils_request.request({
   url: `/orders/project/${id}`,
   method: "GET"
 });
-const goodsPay = (params) => utils_request.request({
+const submitOrder = (params) => utils_request.request({
   url: `/orders`,
   method: "post",
   params
 });
-const goodsViseiOrder = (params) => utils_request.request({
+const checkOrder = (params) => utils_request.request({
   url: `/orders/check`,
   method: "post",
   params
 });
 exports.getServiceList = getServiceList;
 exports.goodsDetail = goodsDetail;
-exports.goodsPay = goodsPay;
-exports.goodsViseiOrder = goodsViseiOrder;
+exports.submitOrder = submitOrder;
+exports.checkOrder = checkOrder;

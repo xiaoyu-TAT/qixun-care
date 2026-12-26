@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zzyl.nursing.booking.mapper.BookingSlotMapper">
+    <select id="day" resultType="com.zzyl.nursing.booking.VisitSlot">
+        select visit_type as type, visit_time as time, capacity, booked, enabled, revision
+        from reservation_slot
+        where visit_time &gt;= #{start} and visit_time &lt; #{end}
+        order by visit_time, visit_type
+    </select>
+    <insert id="add">
+        insert into reservation_slot (visit_type, visit_time, capacity, enabled, update_by)
+        values (#{slot.type}, #{slot.time}, #{slot.capacity}, #{slot.enabled}, #{user})
+    </insert>
+    <update id="edit">
+        update reservation_slot set capacity = #{slot.capacity}, enabled = #{slot.enabled},
+            revision = revision + 1, update_by = #{user}
+        where visit_type = #{slot.type} and visit_time = #{slot.time}
+          and revision = #{slot.revision} and booked &lt;= #{slot.capacity}
+    </update>
+</mapper>

@@ -7,18 +7,16 @@
     "pages/service/details",
     "pages/service/orderVerify",
     "pages/login/index",
-    "pages/my/index",
-    "components/Foot/index",
-    "components/uni-phone/index"
+    "pages/my/index"
   ],
   "subPackages": [
     {
       "root": "subPages",
       "pages": [
+        "care/index",
         "healthy/index",
         "wuDataDetail/index",
         "appointment/index",
-        "appointment/components/PickerView",
         "appointment/list/index",
         "appointment/components/des",
         "introduce/index",

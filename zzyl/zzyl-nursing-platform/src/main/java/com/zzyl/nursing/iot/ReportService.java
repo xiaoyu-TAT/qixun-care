@@ -39,7 +39,7 @@ public class ReportService
     public void accept(DeviceReport report)
     {
         Device device = devices.lockByIotId(report.getIotId());
-        if (device == null || !device.getProductKey().equals(report.getProductKey())) return;
+        if (device == null || device.isOfflineSample() || !device.getProductKey().equals(report.getProductKey())) return;
         List<PropertyReading> current = report.getValues().stream()
             .filter(value -> !value.getEventTime().isBefore(device.getBindingTime()))
             .collect(Collectors.toList());

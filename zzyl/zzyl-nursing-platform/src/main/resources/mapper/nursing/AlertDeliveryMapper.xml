@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zzyl.nursing.iot.mapper.AlertDeliveryMapper">
+    <insert id="enqueue">
+        insert into alert_delivery (alert_id, user_id, notify_type, next_retry_at)
+        select alert_id, user_id, #{kind}, timestampadd(minute, 1, current_timestamp)
+        from alert_recipient where alert_id = #{alert}
+    </insert>
+    <update id="cancel">
+        update alert_delivery set status = 2 where alert_id = #{alert} and status in (0, 3)
+    </update>
+    <sql id="active">
+        from alert_delivery d
+        join alert_recipient r on r.alert_id = d.alert_id and r.user_id = d.user_id
+        join sys_user u on u.user_id = r.user_id and u.status = '0' and u.del_flag = '0'
+        join alert_data a on a.id = d.alert_id and a.status = 0
+    </sql>
+    <select id="due" resultType="com.zzyl.nursing.iot.AlertNotice">
+        select id, attempts from alert_delivery where status = 0 and next_retry_at &lt;= #{now}
+        order by next_retry_at, id limit 100
+    </select>
+    <update id="reserve">
+        update alert_delivery
+        <choose>
+            <when test="next != null">set next_retry_at = #{next}, attempts = attempts + 1</when>
+            <otherwise>set status = 3</otherwise>
+        </choose>
+        where id = #{notice.id} and status = 0 and attempts = #{notice.attempts} and next_retry_at &lt;= #{now}
+    </update>
+    <select id="current" resultType="com.zzyl.nursing.iot.AlertNotice">
+        select d.id, d.alert_id as alertId, d.user_id as userId, d.notify_type as notifyType, a.type
+        <include refid="active"/>
+        where d.id = #{id} and d.status = 0
+    </select>
+    <update id="invalidate">
+        update alert_delivery set status = 2 where id = #{id} and status = 0
+    </update>
+    <select id="pending" resultType="com.zzyl.nursing.iot.AlertNotice">
+        select d.id, d.alert_id as alertId, d.notify_type as notifyType, a.type
+        <include refid="active"/>
+        where d.user_id = #{user} and d.status in (0, 3) order by d.id limit 50
+    </select>
+    <sql id="visibleFailure">
+        exists (select 1 from alert_recipient viewer
+            join sys_user v on v.user_id = viewer.user_id and v.status = '0' and v.del_flag = '0'
+            where viewer.alert_id = d.alert_id and viewer.user_id = #{user})
+    </sql>
+    <select id="failed" resultType="com.zzyl.nursing.iot.AlertNotice">
+        select d.id, d.alert_id as alertId, d.notify_type as notifyType, a.type, d.attempts,
+               d.next_retry_at as nextRetryAt,
+               case when d.user_id = #{user} then '本人' when d.user_id = 1 then '系统管理员'
+                    else '其他收件人' end as receiver
+        <include refid="active"/>
+        where d.status = 3 and <include refid="visibleFailure"/>
+        order by d.next_retry_at, d.id limit 100
+    </select>
+    <update id="requeue">
+        update alert_delivery d set status = 0, attempts = 0, next_retry_at = current_timestamp
+        where d.id = #{id} and d.status = 3 and <include refid="visibleFailure"/>
+            and exists (select 1 from alert_recipient r
+                join sys_user u on u.user_id = r.user_id and u.status = '0' and u.del_flag = '0'
+                join alert_data a on a.id = r.alert_id and a.status = 0
+                where r.alert_id = d.alert_id and r.user_id = d.user_id)
+    </update>
+    <update id="acknowledge">
+        update alert_delivery set status = 1, acknowledged_at = current_timestamp
+        where user_id = #{user} and status in (0, 3) and id in
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+</mapper>

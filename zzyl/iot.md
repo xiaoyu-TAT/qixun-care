@@ -17,7 +17,7 @@
 
 ```sh
 ./dev.sh infra
-for file in sql/16-iot-device.sql sql/17-iot-data.sql sql/18-smart-bed.sql sql/19-iot-alert.sql sql/20-member-watch.sql sql/27-iot-report-time.sql sql/28-alert-claim.sql
+for file in sql/16-iot-device.sql sql/17-iot-data.sql sql/18-smart-bed.sql sql/19-iot-alert.sql sql/20-member-watch.sql sql/27-iot-report-time.sql sql/28-alert-claim.sql sql/29-alert-response.sql sql/35-alert-delivery.sql
 do
   docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --default-character-set=utf8mb4 -u"$MYSQL_USER" zzyl' < "$file" || break
 done
@@ -31,7 +31,9 @@ done
 | [19](sql/19-iot-alert.sql) | 规则、事件、接收人、护理分工，Quartz 任务 `iotAlertTask.evaluate` |
 | [20](sql/20-member-watch.sql) | 会员与本次入住关联表 `family_watch_link`，依赖 [15](sql/15-family-member.sql) |
 | [27](sql/27-iot-report-time.sql) | `device_data.create_time` 按毫秒记录入库时间，默认值为 `CURRENT_TIMESTAMP(3)`。`alert_data.report_check_in_id` 仅在内部区分不同入住，普通报警留空。升级前按[数据库升级说明](README.md#数据库升级)备份并安排维护窗口 |
-| [28](sql/28-alert-claim.sql) | 已执行 27 的库只需补 28。新增接单员工编号和接单时间，可重复执行，旧报警的接单信息留空。 |
+| [28](sql/28-alert-claim.sql) | 在 27 后执行。新增接单员工编号和接单时间，可重复执行，旧报警的接单信息留空。 |
+| [29](sql/29-alert-response.sql) | 在 28 后执行，保存接单时限。 |
+| [35](sql/35-alert-delivery.sql) | 在 29 后执行，记录报警提醒的投递状态。 |
 
 补齐配置后运行 `./dev.sh start`。若应用已启动，使用 `./dev.sh restart` 重建并加载后端，再重新登录以刷新菜单和权限。管理端通过 Vite 的 `/dev-api` 访问后端，手机端使用独立的 `/member` 登录。
 
@@ -154,6 +156,22 @@ InnoDB 的 B+ 树按索引列顺序排列。联合索引 `uk_report` 的前三�
 
 `PUT /alert-data/claim/{id}` 无需请求体。原 `PUT /alert-data/handleAlertData/{id}` 继续接收 `processingResult`，只允许本人完成已接单的报警。旧客户端直接提交会收到先接单提示，请刷新到新版管理端。接单通知只刷新状态，不重复弹窗或播报。
 
+### 报警响应
+
+接单时限默认 10 分钟，可通过后端环境变量 `ZZYL_ALERT_CLAIM_MINUTES` 调整，非正值不再为新报警设置时限。截止时间从报警记录创建时起算，达到截止时间仍未接单才进入超时范围。迟到补判不会缩短处理时间。重启调整时限不改变已生成的截止时间，历史报警没有截止时间。
+
+`GET /alert-data/response?days=7` 需要报警记录查看权限。按上海时间的创建日期汇总本人收到的近 7 天或 30 天报警，每条报警在本人统计中只计一次。首次响应从创建算到接单，接单后处理从接单算到办结，总办结从创建算到办结。各均值使用自己的有效样本数。超时率只统计有时限且已经接单或已经到期的报警，恰在截止时接单计入超时。
+
+`GET /alert-data/notices` 每次至多返回 50 条属于本人的待收提醒。客户端展示后用 `PUT /alert-data/notices/ack` 批量确认。收到提醒不代表接单，已接单报警不再补弹。
+
+### 超时升级与补收
+
+新报警在同一事务中保存收件人、提醒和接单时限。事务回滚时三者一同撤销。每分钟第 35 秒，`alertDeliveryTask.dispatch` 检查到期未接单的报警。只有仍在用且原先收到该报警的系统管理员会再收到一次超时提醒，原未读提醒随之失效。它不会增加收件人、自动指派或改变报警状态。管理员未启用时仍可从原收件人的报警列表跟进。
+
+浏览器打开或重连时会补收，同一窗口对已展示过的提醒只补交回执。没有回执时，调度从首次发送后 1 分钟起尝试，随后分别间隔 2、4、8 分钟，最后再等 16 分钟标记为重试耗尽。每轮最多处理 100 条到期报警和 100 条待补发提醒，实际时间受调度及积压影响。重试耗尽后重新连接仍可补收。停用账号、解除收件关系或报警已接单、已完成后停止补发。回执仅说明浏览器已展示，不能证明员工阅读或已到场。
+
+同时具有 `nursing:alertData:list` 与 `nursing:alertData:retry` 才能查看并补发本人收件范围内重试耗尽的提醒。补发权限需单独授予。列表按到期先后最多展示 100 条，收件人只显示类别。点击“重新排队”后由下一轮调度处理，不保证对方在线。刷新列表能查看仍需跟进的记录，紧急情况请按机构流程直接联系值班人员。
+
 ### 长时间未上报提醒
 
 值班人员在“智能监测 → 报警记录”筛选“设备异常”，查看“长时间未上报”的设备、位置、检查时间和持续时长。当前订阅只接收属性上报，没有持续心跳或可用于定时判断的在线状态。遇到这类提醒，请核对设备供电、佩戴或铺设情况、上报周期和消息转发链路。仅凭这条提醒无法确定设备断网。
@@ -198,5 +216,16 @@ mvn -pl zzyl-admin -am -Dtest=MemberWatchIT -Dsurefire.failIfNoSpecifiedTests=fa
 | 看不到智能床位 | 核对 `elder:floor:smart` 权限和设备所属楼层，切换到“智能床位” |
 | 有异常值但没有弹窗 | 在任务管理确认 `iotAlertTask.evaluate` 已启用，查该分钟最后一次读数、生效时段、沉默期、接收人和实时连接状态 |
 | 会员请求返回 403 | 核对有效合同、授权手机号、当前入住和手表绑定状态 |
+
+## 离线手表样例
+
+在隔离演示库中，进入「智能监测 → 设备管理」，找到标有“离线样例”的手表并选择「查看」。详情从本地 `watch_services` 历史中分别读取心率、血氧和体温。只显示当前绑定版本且不早于绑定时间的最新读数。每项显示自己的单位与时间，缺测时显示“暂无上报”。
+
+有 `nursing:data:list` 权限的人员可选择「查看数据」，按当前设备、绑定版本和指标查看趋势及明细。若最近一次上报已超过一天，默认显示截至该次上报的 24 小时记录。
+
+- 样例设备须同时满足 `managed=0`、`product_key=qx-demo-band`、`iot_id` 为 `qx.demo.v1.band` 后接一位或多位数字。大小写、批次和后缀均须精确匹配。请为正式产品使用独立的产品标识。
+- 样例详情状态为 `SAMPLE`，不查询云端状态、设备影子或物模型。设备仅供查看，不能编辑、解绑或开门。演示产品不能用于云端注册或新建报警规则，无须同步产品或运行上报脚本。
+- 报警规则中，演示产品且创建标记为 `qx.demo.v1` 的规则仅供查看。样例设备不接收实时上报，不参与断报和阈值检查。智能床位保留历史读数、未完成报警和过期提示。
+- 复测时可对照正式产品的合成设备，确认其状态查询、操作入口和报警检查仍按原权限运行。用模拟网关执行，避免接入真实设备。
 
 [![Powered by Alma](https://alma.now/badge.svg)](https://alma.now)

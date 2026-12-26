@@ -1,6 +1,7 @@
 "use strict";
 const common_vendor = require("../../common/vendor.js");
 const utils_index = require("../../utils/index.js");
+const booking = require("../../utils/booking.js");
 const pages_api_family = require("../api/family.js");
 const pages_api_service = require("../api/service.js");
 require("../../utils/request.js");
@@ -21,7 +22,7 @@ const _sfc_main = {
   setup(__props) {
     const store = common_vendor.useStore();
     const users = store.state.user;
-    const token = common_vendor.index.getStorageSync("token");
+    let token = common_vendor.index.getStorageSync("token");
     const routes = getCurrentPages();
     const curRoute = routes[routes.length - 1].route;
     const baseData = common_vendor.ref({});
@@ -37,7 +38,7 @@ const _sfc_main = {
     const nowDate = common_vendor.ref(null);
     const popupLook = common_vendor.ref(null);
     const capsuleBottom = common_vendor.ref();
-    const isFamily = common_vendor.ref(false);
+    const selecting = common_vendor.ref(false);
     const ispicView = common_vendor.ref(false);
     const serviceVal = common_vendor.ref("service");
     common_vendor.onLoad((option) => {
@@ -46,43 +47,57 @@ const _sfc_main = {
           capsuleBottom.value = common_vendor.index.getMenuButtonBoundingClientRect().bottom + 11;
         }
       });
-      if (option.id) {
-        goodsId.value = option.id;
-      } else if (option.item) {
-        formData.value = JSON.parse(decodeURIComponent(option.item));
-        goodsId.value = formData.value.projectId;
-        nowDate.value = `${utils_index.getNow(formData.value.estimatedArrivalTime)} ${utils_index.getTime(
-          formData.value.estimatedArrivalTime
-        )}`;
-      } else if (users.goodsData.id) {
-        goodsId.value = users.goodsData.id;
+      const id = option.id || users.goodsData.id;
+      if (!/^[1-9]\d*$/.test(String(id))) {
+        netStatus.value = false;
+        offShelf.value = true;
+        return;
       }
+      goodsId.value = id;
       getData();
     });
-    const getElderList = async (type) => {
-      await pages_api_family.getAllElderList().then((res) => {
-        if (res.code === 200) {
-          allElderData.value = res.data;
-          if (allElderData.value.length === 0) {
-            popupLook.value.popup.open();
-          } else {
-            if (isFamily.value) {
-              familyPopup.value.popup.open(type);
-            } else {
-              pickerPopup.value.popup.open(type);
-              ispicView.value = true;
-            }
-            isFamily.value = false;
-          }
-        }
-      });
+    common_vendor.onShow(() => {
+      isClick.value = false;
+      const session = common_vendor.index.getStorageSync("token");
+      if (token !== session || users.isOrderType) {
+        token = session;
+        formData.value = {};
+        nowDate.value = null;
+        allElderData.value = [];
+        store.commit("user/setOrderType", false);
+        if (goodsId.value) getData();
+      }
+    });
+    const login = () => {
+      store.commit("setRouter", curRoute);
+      common_vendor.index.navigateTo({ url: "/pages/login/index" });
+    };
+    const handleFamily = async type => {
+      if (!token) return login();
+      if (selecting.value || isClick.value) return;
+      selecting.value = true;
+      try {
+        const res = await pages_api_family.getAllElderList();
+        if (res.code === 401) return;
+        if (res.code !== 200 || !Array.isArray(res.data)) throw new Error();
+        allElderData.value = res.data;
+        if (!res.data.length) popupLook.value.popup.open();
+        else familyPopup.value.popup.open(type);
+      } catch {
+        utils_index.tostTip("家人信息暂时无法读取，请稍后重试。");
+      } finally {
+        selecting.value = false;
+      }
     };
     const closePicView = () => {
       ispicView.value = false;
     };
+    let serial = 0;
     const getData = async () => {
+      const current = ++serial;
       try {
         const res = await pages_api_service.goodsDetail(goodsId.value);
+        if (current !== serial) return;
         offShelf.value = res.code === 404;
         if (res.code !== 200 || !res.data) {
           netStatus.value = false;
@@ -93,90 +108,50 @@ const _sfc_main = {
         imageFailed.value = false;
         netStatus.value = true;
       } catch {
-        netStatus.value = false;
+        if (current === serial) netStatus.value = false;
       }
     };
     const handleToRefresh = () => {
       getData();
     };
-    const handleFamily = (type) => {
-      if (!token) {
-        store.commit("setRouter", curRoute);
-        common_vendor.index.redirectTo({
-          url: "/pages/login/index"
-        });
-      } else {
-        isFamily.value = true;
-        getElderList(type);
-      }
+    const handleTime = type => {
+      if (!token) return login();
+      if (isClick.value) return;
+      pickerPopup.value.open(type);
+      ispicView.value = true;
     };
-    const handleTime = (type) => {
-      if (!token) {
-        store.commit("setRouter", curRoute);
-        common_vendor.index.redirectTo({
-          url: "/pages/login/index"
-        });
-      } else {
-        getElderList(type);
-        if (!nowDate.value) {
-          pickerPopup.value.getMon(/* @__PURE__ */ new Date());
-          pickerPopup.value.getDate(/* @__PURE__ */ new Date());
-          pickerPopup.value.getHour(/* @__PURE__ */ new Date());
-          pickerPopup.value.getMins(/* @__PURE__ */ new Date());
-        }
-      }
-    };
-    const handleSub = async () => {
-      if (!isClick.value) {
-        isClick.value = true;
-        const data = formData.value;
-        if (data.name === "" || !data.name) {
-          utils_index.tostTip("请选择家人");
+    const handleSub = () => {
+      if (isClick.value || baseData.value.canOrder === false) return;
+      if (!token) return login();
+      const { linkId, elderId } = formData.value;
+      if (!linkId || !elderId) return utils_index.tostTip("请选择服务家人。");
+      if (!nowDate.value) return utils_index.tostTip("请选择期望服务时间。");
+      const serviceTime = nowDate.value.replace(/\./g, "-") + ":00";
+      const planned = booking.serviceStart(nowDate.value);
+      if (!Number.isFinite(planned) || planned <= Date.now()) return utils_index.tostTip("请重新选择之后的服务时间。");
+      isClick.value = true;
+      // 关联编号仅保存在内存中，确认页读取后立即清除。
+      store.commit("user/setGoodsData", {
+        ...baseData.value, selection: { projectId: baseData.value.id, elderId, linkId, serviceTime }
+      });
+      common_vendor.index.navigateTo({
+        url: "/pages/service/orderVerify",
+        fail() {
+          store.commit("user/setGoodsData", baseData.value);
           isClick.value = false;
-          return false;
+          utils_index.tostTip("确认页暂时无法打开，请重试。");
         }
-        if (nowDate.value === "" || !nowDate.value) {
-          utils_index.tostTip("请选择期望服务时间");
-          isClick.value = false;
-          return false;
-        }
-        isClick.value = true;
-        const params = {
-          ...formData.value
-        };
-        await pages_api_service.goodsViseiOrder(params).then((res) => {
-          if (res.code === 200) {
-            const date = utils_index.getTate(nowDate.value);
-            const params2 = {
-              ...formData.value,
-              amount: baseData.value.price,
-              estimatedArrivalTime: date,
-              projectId: goodsId.value
-            };
-            isClick.value = false;
-            common_vendor.index.navigateTo({
-              url: `/pages/service/orderVerify?item=${encodeURIComponent(
-                JSON.stringify(params2)
-              )}`
-            });
-          } else {
-            isClick.value = false;
-            utils_index.tostTip(res.msg);
-          }
-        }).catch((err) => {
-          console.log(err);
-        });
+      });
+    };
+    const bindPicker = val => {
+      const planned = booking.serviceStart(val);
+      if (!Number.isFinite(planned) || planned <= Date.now()) {
+        return utils_index.tostTip("请重新选择之后的服务时间。");
       }
+      nowDate.value = booking.day(planned) + " " + booking.clock(planned);
     };
-    const bindPicker = (val, time) => {
-      nowDate.value = `${utils_index.getNow(utils_index.getTateTime(val))} ${time.hour}:${utils_index.addZero(
-        time.mins
-      )}`;
-      isClick.value = false;
-    };
-    const bindFamily = (val) => {
-      formData.value.name = val.elderVo.name;
-      formData.value.elderId = val.elderId;
+    const bindFamily = val => {
+      formData.value = { name: val.elderName, elderId: val.elderId, linkId: val.id };
     };
     const handleToLink = () => {
       const previous = routes[routes.length - 2];
@@ -198,6 +173,9 @@ const _sfc_main = {
         b: netStatus.value,
         ready: !!baseData.value.id,
         offShelf: offShelf.value,
+        login: common_vendor.o(login),
+        guest: !token,
+        saving: isClick.value,
         backToList: common_vendor.o(handleToLink),
         canOrder: netStatus.value && !!baseData.value.id && baseData.value.canOrder !== false
       }, netStatus.value ? common_vendor.e({

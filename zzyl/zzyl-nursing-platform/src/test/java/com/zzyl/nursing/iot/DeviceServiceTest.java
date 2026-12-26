@@ -1,6 +1,7 @@
 package com.zzyl.nursing.iot;
 
 import com.zzyl.common.exception.ServiceException;
+import com.zzyl.nursing.iot.mapper.DeviceDataMapper;
 import com.zzyl.nursing.iot.mapper.DeviceMapper;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -15,9 +16,10 @@ import static org.mockito.Mockito.*;
 class DeviceServiceTest
 {
     private final DeviceMapper mapper = mock(DeviceMapper.class);
+    private final DeviceDataMapper data = mock(DeviceDataMapper.class);
     private final IotGateway cloud = mock(IotGateway.class);
     private final ProductCatalog catalog = mock(ProductCatalog.class);
-    private final DeviceService service = new DeviceService(mapper, cloud, catalog);
+    private final DeviceService service = new DeviceService(mapper, cloud, catalog, data);
     private final DeviceForm form = new DeviceForm();
 
     @BeforeEach
@@ -122,5 +124,75 @@ class DeviceServiceTest
         service.remove("p1_watch01");
         verify(mapper).delete("p1_watch01");
         verifyNoInteractions(cloud);
+    }
+
+    @Test
+    void onlyExactUnmanagedBandsAreReadOnlyAndNeverContactTheGateway()
+    {
+        Device band = new Device();
+        String id = "qx.demo.v1.band0";
+        band.setIotId(id);
+        band.setProductKey("qx-demo-band");
+        band.setProductName("手表门禁");
+        band.setNodeId(id);
+        when(mapper.find(id)).thenReturn(band);
+        when(mapper.lockById(1L)).thenReturn(band);
+        when(mapper.lockByIotId(id)).thenReturn(band);
+        form.setId(1L);
+        assertAll(
+            () -> assertEquals("SAMPLE", service.detail(id).getDeviceStatus()),
+            () -> assertNull(band.getActiveTime()),
+            () -> assertEquals(0, band.getHaveEntranceGuard()),
+            () -> assertTrue(assertThrows(ServiceException.class, () -> service.edit(form, "tester")).getMessage().contains("离线样例")),
+            () -> assertThrows(ServiceException.class, () -> service.remove(id)),
+            () -> assertThrows(ServiceException.class, () -> service.open(id, "tester"))
+        );
+        verify(mapper, never()).update(any());
+        verify(mapper, never()).delete(any());
+        verify(mapper, never()).recordCommand(any(), anyBoolean(), any());
+        verifyNoInteractions(cloud, catalog);
+    }
+
+    @Test
+    void sampleProductCannotBeRegisteredOrUsedToFetchACloudModel()
+    {
+        form.setProductKey("qx-demo-band");
+        var catalog = new ProductCatalog(cloud, null, null, null);
+        var service = new DeviceService(mapper, cloud, catalog, data);
+        assertThrows(ServiceException.class, () -> service.register(form, "tester"));
+        form.setIotId("qx.demo.v1.band0");
+        assertThrows(ServiceException.class, () -> service.register(form, "tester"));
+        assertThrows(ServiceException.class, () -> service.model(form.getProductKey()));
+        verifyNoInteractions(mapper, cloud);
+    }
+
+    @Test
+    void realDevicesKeepTheirCloudStatusAndCommandsEvenWithSimilarIdentifiers()
+    {
+        Device gate = new Device();
+        gate.setProductKey("qx-demo-band");
+        gate.setProductName("门禁");
+        when(mapper.find(anyString())).thenReturn(gate);
+        when(cloud.describe(anyString())).thenReturn(new CloudDevice("qx-demo-band", "gate", "ONLINE", "10:00"));
+        when(cloud.open(anyString())).thenReturn(true);
+        for (String id : List.of("qx.demo.v1.band", "qx.demo.v1.band0A", "qx.demo.v2.band1", "QX.demo.v1.band1",
+                                 "qx.demo.v1.band0\n", "qx-demo-v1-band0"))
+        {
+            gate.setIotId(id);
+            assertFalse(gate.isOfflineSample());
+            assertEquals("ONLINE", service.detail(id).getDeviceStatus());
+            assertTrue(service.open(id, "tester"));
+            verify(mapper).recordCommand(id, true, "tester");
+        }
+        gate.setIotId("qx.demo.v1.band0");
+        gate.setManaged(true);
+        assertFalse(gate.isOfflineSample());
+        when(mapper.lockByIotId(gate.getIotId())).thenReturn(gate);
+        service.remove("qx.demo.v1.band0");
+        verify(cloud).delete("qx.demo.v1.band0");
+        gate.setManaged(false);
+        gate.setProductKey("qx-demo-band-pro");
+        assertFalse(gate.isOfflineSample());
+        assertEquals("10:00", service.detail(gate.getIotId()).getActiveTime());
     }
 }

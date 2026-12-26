@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zzyl.nursing.iot.mapper.AlertResponseMapper">
+    <insert id="start">
+        insert into alert_response (alert_id, deadline_at)
+        select id, timestampadd(minute, #{minutes}, create_time) from alert_data where id = #{id}
+    </insert>
+    <sql id="eligible">
+        from alert_data a join alert_response s on a.id = s.alert_id
+        join alert_recipient r on r.alert_id = s.alert_id and r.user_id = 1
+        join sys_user u on u.user_id = r.user_id and u.status = '0' and u.del_flag = '0'
+        where s.escalated_at is null and s.deadline_at &lt;= #{now} and a.status = 0
+    </sql>
+    <select id="due" resultType="long">
+        select s.alert_id <include refid="eligible"/>
+        order by s.deadline_at, s.alert_id limit 100
+    </select>
+    <select id="lockDue" resultType="com.zzyl.nursing.iot.AlertNotice">
+        select s.alert_id as alertId, r.user_id as userId, a.type
+        <include refid="eligible"/> and a.id = #{id} for update
+    </select>
+    <update id="markEscalated">
+        update alert_response set escalated_at = #{now} where alert_id = #{id} and escalated_at is null
+    </update>
+    <update id="replacePending">
+        update alert_delivery set status = 2
+        where alert_id = #{id} and user_id = #{user} and notify_type = 1 and status in (0, 3)
+    </update>
+    <insert id="enqueue">
+        insert into alert_delivery (alert_id, user_id, notify_type, next_retry_at)
+        values (#{notice.alertId}, #{notice.userId}, #{notice.notifyType}, #{next})
+    </insert>
+    <select id="daily" resultType="com.zzyl.nursing.iot.AlertResponseDay">
+        select cast(t.created as date) as statDate, count(*) as total,
+               sum(case when t.status = 0 then 1 else 0 end) as waitingCount,
+               count(t.overdue) as timedCount, coalesce(sum(t.overdue), 0) as overdueCount,
+               count(t.response_sec) as responseCount, coalesce(sum(t.response_sec), 0) as responseSeconds,
+               count(t.handling_sec) as handlingCount, coalesce(sum(t.handling_sec), 0) as handlingSeconds,
+               count(t.completion_sec) as completedCount, coalesce(sum(t.completion_sec), 0) as completionSeconds
+        from (
+            select a.create_time as created, a.status,
+                case when a.claimed_at between a.create_time and #{now}
+                    then timestampdiff(second, a.create_time, a.claimed_at) end as response_sec,
+                case when a.status = 1 and a.claimed_at &gt;= a.create_time
+                          and a.processing_time between a.claimed_at and #{now}
+                    then timestampdiff(second, a.claimed_at, a.processing_time) end as handling_sec,
+                case when a.status = 1 and a.processing_time between a.create_time and #{now}
+                    then timestampdiff(second, a.create_time, a.processing_time) end as completion_sec,
+                <!-- 未到期且未接单时结论未知。历史报警也不进入超时率分母。 -->
+                case when s.deadline_at is not null then
+                    case when a.claimed_at between a.create_time and #{now}
+                             then case when a.claimed_at &gt;= s.deadline_at then 1 else 0 end
+                         when a.status = 0 and s.deadline_at &lt;= #{now} then 1 end
+                end as overdue
+            from alert_data a join alert_recipient r on r.alert_id = a.id and r.user_id = #{user}
+            left join alert_response s on s.alert_id = a.id
+            where a.create_time between #{since} and #{now}
+        ) t group by cast(t.created as date) order by statDate
+    </select>
+</mapper>

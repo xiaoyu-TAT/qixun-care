@@ -371,4 +371,29 @@ class MemberSecurityTest
         verify(storage).read(eq("local"), eq("room-type/" + file), any());
         verifyNoMoreInteractions(storage);
     }
+
+    @Test
+    void onlyPricedProjectsOfferOrderingToAuthenticatedMembers(@Autowired MemberTokenService tokens) throws Exception
+    {
+        FamilyMember member = new FamilyMember();
+        member.setId(21L);
+        member.setName("合成家属");
+        String session = tokens.issue(member);
+        NursingProject item = new NursingProject();
+        item.setId(8L);
+        item.setName("合成护理");
+        item.setStatus(1);
+        item.setPrice(new BigDecimal("12.50"));
+        when(projects.selectEnabledProjectById(8L)).thenReturn(item);
+        String detail = PROJECTS + "8";
+        mvc.perform(get(detail).servletPath(detail)).andExpect(jsonPath("$.data.canOrder").value(false));
+        mvc.perform(get(detail).servletPath(detail).header("Authorization", session))
+            .andExpect(jsonPath("$.data.canOrder").value(true));
+        item.setPrice(null);
+        mvc.perform(get(detail).servletPath(detail).header("Authorization", session))
+            .andExpect(jsonPath("$.data.canOrder").value(false));
+        for (String route : List.of("/member/bill/page", "/member/bill/1", "/member/orders/order/page",
+            "/member/orders/1", "/member/reservation/page", "/member/reservation/countByTime"))
+            mvc.perform(get(route).servletPath(route)).andExpect(status().isUnauthorized());
+    }
 }

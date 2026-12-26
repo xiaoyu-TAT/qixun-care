@@ -79,6 +79,7 @@ class RedisTest
         assertEquals("模拟报告", text);
         assertThrows(ServiceException.class, () -> store.claim(9L, url, card));
         store.finish(9L, url, card, text, false);
+        assertFalse(redis.opsForValue().get(key).contains(card));
         long ttl = redis.getExpire(key);
         assertTrue(ttl > 0 && ttl <= 30);
         assertEquals(text, store.claim(9L, url, card));

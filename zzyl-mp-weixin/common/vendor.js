@@ -9356,20 +9356,6 @@ const pages = [
       backgroundColor: "#f4f3f7",
       enablePullDownRefresh: false
     }
-  },
-  {
-    path: "components/Foot/index",
-    style: {
-      navigationBarTitleText: "",
-      enablePullDownRefresh: false
-    }
-  },
-  {
-    path: "components/uni-phone/index",
-    style: {
-      navigationBarTitleText: "",
-      enablePullDownRefresh: false
-    }
   }
 ];
 const subPackages = [
@@ -9401,13 +9387,6 @@ const subPackages = [
           navigationBarTitleText: "参观预约",
           enablePullDownRefresh: false,
           backgroundColor: "#f4f3f7"
-        }
-      },
-      {
-        path: "appointment/components/PickerView",
-        style: {
-          navigationBarTitleText: "",
-          enablePullDownRefresh: false
         }
       },
       {

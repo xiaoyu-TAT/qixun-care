@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zzyl.nursing.insights.brief.mapper.CareBriefMapper">
+    <!-- 下拉列表、汇总和依据共用权限条件。主管也只能汇总本次在住期间。 -->
+    <sql id="scope">
+        from care_task t join check_in c on c.id = t.check_in_id and t.elder_id = c.elder_id
+        join elder e on e.id = c.elder_id and e.bed_id = c.bed_id and e.status = 1
+        join bed b on b.id = c.bed_id and b.bed_status = 1
+        where c.status = 0 and c.create_time &lt;= #{window.now}
+          and #{window.now} between c.start_date and c.end_date
+          and exists (select 1 from contract k where k.check_in_id = c.id and k.elder_id = c.elder_id
+                      and k.status = 1 and #{window.now} between k.start_date and k.end_date)
+        <if test="!manager">
+          and (t.assignee_id = #{user} or (t.status = 0 and t.pending_to_id = #{user}))
+          and exists (select 1 from sys_user u where u.user_id = #{user}
+                      and <include refid="com.zzyl.nursing.care.mapper.CareTaskMapper.eligible"/>)
+        </if>
+          and ((t.status in (1,2) and t.executed_at between #{window.start} and #{window.now})
+        <if test="window.handover">
+               or (t.status = 0 and t.scheduled_at &lt; #{window.end})
+        </if>
+              )
+    </sql>
+    <sql id="filtered">
+        <include refid="scope"/>
+        <if test="window.checkInId != null">and t.check_in_id = #{window.checkInId}</if>
+    </sql>
+    <select id="residents" resultType="com.zzyl.nursing.insights.brief.mapper.CareBriefMapper$Resident">
+        select distinct c.id as checkInId, c.elder_name as elderName, c.bed_number as bedNumber
+        <include refid="scope"/> order by bedNumber, checkInId
+    </select>
+    <select id="counts" resultType="com.zzyl.nursing.insights.brief.mapper.CareBriefMapper$Counts">
+        select count(case when t.status in (1,2) then 1 end) as done,
+               count(case when t.status = 2 then 1 end) as abnormal,
+               count(case when t.status in (1,2) and t.executed_at &gt; t.due_at then 1 end) as late,
+               count(case when t.status = 0 then 1 end) as waiting,
+               count(case when t.status = 0 and t.due_at &lt;= #{window.now} then 1 end) as overdue,
+               count(case when t.status = 0 and t.assignee_id is null then 1 end) as unassigned,
+               count(case when t.status = 0 and t.pending_to_id is not null then 1 end) as transferring,
+               count(case when t.status = 0 and t.scheduled_at &lt; #{window.start} then 1 end) as carried,
+               count(case when t.status = 0 and t.scheduled_at &gt; #{window.now} then 1 end) as upcoming
+        <include refid="filtered"/>
+    </select>
+    <select id="sources" resultType="com.zzyl.nursing.insights.brief.mapper.CareBriefMapper$Evidence">
+        select t.id, c.elder_name as elderName, c.bed_number as bedNumber, t.project_name as projectName,
+               t.scheduled_at as scheduledAt, t.due_at as dueAt, t.executed_at as executedAt, t.status,
+               (t.status = 0 and t.due_at &lt;= #{window.now}) as overdue,
+               (t.status = 0 and t.pending_to_id is not null) as transferring,
+               (t.status = 0 and t.assignee_id is null) as unassigned,
+               (t.status in (1,2) and t.executed_at &gt; t.due_at) as late
+        <include refid="filtered"/>
+        order by case when t.status = 0 and t.due_at &lt;= #{window.now} then 0
+                      when t.status = 2 then 1 when t.status = 0 then 2 else 3 end,
+                 case when t.status = 0 then t.due_at end, t.executed_at desc, t.id desc
+        limit 30
+    </select>
+</mapper>

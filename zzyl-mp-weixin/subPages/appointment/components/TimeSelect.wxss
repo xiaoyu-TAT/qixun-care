@@ -1,11 +1,9 @@
-
-.picker-view.data-v-83a8e59d {
-		width: 750rpx;
-		height: 600rpx;
-		margin-top: 20rpx;
-		padding-bottom: 120rpx;
+.timeBox .timeList .item.data-v-83a8e59d {
+  height: auto;
+  padding: 12rpx 0;
+  line-height: 38rpx;
+  text-align: center;
 }
-.item.data-v-83a8e59d {
-		line-height: 100rpx;
-		text-align: center;
-}
+.remaining { font-size: 22rpx; }
+.slot-note { padding: 46rpx 0; text-align: center; color: #686868; font-size: 26rpx; }
+.slot-note.retry { color: #c34521; }

@@ -6,12 +6,20 @@
     </sql>
 
     <select id="visits" resultType="map">
-        select e.name as elderName, date_format(v.visit_time, '%Y-%m-%d %H:%i') as visitTime,
+        select e.name as elderName, left(cast(v.visit_time as char(19)), 16) as visitTime,
                v.visitor_name as visitorName
         from <include refid="activeResident"/>
-        join reservation v on v.elder_id = e.id
-        where e.status = 1 and v.status = 0 and v.cancel_time is null
+        <!-- 旧记录没有本次入住编号，保留原始行和取消统计，名单不推测所属入住。 -->
+        join reservation v on v.elder_id = e.id and v.check_in_id = c.id and v.visit_type = 1
+        join family_watch_link l on l.member_id = v.member_id and l.check_in_id = c.id
+        join family_member m on m.id = l.member_id and m.phone != ''
+        join contract k on k.check_in_id = c.id and k.elder_id = e.id
+                       and k.status = 1 and k.third_party_phone = m.phone
+        where e.status = 1 and e.bed_id = c.bed_id and v.status = 0 and v.cancel_time is null
+          and now() between c.start_date and c.end_date and now() between k.start_date and k.end_date
+          and v.visit_time between c.start_date and c.end_date and v.visit_time between k.start_date and k.end_date
           and v.visit_time >= #{start} and v.visit_time &lt; #{end}
+          and timestampadd(minute, 30, v.visit_time) &gt; now()
         order by v.visit_time, v.id
         limit #{limit}
     </select>

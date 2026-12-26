@@ -1,0 +1,232 @@
+"""用独立沙箱和模拟 Docker 命令检查环境隔离与部署时序。"""
+import json
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from migrations import ROOT, init_files, required_objects
+
+
+class DeploymentTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.work = Path(temp.name) / "zzyl"
+        self.work.mkdir()
+        self.env = {"PATH": f"{self.work}:/usr/bin:/bin", "HOME": str(self.work)}
+        for name in ("deploy/deploy.sh", "bin/init-env.sh"):
+            (self.work / name).parent.mkdir()
+            shutil.copy2(ROOT / name, self.work / name)
+        self.calls = self.work / "called"
+        self.executable("docker", """
+if [ -n "${ZZYL_DB_PASSWORD:-}" ]; then exit 7; fi
+printf '%s\\n' "$*" >> called
+""")
+
+    def executable(self, name, code):
+        file = self.work / name
+        file.write_text("#!/bin/bash\nset -eu\n" + code)
+        file.chmod(0o700)
+
+    def command(self, *args, **env):
+        return subprocess.run(args, cwd=self.work, env={**self.env, **env}, capture_output=True, text=True)
+
+    def test_no_fallback_to_development_file_or_alias(self):
+        dev = self.work / ".env"
+        dev.write_text("development")
+        alias = self.work / "alias"
+        alias.symlink_to(dev)
+        for path in ("", str(dev), str(alias)):
+            result = self.command("./deploy/deploy.sh", "config", ZZYL_ENV_FILE=path)
+            self.assertNotEqual(0, result.returncode)
+            self.assertFalse(self.calls.exists())
+
+    def test_isolated_config_ignores_development_environment(self):
+        path = self.work / "deployment"
+        path.write_text("independent")
+        result = self.command("./deploy/deploy.sh", "config", ZZYL_ENV_FILE=str(path),
+                              ZZYL_DB_PASSWORD="development")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn(f"--project-name zzyl-deploy --env-file {path} ", self.calls.read_text())
+
+    def test_deploy_init_preserves_both_existing_files(self):
+        dev = self.work / ".env"
+        dev.write_text("development")
+        target = self.work / ".local/deploy.env"
+        self.assertEqual(0, self.command("./bin/init-env.sh", "--deploy").returncode)
+        self.assertTrue(target.is_file())
+        self.assertEqual(0, target.stat().st_mode & 0o077)
+        target.write_text("kept")
+        self.assertEqual(0, self.command("./bin/init-env.sh", "--deploy").returncode)
+        self.assertEqual("kept", target.read_text())
+        self.assertEqual("development", dev.read_text())
+
+    def probe_sandbox(self, extra=""):
+        path = self.work / "deployment"
+        path.write_text("independent")
+        shutil.copy2(ROOT / "deploy/preflight.py", self.work / "deploy")
+        shutil.copy2(ROOT / "deploy/migrations.py", self.work / "deploy")
+        shutil.copy2(ROOT / "compose.yaml", self.work)
+        shutil.copytree(ROOT / "sql", self.work / "sql")
+        (self.work / "schema").write_text("\n".join(set().union(*required_objects(init_files()).values())))
+        self.render_config()
+        self.executable("docker", """
+printf '%s\\n' "$*" >> called
+case "$*" in
+  *"config --format json") cat candidate ;;
+  *"ps -q mysql") printf '%064d\\n' 1 ;;
+  *"ps -q redis") if [[ ! -f missing ]]; then printf '%064d\\n' 2; fi ;;
+  *"exec -T mysql"*) cat >/dev/null; cat schema ;;
+  *"exec -T redis"*) echo PONG ;;
+  "exec -i -e MYSQL_PWD "*)
+    grep -q 'information_schema.columns' || exit 8
+    [[ "$MYSQL_PWD" == 'sample db $*' && -z "${REDISCLI_AUTH:-}" ]] || exit 3
+    cat schema ;;
+  "exec -i -e REDISCLI_AUTH "*)
+    [[ "$REDISCLI_AUTH" == 'sample redis $*' && -z "${MYSQL_PWD:-}" ]] || exit 4
+    if [[ -f auth-error ]]; then echo 'sample auth failure' >&2; fi
+    echo PONG ;;
+""" + extra + "\nesac\n")
+        return path
+
+    def render_config(self, db="sample db $*", redis="sample redis $*"):
+        env = {"ZZYL_DB_PASSWORD": db, "ZZYL_REDIS_PASSWORD": redis}
+        (self.work / "candidate").write_text(json.dumps({"services": {"api": {"environment": env}}}))
+
+    def test_candidate_credentials_override_old_working_credentials(self):
+        path = self.probe_sandbox()
+        options = {"ZZYL_ENV_FILE": str(path), "MYSQL_PWD": "development", "REDISCLI_AUTH": "development"}
+        result = self.command("./deploy/deploy.sh", "preflight", **options)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertNotIn("sample", result.stdout + result.stderr + self.calls.read_text())
+        for override in ({"db": "sample wrong"}, {"redis": "sample wrong"}, {"db": ""}, {"redis": None}):
+            with self.subTest(override=override):
+                self.render_config(**override)
+                result = self.command("./deploy/deploy.sh", "activate", **options)
+                self.assertNotEqual(0, result.returncode)
+                self.assertNotIn("api web", self.calls.read_text())
+                self.assertNotIn("sample", result.stdout + result.stderr + self.calls.read_text())
+        self.render_config()
+        (self.work / "auth-error").touch()
+        result = self.command("./deploy/deploy.sh", "preflight", **options)
+        self.assertNotEqual(0, result.returncode)
+        self.assertNotIn("sample", result.stderr)
+
+    def test_missing_service_or_invalid_config_blocks_all_probes(self):
+        path = self.probe_sandbox()
+        for issue in ("config", "container"):
+            with self.subTest(issue=issue):
+                if issue == "config":
+                    (self.work / "candidate").write_text("sample broken")
+                else:
+                    self.render_config()
+                    (self.work / "missing").touch()
+                result = self.command("./deploy/deploy.sh", "activate", ZZYL_ENV_FILE=str(path))
+                self.assertNotEqual(0, result.returncode)
+                self.assertNotIn("sample", result.stderr + result.stdout)
+                self.assertNotIn("exec ", self.calls.read_text())
+                self.assertNotIn("api web", self.calls.read_text())
+
+    def test_incompatible_schema_never_switches_application_images(self):
+        path = self.probe_sandbox()
+        (self.work / "schema").write_text("table:sys_config")
+        result = self.command("./deploy/deploy.sh", "up", ZZYL_ENV_FILE=str(path))
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("28-alert-claim.sql", result.stderr)
+        self.assertIn("-e MYSQL_PWD", self.calls.read_text())
+        self.assertNotIn("api web", self.calls.read_text())
+
+    def test_health_checks_include_websocket_denial_and_application_codes(self):
+        config = self.work / "deployment"
+        config.write_text("independent")
+        (self.work / "node").symlink_to(shutil.which("node"))
+        self.executable("docker", "echo '127.0.0.1:51088'")
+        self.executable("curl", """
+case "${!#}" in
+  */login) echo '<div id="app">' ;;
+  */captchaImage) echo "{\\"code\\":${CAPTCHA:-200}}" ;;
+  */member/roomTypes*) echo '{"code":200,"data":[]}' ;;
+  */cancelled-count) echo '{"code":401}'; printf 401 ;;
+  */ws/alerts)
+    [[ "$*" == *"Upgrade: websocket"* ]] || exit 1
+    echo "$SOCKET_RESULT" ;;
+  *) exit 2 ;;
+esac
+""")
+        for ws, captcha, success in [("403", "200", True), ("200", "200", False), ("403", "500", False)]:
+            result = self.command("./deploy/deploy.sh", "verify", ZZYL_ENV_FILE=str(config),
+                                  SOCKET_RESULT=ws, CAPTCHA=captcha)
+            self.assertEqual(success, result.returncode == 0, result.stderr)
+
+    def test_versioned_build_records_revision_and_rejects_tag_reuse(self):
+        target = self.work / "zzyl-admin/target"
+        target.mkdir(parents=True)
+        (target / "zzyl-admin.jar").write_text("synthetic")
+        self.executable("jar", "echo BOOT-INF/classes/com/zzyl/RuoYiApplication.class")
+        frontend = self.work.parent / "zzyl-vue3/dist"
+        frontend.mkdir(parents=True)
+        (frontend / "index.html").write_text('<script src="/static/js/app.js"></script>')
+        for name in ("api.Dockerfile", "web.Dockerfile", "zzyl-vue.conf"):
+            (self.work / "deploy" / name).touch()
+        self.executable("docker", """
+printf '%s\\n' "$*" >> called
+if [[ $1 == build ]]; then cat >/dev/null; fi
+if [[ "$*" == "image ls "* && -f occupied ]]; then echo occupied; fi
+""")
+        sha = "a" * 40
+        options = {"ZZYL_RELEASE": sha + "-7", "ZZYL_SHA": sha}
+        result = self.command("./deploy/deploy.sh", "images", **options)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(2, self.calls.read_text().count("--label org.opencontainers.image.revision=" + sha))
+        self.calls.unlink()
+        (self.work / "occupied").touch()
+        self.assertNotEqual(0, self.command("./deploy/deploy.sh", "images", **options).returncode)
+        self.assertNotIn("build ", self.calls.read_text())
+
+    def test_compare_approved_image_ids_before_and_after_switch(self):
+        config = self.probe_sandbox("""
+  "image inspect "*) cat image-id ;;
+  *"ps -q"*) echo container ;;
+  "container inspect "*) echo wrong ;;
+""")
+        image = "sha256:" + "b" * 64
+        options = {"ZZYL_ENV_FILE": str(config), "ZZYL_API_ID": image, "ZZYL_WEB_ID": image,
+                   "ZZYL_ORIGIN": "api missing\nweb missing"}
+        for tag, switched in [("wrong", False), (image, True)]:
+            (self.work / "image-id").write_text(tag)
+            result = self.command("./deploy/deploy.sh", "activate", **options)
+            self.assertNotEqual(0, result.returncode)
+            self.assertEqual(switched, "--pull never" in self.calls.read_text(), result.stderr)
+            self.assertIn("镜像", result.stderr)
+            self.calls.unlink()
+
+    def test_stopped_container_is_visible_and_changed_origin_blocks_final_switch(self):
+        config = self.probe_sandbox("""
+  *"ps -a -q api") printf '%064d\\n' 3 ;;
+  "container inspect "*) printf '%064d sha256:%064d exited unhealthy\\n' 3 4 ;;
+  "image inspect "*) printf 'sha256:%064d\\n' 5 ;;
+""")
+        options = {"ZZYL_ENV_FILE": str(config)}
+        result = self.command("./deploy/deploy.sh", "snapshot", **options)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn(f"api {3:064d} sha256:{4:064d} exited unhealthy\nweb missing", result.stdout)
+        image = f"sha256:{5:064d}"
+        result = self.command("./deploy/deploy.sh", "activate", **options, ZZYL_API_ID=image,
+                              ZZYL_WEB_ID=image, ZZYL_ORIGIN="api missing\nweb missing")
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("审批", result.stderr)
+        self.assertNotIn("--pull never", self.calls.read_text())
+        for command in self.calls.read_text().splitlines():
+            if command.startswith("compose "):
+                self.assertIn("--project-name zzyl-deploy ", command)
+
+    def test_ambiguous_container_ids_never_count_as_an_empty_site(self):
+        config = self.probe_sandbox("""
+  *"ps -a -q web") printf '%064d\\n' 1 2 ;;
+""")
+        result = self.command("./deploy/deploy.sh", "snapshot", ZZYL_ENV_FILE=str(config))
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("唯一", result.stderr)
+        self.assertNotIn("inspect ", self.calls.read_text())

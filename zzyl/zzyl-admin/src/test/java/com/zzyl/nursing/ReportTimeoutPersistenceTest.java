@@ -32,7 +32,7 @@ class ReportTimeoutPersistenceTest
         alerts = new SqlSessionTemplate(factory.getObject()).getMapper(AlertMapper.class);
         db = new JdbcTemplate(source);
         db.execute("create table device(id bigint, binding_version int, physical_location_type int, product_name varchar, "
-            + "bound_bed bigint, bound_elder bigint, binding_time timestamp)");
+            + "bound_bed bigint, bound_elder bigint, binding_time timestamp, product_key varchar, iot_id varchar, managed int)");
         db.execute("create table elder(id bigint, bed_id bigint, status int)");
         db.execute("create table bed(id bigint, bed_status int)");
         db.execute("create table check_in(bed_id bigint, elder_id bigint, status int, start_date timestamp, "
@@ -44,7 +44,7 @@ class ReportTimeoutPersistenceTest
         db.update("insert into elder values (7, 3, 1)");
         db.update("insert into bed values (3, 1)");
         db.update("insert into check_in values (3, 7, 0, ?, ?, ?, 11)", midnight.minusDays(2), midnight.minusDays(1), midnight.plusDays(3));
-        db.update("insert into device values (1, 2, 2, '睡眠监测带', 3, null, ?)", midnight.minusMinutes(15));
+        db.update("insert into device values (1, 2, 2, '睡眠监测带', 3, null, ?, 'band', 'band01', 0)", midnight.minusMinutes(15));
     }
 
     @AfterEach
@@ -71,7 +71,7 @@ class ReportTimeoutPersistenceTest
     @Test
     void firstBindingAndAnyCurrentMetricGiveTheWholeDeviceItsGracePeriod()
     {
-        db.update("insert into device values (2, 1, 2, '烟雾报警器', 3, null, ?)", midnight.minusDays(1));
+        db.update("insert into device values (2, 1, 2, '烟雾报警器', 3, null, ?, 'band', 'band01', 0)", midnight.minusDays(1));
         db.update("insert into device_data values (1, 1, 'sleep_services', 'HeartRate', '72', ?, ?, 3)", midnight, midnight);
         assertTrue(due(midnight.minusNanos(1_000_000)).isEmpty());
         List<AlertRecord> missing = due(midnight);
@@ -171,5 +171,46 @@ class ReportTimeoutPersistenceTest
         assertTrue(due(midnight.plusMinutes(17)).isEmpty());
         db.update("update check_in set status=1");
         assertTrue(due(midnight.plusHours(1)).isEmpty());
+    }
+
+    @Test
+    void offlineBandsCannotStartTimeoutsOrThresholdAlarms()
+    {
+        db.update("update device set product_name='模拟智能手表', physical_location_type=-1, bound_bed=null, "
+            + "bound_elder=7, product_key='qx-demo-band', iot_id='qx.demo.v1.band0'");
+        db.update("insert into device_data values (1, 2, 'watch_services', 'HeartRate', '110', ?, ?, 3)",
+            midnight, midnight);
+        AlertRecord candidate = new AlertRecord();
+        candidate.setDeviceId(1L);
+        candidate.setBindingVersion(2);
+        candidate.setPhysicalLocationType(-1);
+        assertAll(
+            () -> assertTrue(due(midnight.plusHours(1)).isEmpty()),
+            () -> assertTrue(alerts.sources(midnight, midnight.plusMinutes(1)).isEmpty()),
+            () -> assertNull(alerts.lockSource(candidate, 0))
+        );
+    }
+
+    @Test
+    void similarIdsAndManagedDevicesStillFeedBothChecks()
+    {
+        db.update("update device set product_name='智能手表', physical_location_type=-1, bound_bed=null, bound_elder=7");
+        db.update("insert into device_data values (1, 2, 'watch_services', 'HeartRate', '110', ?, ?, 3)",
+            midnight, midnight);
+        for (String fields : List.of(
+            "product_key='qx-demo-band', iot_id='qx.demo.v1.band42x'",
+            "product_key='qx-demo-band', iot_id='qx.demo.v1.band42\n'",
+            "product_key='qx-demo-band', iot_id='qx.demo.v2.band42'",
+            "product_key='qx-demo-band', iot_id='QX.demo.v1.band42'",
+            "product_key='qx-demo-band2', iot_id='qx.demo.v1.band42'",
+            "product_key='QX-demo-band', iot_id='qx.demo.v1.band42'",
+            "product_key='qx-demo-band', iot_id='qx.demo.v1.band42', managed=1"))
+        {
+            db.update("update device set " + fields);
+            assertEquals(1, due(midnight.plusHours(1)).size());
+            var candidates = alerts.sources(midnight, midnight.plusMinutes(1));
+            assertEquals(1, candidates.size());
+            assertNotNull(alerts.lockSource(candidates.get(0), 0));
+        }
     }
 }

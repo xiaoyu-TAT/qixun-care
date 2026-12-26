@@ -1,10 +1,12 @@
 package com.zzyl.nursing.iot;
 
 import com.zzyl.common.exception.ServiceException;
+import com.zzyl.nursing.iot.mapper.DeviceDataMapper;
 import com.zzyl.nursing.iot.mapper.DeviceMapper;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
@@ -16,9 +18,11 @@ import org.springframework.util.StringUtils;
 @RequiredArgsConstructor
 public class DeviceService
 {
+    private static final Set<String> SAMPLE_METRICS = Set.of("HeartRate", "xueyang", "BodyTemp");
     private final DeviceMapper mapper;
     private final IotGateway cloud;
     private final ProductCatalog catalog;
+    private final DeviceDataMapper data;
 
     public List<Device> list(String name, String product, Integer locationType)
     {
@@ -73,7 +77,7 @@ public class DeviceService
     public void edit(DeviceForm form, String user)
     {
         if (form.getId() == null) throw new ServiceException("请先选择要修改的设备。");
-        Device device = require(mapper.lockById(form.getId()));
+        Device device = mutable(mapper.lockById(form.getId()));
         if (!device.getProductKey().equals(form.getProductKey()) || !device.getNodeId().equals(form.getNodeId()))
         {
             throw new ServiceException("设备标识码和所属产品无法修改，请重新选择设备。");
@@ -122,7 +126,7 @@ public class DeviceService
     @Transactional
     public void remove(String iotId)
     {
-        Device device = require(mapper.lockByIotId(iotId));
+        Device device = mutable(mapper.lockByIotId(iotId));
         mapper.delete(iotId);
         // 控制台导入的设备只解除本地绑定，保留原有注册和密钥。
         if (device.isManaged()) cloud.delete(iotId);
@@ -131,6 +135,12 @@ public class DeviceService
     public Device detail(String iotId)
     {
         Device device = require(mapper.find(iotId));
+        if (device.isOfflineSample())
+        {
+            device.setDeviceStatus("SAMPLE");
+            device.setActiveTime(null);
+            return device;
+        }
         CloudDevice current = cloud.describe(iotId);
         device.setDeviceStatus(current.getDeviceStatus());
         device.setActiveTime(current.getActiveTime());
@@ -140,6 +150,16 @@ public class DeviceService
     public List<PropertyReading> properties(String iotId)
     {
         Device device = require(mapper.find(iotId));
+        if (device.isOfflineSample())
+        {
+            // 各项单独取最近上报。查询期间若绑定变更，不能把新住户的数据交给旧详情。
+            return data.latest(List.of(device.getId())).stream()
+                .filter(row -> device.getBindingVersion().equals(row.getBindingVersion()))
+                .filter(row -> "watch_services".equals(row.getServiceId()) && SAMPLE_METRICS.contains(row.getFunctionId()))
+                .filter(row -> !row.getAlarmTime().isBefore(device.getBindingTime()))
+                .map(row -> new PropertyReading(row.getServiceId(), row.getFunctionId(), row.getDataValue(), row.getAlarmTime()))
+                .collect(Collectors.toList());
+        }
         return cloud.shadow(iotId).stream()
             .filter(value -> !value.getEventTime().isBefore(device.getBindingTime()))
             .collect(Collectors.toList());
@@ -153,7 +173,7 @@ public class DeviceService
 
     public boolean open(String iotId, String user)
     {
-        Device device = require(mapper.find(iotId));
+        Device device = mutable(mapper.find(iotId));
         if (device.getHaveEntranceGuard() != 1) throw new ServiceException("该设备没有门禁功能，请选择门禁设备。");
         boolean success = cloud.open(iotId);
         mapper.recordCommand(iotId, success, user);
@@ -164,6 +184,12 @@ public class DeviceService
     {
         if (hours != 1 && hours != 24 && hours != 168) throw new ServiceException("请选择近 1 小时、24 小时或 7 天。");
         return mapper.commands(iotId, LocalDateTime.now().minusHours(hours));
+    }
+
+    private Device mutable(Device device)
+    {
+        if (require(device).isOfflineSample()) throw new ServiceException("离线样例仅供查看，请选择真实设备。");
+        return device;
     }
 
     private Device require(Device device)

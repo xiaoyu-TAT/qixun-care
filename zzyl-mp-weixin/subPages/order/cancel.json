@@ -1,6 +1,6 @@
 {
   "navigationStyle": "custom",
-  "navigationBarTitleText": "订单取消原因",
+  "navigationBarTitleText": "取消订单",
   "enablePullDownRefresh": false,
   "backgroundColor": "#f4f3f7",
   "usingComponents": {}

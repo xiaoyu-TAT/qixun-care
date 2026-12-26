@@ -11,10 +11,10 @@
       </div>
       <div><dt>身份证号</dt><dd>{{ elder.idCardNo }}</dd></div>
       <div><dt>性别</dt><dd>{{ elder.sex === 1 ? '男' : '女' }}</dd></div>
-      <div><dt>出生日期</dt><dd>{{ elder.birthday }}</dd></div>
+      <div v-if="elder.birthday"><dt>出生日期</dt><dd>{{ elder.birthday }}</dd></div>
       <div><dt>年龄</dt><dd>{{ elder.age }} 岁</dd></div>
       <div><dt>联系方式</dt><dd>{{ elder.phone }}</dd></div>
-      <div class="wide"><dt>家庭住址</dt><dd>{{ elder.address }}</dd></div>
+      <div v-if="elder.address" class="wide"><dt>家庭住址</dt><dd>{{ elder.address }}</dd></div>
       <div v-for="photo in identityPhotos" :key="photo.field">
         <dt>{{ photo.title }}</dt>
         <dd>

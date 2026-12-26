@@ -1,0 +1,62 @@
+<view class="care">
+  <view class="tabs">
+    <button class="{{tab === 'feedback' ? 'active' : ''}}" bindtap="showFeedback">护理反馈</button>
+    <button class="{{tab === 'week' ? 'active' : ''}}" bindtap="showWeek">健康周报</button>
+  </view>
+
+  <view wx:if="{{tab === 'feedback'}}" class="toolbar">
+    <picker mode="date" end="{{today}}" value="{{day || today}}" bindchange="pickDay">
+      <view class="picker">{{day || '全部记录'}} <text>⌄</text></view>
+    </picker>
+    <button wx:if="{{day}}" class="action" bindtap="showFeedback">查看全部</button>
+    <text wx:else>按实际记录时间排列</text>
+  </view>
+  <view wx:if="{{error}}" class="empty">
+    <text>{{error}}</text>
+    <button class="action" bindtap="retry">重新加载</button>
+  </view>
+  <block wx:elif="{{tab === 'feedback'}}">
+    <view wx:for="{{rows}}" wx:key="key" class="record panel">
+      <view class="title">
+        <text class="name">{{item.name}}</text>
+        <text class="badge {{item.abnormal ? 'attention' : ''}}">{{item.abnormal ? '执行异常' : '已完成'}}</text>
+      </view>
+      <view class="line"><text>记录时间</text><text>{{item.executed}}</text></view>
+      <view class="line"><text>计划时间</text><text>{{item.scheduled}}</text></view>
+      <view wx:if="{{item.abnormal}}" class="notice">如需了解情况，请联系机构护理人员。</view>
+    </view>
+    <view wx:if="{{!busy && !rows.length}}" class="empty">暂无已记录的护理反馈</view>
+    <button wx:if="{{hasMore && !busy}}" bindtap="onReachBottom" class="action">加载更多</button>
+    <view wx:if="{{rows.length && !hasMore}}" class="caption">已显示全部记录</view>
+  </block>
+  <block wx:elif="{{report}}">
+    <view class="summary">
+      <view class="range">{{report.range}}</view>
+      <view class="numbers">
+        <view><text>护理完成</text><view><text class="amount">{{report.completed}}</text> 次</view></view>
+        <view><text>执行异常</text><view><text class="amount">{{report.abnormal}}</text> 次</view></view>
+      </view>
+    </view>
+    <view class="pager">
+      <button disabled="{{!report.hasEarlier}}" class="action" bindtap="previousWeek">前七天</button>
+      <button disabled="{{!end}}" class="action" bindtap="showWeek">回到最近七天</button>
+    </view>
+    <view class="panel days">
+      <view class="section">每日记录</view>
+      <view class="metrics labels">
+        <text>日期</text><text>完成</text><text>异常</text><text>心率</text><text>血氧</text><text>体温</text>
+      </view>
+      <view wx:for="{{report.days}}" wx:key="day">
+        <view wx:if="{{item.active}}" class="metrics" data-day="{{item.day}}" bindtap="showDay" aria-role="button">
+          <text class="date">{{item.label}}</text><text>{{item.completed}}</text>
+          <text class="{{item.abnormal ? 'orange' : ''}}">{{item.abnormal}}</text>
+          <text>{{item.heart}}</text><text>{{item.oxygen}}</text><text>{{item.temp}}</text>
+        </view>
+        <view wx:else class="metrics inactive"><text>{{item.label}}</text><text>尚未入住</text></view>
+      </view>
+      <view class="caption">点选日期可查看当天的护理反馈</view>
+    </view>
+    <view class="help">心率（次/分）、血氧（%）、体温（℃）为手表当日上报均值。没有可用数据时显示“—”。</view>
+  </block>
+  <view wx:if="{{busy}}" class="caption">正在加载…</view>
+</view>

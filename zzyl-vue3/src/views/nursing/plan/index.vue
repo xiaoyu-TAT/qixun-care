@@ -135,9 +135,9 @@
           </el-form-item>
           <el-form-item label="执行时间" :prop="'projectPlans.' + i + '.executeTime'"
             :rules="{ required: true, whitespace: true, message: '请填写执行时间', trigger: 'blur' }">
-            <el-time-picker v-if="!item.legacyTime" v-model="item.executeTime" format="HH:mm:ss"
+            <el-time-picker v-if="useTimePicker(item)" v-model="item.executeTime" format="HH:mm:ss"
               value-format="HH:mm:ss" placeholder="请选择时间" style="width: 100%" />
-            <el-input v-else v-model.trim="item.executeTime" maxlength="50" placeholder="如 08:00、18:00" />
+            <el-input v-else v-model.trim="item.executeTime" maxlength="50" placeholder="按下方示例填写" />
           </el-form-item>
           <el-form-item label="执行周期">
             <el-select v-model="item.executeCycle">
@@ -148,6 +148,9 @@
             :rules="{ required: true, message: '请填写频次', trigger: 'blur' }">
             <el-input-number v-model="item.executeFrequency" :min="1" :max="Math.max(7, item.originalFrequency || 0)" :precision="0" controls-position="right" />
           </el-form-item>
+          <p v-if="!useTimePicker(item)" class="schedule-help">
+            {{ timeHint(item) }} 时点总数需与频次一致，否则不会自动排期。
+          </p>
           <el-form-item label="项目备注" class="schedule-note">
             <el-input v-model.trim="item.remark" maxlength="255" placeholder="补充执行要求（选填）" />
           </el-form-item>
@@ -168,6 +171,7 @@
 <script setup name="Plan">
 import { listPlan, getPlan, delPlan, addPlan, updatePlan } from '@/api/nursing/plan'
 import { listAllProjects } from '@/api/nursing/project'
+import { useTimePicker, timeHint } from './careSchedule'
 import { useNursingCrud } from '../useNursingCrud'
 
 const cycles = ['每天', '每周', '每月']
@@ -239,6 +243,13 @@ function addProjectRow() {
 .schedule-item .el-form-item {
   display: block;
   min-width: 0;
+}
+.schedule-help {
+  grid-column: 1 / -1;
+  color: var(--el-text-color-regular);
+  font-size: 13px;
+  margin: 2px 0 14px;
+  line-height: 1.6;
 }
 .schedule-item .schedule-note {
   grid-column: 1 / -1;

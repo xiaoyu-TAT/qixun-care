@@ -13,6 +13,8 @@ public class SensorView
     private Integer bindingVersion;
     private String deviceName;
     private boolean alerting;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private boolean managed;
     private String iotId;
     private String productName;
     private String productKey;
@@ -20,4 +22,9 @@ public class SensorView
     private Integer physicalLocationType;
     private Long bindingLocation;
     private List<DeviceData> deviceDataVos = new ArrayList<>();
+
+    public boolean isOfflineSample()
+    {
+        return Device.isOfflineBand(productKey, iotId, managed);
+    }
 }

@@ -1,6 +1,8 @@
 package com.zzyl.nursing.controller;
 
 import javax.validation.Valid;
+import javax.validation.constraints.Size;
+import lombok.Data;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -21,6 +23,7 @@ import com.zzyl.common.enums.BusinessType;
 import com.zzyl.nursing.dto.CheckInApplyDto;
 import com.zzyl.nursing.service.ICheckInService;
 import com.zzyl.nursing.vo.CheckInDetailVo;
+import com.zzyl.nursing.vo.CheckInPrivacy;
 import com.zzyl.nursing.vo.CheckInListVo;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiImplicitParam;
@@ -64,12 +67,29 @@ public class CheckInController extends BaseController
         return toAjax(service.apply(form, getUsername()));
     }
 
+    @Data
+    public static class Search
+    {
+        @Size(max = 50, message = "老人姓名最多 50 个字，请检查后重试。")
+        private String elderName;
+        @Size(max = 18, message = "请核对证件号码后重试。")
+        private String idNumber;
+    }
+
+    @ApiOperation("通过请求体提交查询条件，避免证件号出现在地址栏和访问日志中")
+    @PreAuthorize("@ss.hasPermi('nursing:checkIn:list')")
+    @PostMapping("/search")
+    public TableDataInfo<CheckInListVo> search(@Valid @RequestBody Search query)
+    {
+        return pageQuery(query.getElderName(), query.getIdNumber());
+    }
+
     @ApiOperation("查询入住详情")
     @PreAuthorize("@ss.hasPermi('nursing:checkIn:query')")
     @GetMapping("/detail/{id}")
     public R<CheckInDetailVo> detail(@ApiParam("入住记录ID") @PathVariable("id") Long id)
     {
-        return R.ok(service.detail(id));
+        return R.ok(CheckInPrivacy.masked(service.detail(id)));
     }
 
     @ApiOperation("按床位查询当前入住详情")
@@ -77,7 +97,16 @@ public class CheckInController extends BaseController
     @GetMapping("/bed/{bedId}")
     public R<CheckInDetailVo> byBed(@ApiParam("床位ID") @PathVariable("bedId") Long bedId)
     {
-        return R.ok(service.activeByBed(bedId));
+        return R.ok(CheckInPrivacy.masked(service.activeByBed(bedId)));
+    }
+
+    @ApiOperation("核对完整入住资料")
+    @PreAuthorize("@ss.hasPermi('nursing:checkIn:query') and @ss.hasPermi('nursing:checkIn:sensitive')")
+    @Log(title = "查看完整入住资料", isSaveRequestData = false, isSaveResponseData = false)
+    @GetMapping("/detail/{id}/sensitive")
+    public R<CheckInDetailVo> sensitive(@PathVariable("id") Long id)
+    {
+        return R.ok(service.detail(id));
     }
 
     // 避免记录含身份证号、电话和证件引用的错误入参。

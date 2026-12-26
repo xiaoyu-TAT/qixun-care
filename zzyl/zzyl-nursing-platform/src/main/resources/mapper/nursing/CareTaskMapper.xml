@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zzyl.nursing.care.mapper.CareTaskMapper">
+    <!-- 退住、合同过期或床位变化时也要处理遗留待办。 -->
+    <select id="stays" resultType="long">
+        select id from check_in where status = 0 and #{now} between start_date and end_date
+        union select check_in_id from care_task where status = 0
+    </select>
+    <select id="lockStay" resultType="long">
+        select id from check_in where id = #{id} for update
+    </select>
+    <select id="activeStay" resultType="com.zzyl.nursing.care.mapper.CareTaskMapper$Stay">
+        select c.elder_id as elderId, c.start_date as startDate,
+               greatest(c.start_date, c.create_time, k.start_date) as effectiveFrom,
+               least(c.end_date, k.end_date) as effectiveUntil
+        from check_in c join elder e on e.id = c.elder_id and e.status = 1 and e.bed_id = c.bed_id
+        join bed b on b.id = c.bed_id and b.bed_status = 1
+        join contract k on k.check_in_id = c.id and k.elder_id = c.elder_id and k.status = 1
+        where c.id = #{id} and c.status = 0 and c.create_time &lt;= #{now}
+          and #{now} between c.start_date and c.end_date and #{now} between k.start_date and k.end_date
+        for update
+    </select>
+    <select id="plans" resultType="com.zzyl.nursing.care.mapper.CareTaskMapper$Item">
+        select p.id as planId, p.plan_name as planName, j.id as projectId, j.name as projectName,
+               d.execute_cycle as cycle, d.execute_frequency as frequency, d.execute_time as expression,
+               coalesce(d.update_time, d.create_time) as changedAt
+        from check_in_config cf
+        join nursing_level l on l.id = cf.nursing_level_id and l.status = 1
+        join nursing_plan p on p.id = l.plan_id and p.status = 1
+        join nursing_project_plan d on d.plan_id = p.id
+        join nursing_project j on j.id = d.project_id and j.status = 1
+        where cf.check_in_id = #{id} order by j.id
+    </select>
+    <select id="scheduled" resultType="long">
+        select project_id from care_task
+        where check_in_id = #{id} and scheduled_at &gt;= #{start} and scheduled_at &lt; #{end}
+    </select>
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        insert into care_task (check_in_id, elder_id, plan_id, plan_name, project_id, project_name,
+                               scheduled_at, due_at, shift_no, assignee_id)
+        values (#{checkInId}, #{elderId}, #{planId}, #{planName}, #{projectId}, #{projectName},
+                #{scheduledAt}, #{dueAt}, #{shiftNo}, #{assigneeId})
+    </insert>
+    <update id="stopTransfers">
+        update care_transfer set cancelled_at = #{now} where confirmed_at is null and cancelled_at is null
+          and task_id in (select id from care_task where check_in_id = #{id} and status = 0)
+    </update>
+    <update id="voidOpen">
+        update care_task set status = 3, pending_to_id = null, version = version + 1
+        where check_in_id = #{id} and status = 0
+    </update>
+
+    <!-- 负责报警的护理员是分工候选人。当前入住的班次必须由主管单独确认。 -->
+    <sql id="eligible">
+        u.status = '0' and u.del_flag = '0'
+        and exists (select 1 from sys_user_role ur join sys_role r on r.role_id = ur.role_id
+                    where ur.user_id = u.user_id and r.role_key = 'iot_nurse'
+                      and r.status = '0' and r.del_flag = '0')
+        and (select count(distinct m.perms)
+             from sys_user_role ur join sys_role r on r.role_id = ur.role_id
+             join sys_role_menu rm on rm.role_id = r.role_id join sys_menu m on m.menu_id = rm.menu_id
+             where ur.user_id = u.user_id and r.status = '0' and r.del_flag = '0' and m.status = '0'
+               and m.perms in ('nursing:care:list', 'nursing:care:execute')) = 2
+    </sql>
+    <select id="nurses" resultType="com.zzyl.nursing.care.mapper.CareTaskMapper$Nurse">
+        select u.user_id as id, u.nick_name as name,
+               exists (select 1 from nursing_elder a join check_in c on c.elder_id = a.elder_id
+                       where c.id = #{id} and a.nursing_id = u.user_id) as recommended
+        from sys_user u where <include refid="eligible"/> order by recommended desc, u.user_id
+    </select>
+    <select id="duties" resultType="com.zzyl.nursing.care.mapper.CareTaskMapper$Duty">
+        select d.shift_no as shiftNo, d.user_id as userId, d.operator_id as operatorId
+        from care_duty d join sys_user u on u.user_id = d.user_id
+        where d.check_in_id = #{id} and <include refid="eligible"/>
+    </select>
+    <insert id="saveDuty">
+        insert into care_duty (check_in_id, shift_no, user_id, operator_id, updated_at)
+        values (#{id}, #{shift}, #{user}, #{operator}, #{now})
+        on duplicate key update user_id = #{user}, operator_id = #{operator}, updated_at = #{now}
+    </insert>
+    <insert id="transfer">
+        insert into care_transfer (task_id, kind, from_user_id, to_user_id, operator_id, created_at, confirmed_at)
+        values (#{task}, #{kind}, #{from}, #{to}, #{operator}, #{now},
+                <choose><when test="kind == 1">null</when><otherwise>#{now}</otherwise></choose>)
+    </insert>
+
+    <select id="lockTaskStay" resultType="long">
+        select id from check_in where id = (select check_in_id from care_task where id = #{id}) for update
+    </select>
+    <select id="lockTask" resultType="com.zzyl.nursing.care.CareTask">
+        select id, check_in_id as checkInId, status, shift_no as shiftNo, assignee_id as assigneeId,
+               pending_to_id as pendingToId, scheduled_at as scheduledAt, version
+        from care_task where id = #{id} for update
+    </select>
+    <select id="lockNurse" resultType="long">
+        select u.user_id from sys_user u where u.user_id = #{user} and <include refid="eligible"/> for update
+    </select>
+    <update id="assign">
+        update care_task set assignee_id = #{nurse}, pending_to_id = null, version = version + 1
+        where id = #{task.id} and status = 0 and version = #{task.version}
+    </update>
+    <update id="cancelTransfer">
+        update care_transfer set cancelled_at = #{now}
+        where task_id = #{id} and confirmed_at is null and cancelled_at is null
+    </update>
+    <update id="execute">
+        update care_task set status = #{status}, pending_to_id = null, executor_id = #{user},
+               executed_at = #{now}, note = #{note}, version = version + 1
+        where id = #{task.id} and status = 0 and version = #{task.version} and assignee_id = #{user}
+    </update>
+    <insert id="exceptionReminder">
+        insert into care_reminder (task_id, kind, created_at) values (#{id}, 1, #{now})
+    </insert>
+    <!-- 到达时限即为超时，工作台无需等待下一轮调度写入提醒。 -->
+    <sql id="overdue">t.status = 0 and t.due_at &lt;= #{now}</sql>
+    <insert id="overdueReminders">
+        insert into care_reminder (task_id, kind, created_at)
+        select t.id, 2, #{now} from care_task t
+        left join care_reminder r on r.task_id = t.id and r.kind = 2
+        where t.check_in_id = #{id} and <include refid="overdue"/> and r.task_id is null
+    </insert>
+
+    <sql id="visible">
+        <if test="!manager">
+            and (t.assignee_id = #{user} or t.pending_to_id = #{user})
+            and exists (select 1 from sys_user u where u.user_id = #{user} and <include refid="eligible"/>)
+            and c.status = 0 and c.create_time &lt;= #{now} and #{now} between c.start_date and c.end_date
+            and exists (select 1 from elder e join bed b on b.id = e.bed_id and b.bed_status = 1
+                        join contract k on k.elder_id = e.id and k.status = 1
+                        where e.id = c.elder_id and e.status = 1 and e.bed_id = c.bed_id
+                          and k.check_in_id = c.id and #{now} between k.start_date and k.end_date)
+        </if>
+    </sql>
+    <select id="list" resultType="com.zzyl.nursing.care.CareTask">
+        select t.id, t.plan_name as planName, t.project_name as projectName,
+               c.elder_name as elderName, c.bed_number as bedNumber, t.scheduled_at as scheduledAt,
+               t.due_at as dueAt, t.shift_no as shiftNo, t.assignee_id as assigneeId,
+               a.nick_name as assigneeName, t.pending_to_id as pendingToId, p.nick_name as pendingName,
+               t.status, t.executed_at as executedAt, t.note, t.version,
+               case when t.assignee_id = #{user} then 1 else 0 end as mine,
+               case when t.pending_to_id = #{user} then 1 else 0 end as incoming,
+               case when <include refid="overdue"/> then 1 else 0 end as overdue
+        from care_task t join check_in c on c.id = t.check_in_id
+        left join sys_user a on a.user_id = t.assignee_id
+        left join sys_user p on p.user_id = t.pending_to_id
+        where 1 = 1 <include refid="visible"/>
+        <if test="query.day != null">and t.scheduled_at &gt;= #{query.start} and t.scheduled_at &lt; #{query.end}</if>
+        <if test="query.shift != null">and t.shift_no = #{query.shift}</if>
+        <if test="query.status != null">and t.status = #{query.status}</if>
+        <if test="query.elderName != null and query.elderName != ''">
+            and c.elder_name like concat('%', #{query.elderName}, '%')
+        </if>
+        <if test="query.assigneeName != null and query.assigneeName != ''">
+            and a.nick_name like concat('%', #{query.assigneeName}, '%')
+        </if>
+        <choose>
+            <when test="query.view == 'pending'">and t.status = 0</when>
+            <when test="query.view == 'incoming'">and t.pending_to_id = #{user} and t.status = 0</when>
+            <when test="query.view == 'unassigned'">and t.status = 0 and t.assignee_id is null</when>
+            <when test="query.view == 'mine'">and t.assignee_id = #{user}</when>
+            <when test="query.view == 'reminders'">
+                and ((<include refid="overdue"/>)
+                  or (t.status = 2 and exists (select 1 from care_reminder r where r.task_id = t.id and r.kind = 1)))
+            </when>
+        </choose>
+        order by case when t.status = 0 then 0 else 1 end, t.scheduled_at, t.id
+    </select>
+
+    <update id="pending">
+        update care_task set pending_to_id = #{user}, version = version + 1
+        where id = #{task.id} and status = 0 and version = #{task.version} and assignee_id = #{task.assigneeId}
+    </update>
+    <update id="confirmTransfer">
+        update care_transfer set confirmed_at = #{now}
+        where task_id = #{id} and kind = 1 and to_user_id = #{user}
+          and confirmed_at is null and cancelled_at is null
+    </update>
+    <select id="history" resultType="com.zzyl.nursing.care.mapper.CareTaskMapper$Transfer">
+        select h.id, h.kind, f.nick_name as fromName, a.nick_name as toName, o.nick_name as operatorName,
+               h.created_at as createdAt, h.confirmed_at as confirmedAt, h.cancelled_at as cancelledAt
+        from care_transfer h join care_task t on h.task_id = t.id join check_in c on c.id = t.check_in_id
+        left join sys_user f on f.user_id = h.from_user_id
+        left join sys_user a on a.user_id = h.to_user_id
+        left join sys_user o on o.user_id = h.operator_id
+        where t.id = #{id} <include refid="visible"/>
+        order by h.id desc
+    </select>
+</mapper>

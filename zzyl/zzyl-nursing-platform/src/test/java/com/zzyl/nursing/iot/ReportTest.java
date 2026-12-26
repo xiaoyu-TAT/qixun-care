@@ -110,4 +110,23 @@ class ReportTest
         query.setEndTime(query.getStartTime().minusMinutes(1));
         assertThrows(ServiceException.class, query::checkRange);
     }
+
+    @Test
+    void offlineHistoryIgnoresLiveReportsWithoutHidingSimilarDevices()
+    {
+        Device watch = new Device();
+        watch.setIotId("qx.demo.v1.band15");
+        watch.setProductKey("qx-demo-band");
+        watch.setBindingTime(LocalDateTime.of(2026, 3, 2, 1, 30));
+        when(devices.lockByIotId(anyString())).thenReturn(watch);
+        List<PropertyReading> values = List.of(new PropertyReading("watch_services", "HeartRate", "68",
+            watch.getBindingTime().plusMinutes(5)));
+        reports.accept(new DeviceReport(watch.getIotId(), watch.getProductKey(), values));
+        verifyNoInteractions(data, events);
+
+        watch.setIotId("qx.demo.v1.band15B");
+        reports.accept(new DeviceReport(watch.getIotId(), watch.getProductKey(), values));
+        verify(data).insertBatch(watch, values);
+        verify(events).publishEvent(any(ReportStored.class));
+    }
 }

@@ -51,4 +51,10 @@ public class AlertRule
     private String updateBy;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
+
+    // 演示规则针对全部手表，批次来自数据库创建标记。
+    public boolean isOfflineSample()
+    {
+        return Device.SAMPLE_PRODUCT.equals(productKey) && "qx.demo.v1".equals(createBy);
+    }
 }

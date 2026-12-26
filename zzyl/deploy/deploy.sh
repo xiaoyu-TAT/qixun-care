@@ -2,19 +2,23 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export ZZYL_RELEASE="${ZZYL_RELEASE:-local}"
-env_file="${ZZYL_ENV_FILE:-}"
-if [[ -z $env_file ]]; then
-  env_file=.env
-  if [[ -f .local/deploy.env ]]; then env_file=.local/deploy.env; fi
-fi
+env_file="${ZZYL_ENV_FILE:-$PWD/.local/deploy.env}"
 frontend="$PWD/../zzyl-vue3"
 jar_path="$PWD/zzyl-admin/target/zzyl-admin.jar"
 
 fail() { echo "$*" >&2; exit 1; }
 
+local_docker() {
+  env -i "PATH=$PATH" "HOME=$HOME" docker "$@"
+}
+
 compose() {
-  [[ -f $env_file ]] || fail '请先从 zzyl/ 运行 ./bin/init-env.sh 或指定 ZZYL_ENV_FILE。'
-  docker compose --project-name zzyl-deploy --env-file "$env_file" \
+  [[ $env_file == /* && -f $env_file && -s $env_file && ! $env_file -ef .env ]] ||
+    fail '请指定独立部署配置的绝对路径 ZZYL_ENV_FILE，或检查 .local/deploy.env。'
+  # 只传入部署所需的环境变量，避免开发终端已导出的密码覆盖独立配置。
+  local -a allowed=("PATH=$PATH" "HOME=$HOME" "ZZYL_RELEASE=$ZZYL_RELEASE")
+  if [[ -n ${ZZYL_WEB_PORT:-} ]]; then allowed+=("ZZYL_WEB_PORT=$ZZYL_WEB_PORT"); fi
+  env -i "${allowed[@]}" docker compose --project-name zzyl-deploy --env-file "$env_file" \
     -f compose.yaml -f deploy/compose.yaml "$@"
 }
 
@@ -33,17 +37,25 @@ build() {
 
 images() {
   check_artifacts
+  local revision="${ZZYL_SHA:-local}" existing service
+  [[ $ZZYL_RELEASE =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]] || fail '请检查镜像版本号。'
+  if [[ $ZZYL_RELEASE != local ]]; then
+    for service in api web; do
+      existing=$(local_docker image ls --quiet --filter "reference=zzyl-$service:$ZZYL_RELEASE")
+      [[ -z $existing ]] || fail '镜像标签已存在，请使用新构建号。'
+    done
+  fi
   # 通过文件清单限制构建上下文，不发送工作区、配置或运行数据。
   tar -cf - -C "$PWD/deploy" api.Dockerfile -C "$(dirname "$jar_path")" zzyl-admin.jar |
-    docker build -f api.Dockerfile -t "zzyl-api:$ZZYL_RELEASE" -
+    local_docker build --label "org.opencontainers.image.revision=$revision" -f api.Dockerfile -t "zzyl-api:$ZZYL_RELEASE" -
   tar -cf - -C "$PWD/deploy" web.Dockerfile zzyl-vue.conf -C "$frontend" dist |
-    docker build -f web.Dockerfile -t "zzyl-web:$ZZYL_RELEASE" -
+    local_docker build --label "org.opencontainers.image.revision=$revision" -f web.Dockerfile -t "zzyl-web:$ZZYL_RELEASE" -
 }
 
 verify() {
-  local address page captcha rooms
+  local address page captcha rooms socket_status
   address=$(compose port web 80)
-  [[ $address == 127.0.0.1:* ]] || fail '未找到本机 Nginx 端口。'
+  [[ $address =~ ^127\.0\.0\.1:[0-9]{1,5}$ ]] || fail '未找到本机 Nginx 端口。'
   page=$(curl --noproxy '*' -fsS --max-time 10 "http://$address/login")
   [[ $page == *'id="app"'* ]] || fail '前端路由检查失败。'
   captcha=$(curl --noproxy '*' -fsS --max-time 15 "http://$address/prod-api/captchaImage")
@@ -57,23 +69,87 @@ verify() {
     node -e 'const r = require("fs").readFileSync(0, "utf8").split("\n")
       if (r.pop() !== "401" || JSON.parse(r.join("\n")).code !== 401) process.exit(1)' ||
     fail '小程序预约接口应要求登录。'
-  echo "已验证管理端、验证码、小程序房型和预约鉴权：http://$address/login"
+  # 无凭证的握手应被报警通道拒绝，避免把错误的前端兜底页当成正常响应。
+  socket_status=$(curl --http1.1 --noproxy '*' -sS -o /dev/null -w '%{http_code}' --max-time 10 \
+    -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
+    -H "Sec-WebSocket-Key: $(openssl rand -base64 16)" -H "Origin: http://$address" \
+    "http://$address/prod-api/ws/alerts")
+  [[ $socket_status == 403 ]] || fail '报警通道未按预期拒绝无凭证连接，请检查代理和鉴权。'
+  echo '已验证管理端、验证码、小程序房型、预约鉴权和报警通道的匿名访问限制。'
 }
 
-up() {
+infra() {
   compose config --quiet
-  compose up -d --wait --wait-timeout 240
+  compose up -d --no-recreate --wait --wait-timeout 240 mysql redis
+}
+
+preflight() {
+  local mysql redis
+  mysql=$(compose ps -q mysql 2>/dev/null) || fail '无法定位 MySQL，请检查独立部署配置和服务状态。'
+  redis=$(compose ps -q redis 2>/dev/null) || fail '无法定位 Redis，请检查独立部署配置和服务状态。'
+  # 已有容器保留旧配置。只在管道中读取候选 API 的实际连接参数。
+  compose config --format json 2>/dev/null |
+    env -i "PATH=$PATH" "HOME=$HOME" python3 -B deploy/preflight.py "$mysql" "$redis"
+}
+
+check_image_ids() {
+  local service expected actual container
+  if [[ -z ${ZZYL_API_ID:-} && -z ${ZZYL_WEB_ID:-} ]]; then return; fi
+  for service in api web; do
+    if [[ $service == api ]]; then expected="${ZZYL_API_ID:-}"; else expected="${ZZYL_WEB_ID:-}"; fi
+    [[ $expected =~ ^sha256:[0-9a-f]{64}$ ]] || fail "缺少 $service 完整镜像 ID，请重新审批。"
+    if [[ $1 == running ]]; then
+      container=$(compose ps -q "$service")
+      actual=$(local_docker container inspect --format '{{.Image}}' "$container")
+    else
+      actual=$(local_docker image inspect --format '{{.Id}}' "zzyl-$service:$ZZYL_RELEASE")
+    fi
+    [[ $actual == "$expected" ]] || fail "$service 镜像与审批记录不一致，请检查版本。"
+  done
+}
+
+snapshot() {
+  local service container
+  for service in api web; do
+    # 包括已停止的容器，避免把停机或未完成的切换误判为首次部署。
+    container=$(compose ps -a -q "$service" 2>/dev/null) || fail '无法读取部署项目中的应用状态。'
+    if [[ -z $container ]]; then
+      echo "$service missing"
+      continue
+    fi
+    [[ $container =~ ^[0-9a-f]{12,64}$ ]] || fail "无法确定唯一的 $service 容器，请核对部署项目。"
+    printf '%s ' "$service"
+    local_docker container inspect --format \
+      '{{.Id}} {{.Image}} {{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' \
+      "$container" || fail "无法读取 $service 容器，请重新核对。"
+  done
+}
+
+activate() {
+  preflight
+  check_image_ids tagged
+  if [[ -n ${ZZYL_API_ID:-} || -n ${ZZYL_WEB_ID:-} ]]; then
+    local actual
+    actual=$(snapshot)
+    [[ -n ${ZZYL_ORIGIN:-} && $actual == "$ZZYL_ORIGIN" ]] || fail '在役容器与审批起点不一致，请重新审批。'
+  fi
+  compose up -d --no-deps --no-build --pull never --wait --wait-timeout 240 api web
+  check_image_ids running
   verify
 }
 
 case ${1:-all} in
-  all)     compose config --quiet; build; images; up ;;
+  all)     compose config --quiet; build; images; infra; activate ;;
   build)   build ;;
   images)  images ;;
-  up)      up ;;
+  infra)   infra ;;
+  preflight) preflight ;;
+  snapshot) snapshot ;;
+  activate) activate ;;
+  up)      infra; activate ;;
   verify)  verify ;;
   status)  compose ps -a ;;
   stop)    compose stop ;;
   config)  compose config --quiet ;;
-  *)       fail '用法：./deploy/deploy.sh [all|build|images|up|verify|status|stop|config]' ;;
+  *)       fail '用法：./deploy/deploy.sh [all|build|images|infra|preflight|snapshot|activate|up|verify|status|stop|config]' ;;
 esac

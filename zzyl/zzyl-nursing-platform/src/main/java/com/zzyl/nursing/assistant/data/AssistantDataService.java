@@ -3,7 +3,7 @@ package com.zzyl.nursing.assistant.data;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
-import java.util.HashMap;
+import com.zzyl.nursing.assistant.AssistantPrivacy;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -43,7 +43,7 @@ public class AssistantDataService
         {
             message = "当天预约较多，仅显示按时间排序的前" + VISIT_LIMIT + "条。";
         }
-        return R.ok(Map.of("date", day.toString(), "items", more ? rows.subList(0, VISIT_LIMIT) : rows,
+        return R.ok(Map.of("date", day.toString(), "items", AssistantPrivacy.take(rows, VISIT_LIMIT),
             "hasMore", more), message);
     }
 
@@ -68,7 +68,7 @@ public class AssistantDataService
         if (matches.size() > 1)
         {
             boolean more = matches.size() > CANDIDATE_LIMIT;
-            List<?> candidates = more ? matches.subList(0, CANDIDATE_LIMIT) : matches;
+            List<?> candidates = AssistantPrivacy.take(matches, CANDIDATE_LIMIT);
             String message = more ? "同名老人较多，仅列出前" + CANDIDATE_LIMIT + "位。" : "有多位同名老人。";
             return R.ok(Map.of("candidates", candidates, "hasMore", more), message + "请提供老人ID后再查询。");
         }
@@ -77,15 +77,18 @@ public class AssistantDataService
         if (!health)
         {
             Map<String, Object> data = mapper.basic(residentId, LocalDate.now(LOCAL_ZONE));
-            return data == null ? R.ok(Map.of(), "未找到入住信息，请核对老人ID。") : R.ok(data);
+            return data == null ? R.ok(Map.of(), "未找到入住信息，请核对老人ID。") : R.ok(AssistantPrivacy.mask(data));
         }
         Map<String, Object> report = mapper.health(residentId);
         if (report == null)
         {
             return R.ok(Map.of(), "暂无匹配的健康评估，请向护理负责人核实。");
         }
-        Map<String, Object> result = new HashMap<>(report);
-        result.put("summary", brief((String) report.get("summary")));
+        Map<String, Object> result = AssistantPrivacy.mask(report);
+        String summary = (String) report.get("summary");
+        if (summary != null && report.get("name") instanceof String)
+            summary = summary.replace((String) report.get("name"), (String) result.get("name"));
+        result.put("summary", brief(summary));
         return R.ok(result);
     }
 

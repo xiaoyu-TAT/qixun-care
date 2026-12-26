@@ -11,6 +11,7 @@ public class AlertChange
     public static final int CREATED = 1;
     public static final int RESOLVED = 2;
     public static final int CLAIMED = 3;
+    public static final int ESCALATED = 4;
 
     private final AlertRecord record;
     private final List<Long> recipients;

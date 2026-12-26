@@ -1,1 +1,18 @@
-<view class="pageCon cancelBox data-v-97264757"><nav-bar wx:if="{{a}}" class="data-v-97264757" u-i="97264757-0" bind:__l="__l" u-p="{{a}}"></nav-bar><view class="data-v-97264757" style="{{'padding-top:' + f}}"><view class="radioList data-v-97264757"><radio-group class="data-v-97264757" bindchange="{{c}}"><label wx:for="{{b}}" wx:for-item="item" wx:key="c" class="uni-list-cell uni-list-cell-pd data-v-97264757"><view class="data-v-97264757">{{item.a}}</view><view class="data-v-97264757"><radio class="data-v-97264757" color="#FE6A3D" value="{{item.b}}"/></view></label></radio-group></view><view class="footBtn data-v-97264757"><view class="{{['bt', 'data-v-97264757', d]}}" bindtap="{{e}}">提交</view></view></view></view>
+<view class="pageCon data-v-97264757">
+  <nav-bar wx:if="{{a}}" u-i="97264757-0" bind:__l="__l" u-p="{{a}}" />
+  <view class="qx-records" style="{{'padding-top:' + top}}">
+    <view wx:if="{{order}}" class="qx-panel">
+      <view class="qx-title">{{order.projectName}}</view>
+      <view class="qx-row"><text>订单编号</text><text>#{{order.id}}</text></view>
+      <view class="qx-row"><text>服务家人</text><text>{{order.elderName}}</text></view>
+      <view class="qx-row"><text>期望时间</text><text>{{order.serviceTime}}</text></view>
+      <block wx:if="{{order.status === 0}}">
+        <view class="qx-hint">取消后护理站将不再安排本次服务。如仍有需要，请重新下单。</view>
+        <view class="{{['qx-action', saving ? 'busy' : '']}}" bindtap="{{submit}}">{{saving ? '正在取消…' : '确认取消本次服务'}}</view>
+      </block>
+      <view wx:else class="qx-note">该订单{{order.state}}，无法取消。请返回核对详情。</view>
+    </view>
+    <view wx:elif="{{loading}}" class="qx-end">正在核对订单…</view>
+    <view wx:else class="qx-end" bindtap="{{retry}}">无法核对订单，点此重试或返回我的订单。</view>
+  </view>
+</view>

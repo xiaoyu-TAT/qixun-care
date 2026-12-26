@@ -3,9 +3,17 @@ import { ElNotification , ElMessageBox, ElMessage, ElLoading } from 'element-plu
 import { getToken } from '@/utils/auth'
 import errorCode from '@/utils/errorCode'
 import { tansParams, blobValidate } from '@/utils/ruoyi'
-import cache from '@/plugins/cache'
+import { createSubmissionGuard } from './submission'
 import { saveAs } from 'file-saver'
 import useUserStore from '@/store/modules/user'
+
+const repeated = createSubmissionGuard()
+// 清理旧版残留的表单缓存，禁用存储时仍可正常提交。
+try {
+  sessionStorage.removeItem('sessionObj')
+} catch {
+  // 当前窗口未开放会话存储。
+}
 
 let downloadLoadingInstance
 // 是否显示重新登录
@@ -37,39 +45,10 @@ service.interceptors.request.use(config => {
     config.url = url
   }
   if (!isRepeatSubmit && (config.method === 'post' || config.method === 'put')) {
-    const requestObj = {
-      url: config.url,
-      data: typeof config.data === 'object' ? JSON.stringify(config.data) : config.data,
-      time: new Date().getTime()
-    }
-    const requestSize = Object.keys(JSON.stringify(requestObj)).length // 请求数据大小
-    const limitSize = 5 * 1024 * 1024 // 限制存放数据5M
-    if (requestSize >= limitSize) {
-      console.warn(`[${config.url}]: ` + '请求数据大小超出允许的5M限制，无法进行防重复提交验证。')
-      return config
-    }
-    const sessionObj = cache.session.getJSON('sessionObj')
-    if (sessionObj === undefined || sessionObj === null || sessionObj === '') {
-      cache.session.setJSON('sessionObj', requestObj)
-    } else {
-      const s_url = sessionObj.url                // 请求地址
-      const s_data = sessionObj.data              // 请求数据
-      const s_time = sessionObj.time              // 请求时间
-      const interval = 1000                       // 间隔时间(ms)，小于此时间视为重复提交
-      if (s_data === requestObj.data && requestObj.time - s_time < interval && s_url === requestObj.url) {
-        const message = '数据正在处理，请勿重复提交'
-        console.warn(`[${s_url}]: ` + message)
-        return Promise.reject(new Error(message))
-      } else {
-        cache.session.setJSON('sessionObj', requestObj)
-      }
-    }
+    if (repeated(config)) return Promise.reject(new Error('数据正在处理，请勿重复提交'))
   }
   return config
-}, error => {
-    console.log(error)
-    Promise.reject(error)
-})
+}, error => Promise.reject(error))
 
 // 响应拦截器
 service.interceptors.response.use(res => {
@@ -108,14 +87,17 @@ service.interceptors.response.use(res => {
     }
   },
   error => {
-    console.log('err' + error)
-    let { message } = error
-    if (message == "Network Error") {
-      message = "后端接口连接异常"
-    } else if (message.includes("timeout")) {
-      message = "系统接口请求超时"
-    } else if (message.includes("Request failed with status code")) {
-      message = "系统接口" + message.substr(message.length - 3) + "异常"
+    let message = '服务暂时不可用，请稍后重试。若问题持续，请联系管理员。'
+    if (error.message === '数据正在处理，请勿重复提交') {
+      message = error.message
+    } else if (error.message === 'Network Error') {
+      message = '网络连接异常，请检查网络后重试。'
+    } else if (error.message?.includes('timeout')) {
+      message = '请求超时，请刷新并核对处理结果后再试。'
+    } else if (error.response?.status === 401) {
+      message = '登录已过期，请重新登录。'
+    } else if (error.response?.status === 403) {
+      message = '没有执行该操作的权限，请联系管理员授权。'
     }
     ElMessage({ message: message, type: 'error', duration: 5 * 1000 })
     return Promise.reject(error)
@@ -142,8 +124,7 @@ export function download(url, params, filename, config) {
       ElMessage.error(errMsg)
     }
     downloadLoadingInstance.close()
-  }).catch((r) => {
-    console.error(r)
+  }).catch(() => {
     ElMessage.error('下载文件出现错误，请联系管理员！')
     downloadLoadingInstance.close()
   })

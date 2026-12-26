@@ -368,4 +368,21 @@ class AlertEngineTest
     {
         return sent.stream().map(AlertRecord::getPeriodAt).collect(Collectors.toList());
     }
+
+    @Test
+    void offlineExampleRuleCannotMonitorRealBandsEvenWhenEnabledInStorage()
+    {
+        rule.setDuration(1);
+        rule.setProductKey("qx-demo-band");
+        rule.setCreateBy("qx.demo.v1");
+        AlertRecord source = add(0, "80");
+        source.setProductKey(rule.getProductKey());
+        scan(0);
+        assertTrue(sent.isEmpty());
+        verify(alerts, never()).sources(any(), any());
+
+        rule.setCreateBy("staff");
+        scan(1);
+        assertEquals(1, sent.size());
+    }
 }

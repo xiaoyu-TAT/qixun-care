@@ -1,20 +1,27 @@
 package com.zzyl.nursing;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.pagehelper.PageHelper;
 import com.zzyl.common.core.domain.entity.SysUser;
 import com.zzyl.common.core.domain.model.LoginUser;
 import com.zzyl.common.exception.ServiceException;
 import com.zzyl.framework.web.service.PermissionService;
 import com.zzyl.nursing.iot.AlertController;
+import com.zzyl.nursing.iot.AlertDeliveryController;
+import com.zzyl.nursing.iot.AlertDeliveryService;
+import com.zzyl.nursing.iot.AlertResponseController;
+import com.zzyl.nursing.iot.AlertResponseService;
 import com.zzyl.nursing.iot.AlertService;
 import com.zzyl.nursing.iot.IotExceptionHandler;
 import com.zzyl.nursing.iot.mapper.AlertMapper;
 import com.zzyl.nursing.iot.mapper.AlertRuleMapper;
 import com.zzyl.nursing.iot.mapper.SmartBedMapper;
 import java.sql.Timestamp;
+import java.util.ArrayList;
 import java.util.Set;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
@@ -54,7 +61,8 @@ class AlertClaimTest
     @TestConfiguration
     @EnableMethodSecurity
     @EnableTransactionManagement
-    @Import({ PermissionService.class, AlertController.class, AlertService.class })
+    @Import({ PermissionService.class, AlertController.class, AlertService.class, AlertResponseController.class,
+              AlertDeliveryController.class })
     @MockBean(AlertRuleMapper.class)
     static class Config
     {
@@ -96,6 +104,10 @@ class AlertClaimTest
     private static final String OTHER_OWNER = "该报警已由其他员工接单，请返回列表查看进度。";
     private static final String COMPLETED = "报警已完成，请刷新列表查看结果。";
     @Autowired private AlertController controller;
+    @Autowired private AlertResponseController responseController;
+    @MockBean private AlertResponseService response;
+    @Autowired private AlertDeliveryController deliveryController;
+    @MockBean private AlertDeliveryService delivery;
     @Autowired private AlertService service;
     @Autowired private DataSourceTransactionManager transactions;
     @Autowired private SqlSessionTemplate sql;
@@ -105,7 +117,8 @@ class AlertClaimTest
     @BeforeEach
     void setup()
     {
-        mvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new IotExceptionHandler())
+        mvc = MockMvcBuilders.standaloneSetup(controller, responseController, deliveryController)
+            .setControllerAdvice(new IotExceptionHandler())
             .defaultRequest(get("/").accept("application/json")).build();
         db = new JdbcTemplate(transactions.getDataSource());
         db.execute("create table if not exists alert_data(id bigint primary key, status int, claimed_by bigint, "
@@ -155,6 +168,51 @@ class AlertClaimTest
         Class<?> expected = NO_PERMISSION.equals(message) ? AccessDeniedException.class : ServiceException.class;
         assertEquals(expected, failure.getClass());
         assertEquals(before, db.queryForList(snapshot));
+    }
+
+    @Test
+    void manualRetryRequiresSeparatePermissionAndUsesLoggedInIdentity() throws Exception
+    {
+        String retry = "nursing:alertData:retry";
+        for (String permission : new String[]{ LIST, retry })
+        {
+            login(7, permission);
+            mvc.perform(get("/alert-data/notices/failed")).andExpect(jsonPath("$.code").value(403));
+            write("/alert-data/notices/25/retry", "", 403);
+        }
+        org.mockito.Mockito.verifyNoInteractions(delivery);
+        login(7, LIST, retry);
+        mvc.perform(get("/alert-data/notices/failed").param("user", "9")).andExpect(jsonPath("$.code").value(200));
+        org.mockito.Mockito.verify(delivery).failed(7L);
+        write("/alert-data/notices/25/retry", "{\"user\":9}", 200);
+        org.mockito.Mockito.verify(delivery).retry(7L, 25L);
+    }
+
+    @Test
+    void onlyTheAuthenticatedInboxCanAcknowledgeValidNoticeIds() throws Exception
+    {
+        String path = "/alert-data/notices/ack";
+        login(8, HANDLE);
+        write(path, "{\"ids\":[1]}", 403);
+        mvc.perform(get("/alert-data/notices")).andExpect(jsonPath("$.code").value(403));
+        login(7, LIST);
+        write(path, "{\"ids\":[-1]}", 500);
+        write(path, "{\"ids\":[]}", 500);
+        org.mockito.Mockito.verifyNoInteractions(delivery);
+        write(path, "{\"user\":8,\"ids\":[1,2]}", 200);
+        org.mockito.Mockito.verify(delivery).acknowledge(7L, java.util.List.of(1L, 2L));
+    }
+
+    @Test
+    void responseStatsRequireListPermissionAndIgnoreClientIdentity() throws Exception
+    {
+        login(8, HANDLE);
+        mvc.perform(get("/alert-data/response")).andExpect(jsonPath("$.code").value(403));
+        org.mockito.Mockito.verifyNoInteractions(response);
+        login(7, LIST);
+        mvc.perform(get("/alert-data/response").param("user", "8").param("days", "30"))
+            .andExpect(jsonPath("$.code").value(200));
+        org.mockito.Mockito.verify(response).summary(7L, 30);
     }
 
     @Test
@@ -222,17 +280,27 @@ class AlertClaimTest
     @Test
     void concurrentRecipientsHaveExactlyOneWinner() throws Exception
     {
-        var pool = Executors.newFixedThreadPool(2);
-        var start = new CyclicBarrier(2);
+        for (long id = 9; id <= 14; id++) db.update("insert into alert_recipient values (43,?)", id);
+        var pool = Executors.newFixedThreadPool(8);
+        var start = new CyclicBarrier(8);
         var started = db.queryForObject("select now()", Timestamp.class);
-        long winner;
+        long winner = 0;
         try
         {
-            var first = pool.submit(() -> compete(start, 7L));
-            var second = pool.submit(() -> compete(start, 8L));
-            long a = first.get(10, TimeUnit.SECONDS), b = second.get(10, TimeUnit.SECONDS);
-            assertTrue((a == 7 && b == 0) || (a == 0 && b == 8));
-            winner = a == 0 ? b : a;
+            var attempts = new ArrayList<Future<Long>>();
+            for (long id = 7; id <= 14; id++)
+            {
+                long user = id;
+                attempts.add(pool.submit(() -> compete(start, user)));
+            }
+            for (var attempt : attempts)
+            {
+                long claimed = attempt.get(10, TimeUnit.SECONDS);
+                if (claimed == 0) continue;
+                assertEquals(0, winner, "同一报警只能有一位接单人");
+                winner = claimed;
+            }
+            assertTrue(winner >= 7 && winner <= 14);
         }
         finally
         {
@@ -294,9 +362,46 @@ class AlertClaimTest
     }
 
     @Test
+    void twoTabsCannotOverwriteEachOthersCompletion() throws Exception
+    {
+        service.claim(43L, 7L);
+        var pool = Executors.newFixedThreadPool(2);
+        var start = new CyclicBarrier(2);
+        try
+        {
+            var attempts = new ArrayList<Future<String>>();
+            for (String result : new String[]{"已核实一", "已核实二"})
+            {
+                attempts.add(pool.submit(() -> {
+                    start.await(5, TimeUnit.SECONDS);
+                    try
+                    {
+                        service.resolve(43L, 7L, "员工7", result);
+                        return result;
+                    }
+                    catch (ServiceException conflict)
+                    {
+                        assertTrue(Set.of(COMPLETED, "报警状态已变化，请刷新列表查看。").contains(conflict.getMessage()));
+                        return null;
+                    }
+                }));
+            }
+            String a = attempts.get(0).get(10, TimeUnit.SECONDS);
+            String b = attempts.get(1).get(10, TimeUnit.SECONDS);
+            assertNotEquals(a == null, b == null);
+            assertEquals(a == null ? b : a, db.queryForObject(
+                "select processing_result from alert_data where id=43 and status=1 and processor_id=7", String.class));
+        }
+        finally
+        {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
     void deviceAlertRollsBackAndRemainsHighlightedUntilCompletion()
     {
-        db.execute("create table device(id bigint, binding_version int, device_name varchar, iot_id varchar, "
+        db.execute("create table device(id bigint, binding_version int, managed int default 1, device_name varchar, iot_id varchar, "
             + "product_key varchar, product_name varchar, location_type int, physical_location_type int, "
             + "binding_location bigint, bound_floor bigint, bound_bed bigint, bound_elder bigint)");
         db.execute("create table check_in(id bigint, status int, bed_id bigint, elder_id bigint, "
@@ -319,5 +424,14 @@ class AlertClaimTest
         assertTrue(beds.floorSensors().get(0).isAlerting());
         service.resolve(42L, 7L, "员工7", "已检查");
         assertFalse(beds.floorSensors().get(0).isAlerting());
+
+        // 报警完成后样例仍需标明，避免将历史记录误看成实时数据。
+        ObjectMapper json = new ObjectMapper();
+        db.update("update device set product_key='qx-demo-band', iot_id='qx.demo.v1.band9', managed=0");
+        var sample = json.valueToTree(beds.floorSensors().get(0));
+        assertTrue(sample.path("offlineSample").asBoolean());
+        assertFalse(sample.has("managed"));
+        db.update("update device set managed=1");
+        assertFalse(json.valueToTree(beds.floorSensors().get(0)).path("offlineSample").asBoolean());
     }
 }

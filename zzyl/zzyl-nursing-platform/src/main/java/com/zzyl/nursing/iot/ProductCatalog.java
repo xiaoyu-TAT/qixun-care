@@ -54,6 +54,8 @@ public class ProductCatalog
 
     public Product require(String key)
     {
+        if (Device.SAMPLE_PRODUCT.equals(key))
+            throw new ServiceException("离线样例仅供查看，请选择云端产品。");
         return list().stream().filter(p -> p.getProductId().equals(key)).findFirst()
             .orElseThrow(() -> new ServiceException("未找到所属产品，请先同步产品再选择。"));
     }

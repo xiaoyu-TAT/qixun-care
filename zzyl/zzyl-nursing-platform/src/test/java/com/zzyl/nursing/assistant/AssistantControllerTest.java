@@ -204,6 +204,19 @@ class AssistantControllerTest
     }
 
     @Test
+    void contactDetailsAndDocumentNumbersStayOutOfDify() throws Exception
+    {
+        for (String input : List.of("电话 １３０-００００-００００", "体检号对应邮箱 demo@example.invalid",
+                "身份证 " + "000000" + "19500101" + "000X", "明细 https://example.invalid/report"))
+        {
+            String result = chat("{\"query\":\"" + input + "\"}");
+            assertTrue(result.contains("请移除"));
+            assertFalse(result.contains(input));
+        }
+        assertTrue(calls.isEmpty());
+    }
+
+    @Test
     void reportsTruncatedAndFailedStreamsWithoutUpstreamDetails() throws Exception
     {
         for (String value : List.of("data: {\"event\":\"error\",\"message\":\"内部异常\"}\n\n",

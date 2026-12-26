@@ -1,7 +1,5 @@
 "use strict";
 const common_vendor = require("../../../../common/vendor.js");
-const utils_index = require("../../../../utils/index.js");
-const utils_commonData = require("../../../../utils/commonData.js");
 if (!Array) {
   const _easycom_uni_load_more2 = common_vendor.resolveComponent("uni-load-more");
   _easycom_uni_load_more2();
@@ -14,6 +12,7 @@ const EmptyPage = () => "../../../../components/EmptyPage/index.js";
 const _sfc_main = {
   __name: "list",
   props: {
+    activeIndex: Number,
     itemData: {
       type: Array,
       default: () => []
@@ -29,9 +28,8 @@ const _sfc_main = {
   },
   emits: ["setTabIndex", "handleCancel", "onReachBottom"],
   setup(__props, { emit }) {
-    const activeIndex = common_vendor.ref(0);
     const scrollinto = common_vendor.ref("tab0");
-    const emptyInfo = common_vendor.ref("未找到相关任务");
+    const emptyInfo = common_vendor.ref("暂无符合条件的预约");
     const contentText = common_vendor.ref({
       // 加载状态说明
       contentdown: "上拉加载更多",
@@ -46,71 +44,36 @@ const _sfc_main = {
         }
       });
     });
-    common_vendor.onShow(() => {
-      activeIndex.value = 0;
-    });
-    const changeTab = (index2) => {
-      if (activeIndex.value === index2) {
-        return;
-      }
-      activeIndex.value = index2;
-      emit("setTabIndex", index2);
+    const changeTab = index => {
+      if (__props.activeIndex !== index) emit("setTabIndex", index);
     };
-    function scrolltoupperHandle() {
-      emit("setTabIndex", index);
-    }
-    const handleCancel = (id) => {
-      emit("handleCancel", id);
-    };
-    common_vendor.onReachBottom(() => {
-      emit("onReachBottom");
-    });
+    const scrolltoupperHandle = () => emit("onReachBottom");
     return (_ctx, _cache) => {
       return common_vendor.e({
-        a: common_vendor.f(common_vendor.unref(utils_commonData.listTabData), (item, index2, i0) => {
+        a: common_vendor.f(["全部", "待到访"], (item, index2, i0) => {
           return {
-            a: common_vendor.t(item.label),
+            a: common_vendor.t(item),
             b: index2,
-            c: common_vendor.n(activeIndex.value === index2 ? "active" : ""),
+            c: common_vendor.n(__props.activeIndex === index2 ? "active" : ""),
             d: common_vendor.o(($event) => changeTab(index2), index2)
           };
         }),
-        b: common_vendor.n(activeIndex.value === 1 ? "active" : ""),
+        b: common_vendor.n(__props.activeIndex === 1 ? "active" : ""),
         c: scrollinto.value,
-        d: common_vendor.f(__props.itemData, (item, index2, i0) => {
-          return common_vendor.e({
-            a: common_vendor.t(common_vendor.unref(utils_index.getNow)(item.time)),
-            b: common_vendor.t(item.type === 0 ? "参观预约" : "探访预约"),
-            c: common_vendor.n(item.type === 0 ? "tagApp" : "tagLook"),
-            d: common_vendor.t(item.mobile),
-            e: common_vendor.t(common_vendor.unref(utils_index.getTime)(item.time)),
-            f: item.status === 0
-          }, item.status === 0 ? {} : {}, {
-            g: item.status === 1
-          }, item.status === 1 ? {} : {}, {
-            h: item.status === 2
-          }, item.status === 2 ? {} : {}, {
-            i: item.status === 3
-          }, item.status === 3 ? {} : {}, {
-            j: item.name.length <= 8 || item.visitor.length <= 8
-          }, item.name.length <= 8 || item.visitor.length <= 8 ? common_vendor.e({
-            k: common_vendor.t(item.name),
-            l: common_vendor.t(item.visitor),
-            m: item.status === 0
-          }, item.status === 0 ? {
-            n: common_vendor.o(($event) => handleCancel(item.id), index2)
-          } : {}) : {}, {
-            o: item.name.length > 8 && item.visitor.length > 8
-          }, item.name.length > 8 && item.visitor.length > 8 ? {
-            p: common_vendor.t(item.name)
-          } : {}, {
-            q: item.name.length > 8 && item.visitor.length > 8
-          }, item.name.length > 8 && item.visitor.length > 8 ? {
-            r: common_vendor.t(item.visitor)
-          } : {}, {
-            s: index2
-          });
-        }),
+        d: common_vendor.f(__props.itemData, item => ({
+          a: item.time.slice(0, 10).replace(/-/g, "."),
+          b: item.type === 0 ? "参观预约" : "探访预约",
+          c: item.type === 0 ? "tagApp" : "tagLook",
+          d: item.mobile,
+          e: item.time.slice(11, 16),
+          f: item.status === 0,
+          status: ["待到访", "已完成", "已取消", "已过期"][item.status],
+          k: item.name,
+          l: item.visitor,
+          m: item.cancellable,
+          n: common_vendor.o(() => emit("handleCancel", item.id), item.id),
+          s: item.id
+        })),
         e: __props.itemData.length > 6
       }, __props.itemData.length > 6 ? {
         f: common_vendor.p({

@@ -25,16 +25,31 @@ final class DifyReply
 
     static void stream(InputStream input, OutputStream output) throws IOException
     {
+        read(input, output, null);
+    }
+
+    static String brief(InputStream input) throws IOException
+    {
+        var answer = new StringBuilder();
+        read(input, null, answer);
+        return answer.toString().strip();
+    }
+
+    private static void read(InputStream input, OutputStream output, StringBuilder answer) throws IOException
+    {
         BufferedReader reader = new BufferedReader(new InputStreamReader(input, UTF_8));
         DifyReply reply = new DifyReply();
         String conversationId = "";
         String messageId = "";
         boolean sentIdentity = false;
+        int received = 0;
         String line;
         while ((line = reader.readLine()) != null)
         {
+            if (answer != null && (received += line.length()) > 131072) throw DifyClient.unavailable();
             if (!line.startsWith("data:")) continue;
             JsonNode item = JSON.readTree(line.substring(5));
+            if (item == null) throw DifyClient.unavailable();
             String event = item.path("event").asText();
             if (reply.taskId == null) reply.taskId = item.path("task_id").textValue();
             if (conversationId.isEmpty()) conversationId = item.path("conversation_id").asText("");
@@ -43,6 +58,12 @@ final class DifyReply
             {
                 String text = reply.accept(item.path("answer").asText(""));
                 if (text.isEmpty()) continue;
+                if (answer != null)
+                {
+                    if (answer.length() + text.length() > 1024) throw DifyClient.unavailable();
+                    answer.append(text);
+                    continue;
+                }
                 // 首段正文带上会话编号，中途停止后仍能在同一会话追问。
                 if (!sentIdentity && !conversationId.isEmpty())
                 {
@@ -58,6 +79,12 @@ final class DifyReply
             else if ("message_end".equals(event))
             {
                 String tail = reply.tail();
+                if (answer != null)
+                {
+                    if (answer.length() + tail.length() > 1024) throw DifyClient.unavailable();
+                    answer.append(tail);
+                    return;
+                }
                 if (!tail.isEmpty()) reply.forward(output, Map.of("event", "delta", "answer", tail));
                 reply.forward(output, Map.of("event", "end", "conversationId", conversationId,
                     "messageId", messageId, "sources", sources(item.path("metadata"))));

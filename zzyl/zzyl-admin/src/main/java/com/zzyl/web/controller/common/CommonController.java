@@ -2,6 +2,9 @@ package com.zzyl.web.controller.common;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
+import com.zzyl.common.core.redis.RedisCache;
+import com.zzyl.common.utils.SecurityUtils;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
@@ -49,6 +52,9 @@ public class CommonController
     @Autowired
     private PermissionService permissions;
 
+    @Autowired
+    private RedisCache cache;
+
     private static final String FILE_DELIMETER = ",";
 
     /**
@@ -89,13 +95,18 @@ public class CommonController
     @PostMapping("/upload")
     public AjaxResult uploadFile(MultipartFile file, @RequestParam(defaultValue = "common") String category)
     {
-        checkAccess(category, true);
+        checkAccess(category, true, null);
         try
         {
             // 富文本中的内嵌图片沿用公开的本地图片路径，业务附件需登录读取。
             String fileName = "editor".equals(category)
                     ? FileUploadUtils.upload(RuoYiConfig.getUploadPath(), file, MimeTypeUtils.IMAGE_EXTENSION)
                     : attachments.save(category, file);
+            if ("identity".equals(category) || "contract".equals(category))
+            {
+                // 只登记随机文件引用和上传人，办理期间允许本人预览。
+                cache.setCacheObject(previewKey(fileName), true, 30, TimeUnit.MINUTES);
+            }
             String url = serverConfig.getUrl() + fileName;
             AjaxResult ajax = AjaxResult.success();
             ajax.put("url", url);
@@ -120,8 +131,8 @@ public class CommonController
             @PathVariable String year, @PathVariable String month, @PathVariable String file,
             HttpServletResponse response) throws Exception
     {
-        checkAccess(category, false);
         String key = String.join("/", category, year, month, file);
+        checkAccess(category, false, AttachmentPaths.ROOT + storage + "/" + key);
         if (!AttachmentPaths.isKey(key))
         {
             response.setStatus(HttpServletResponse.SC_NOT_FOUND);
@@ -146,7 +157,12 @@ public class CommonController
         }
     }
 
-    private void checkAccess(String category, boolean write)
+    private String previewKey(String path)
+    {
+        return "checkin:preview:" + SecurityUtils.getUserId() + ":" + path;
+    }
+
+    private void checkAccess(String category, boolean write, String path)
     {
         String required;
         switch (category)
@@ -163,12 +179,20 @@ public class CommonController
                 if (!write) required += ",elder:roomType:list,elder:roomType:query";
                 break;
             case "invoice":
-                if (write) throw new AccessDeniedException("入住发票仅支持查看");
-                required = "nursing:checkIn:query";
-                break;
             case "identity":
-            case "elder-photo":
             case "contract":
+                if (write)
+                {
+                    if ("invoice".equals(category)) throw new AccessDeniedException("入住发票仅支持查看");
+                    required = "nursing:checkIn:add";
+                    break;
+                }
+                if (permissions.hasPermi("nursing:checkIn:query") && permissions.hasPermi("nursing:checkIn:sensitive"))
+                    return;
+                if (!"invoice".equals(category) && permissions.hasPermi("nursing:checkIn:add")
+                        && Boolean.TRUE.equals(cache.hasKey(previewKey(path)))) return;
+                throw new AccessDeniedException("请联系管理员授权查看完整入住资料。");
+            case "elder-photo":
                 required = "nursing:checkIn:add";
                 if (!write) required += ",nursing:checkIn:query";
                 break;

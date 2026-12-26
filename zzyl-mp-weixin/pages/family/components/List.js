@@ -42,7 +42,7 @@ const _sfc_main = {
       store.commit("setFootStatus", 1);
       store.commit("user/setBackLike", "family");
       common_vendor.index.navigateTo({
-        url: `/subPages/bill/index?id=${val.elderId}&name=${val.name}`
+        url: "/subPages/bill/index?link=" + encodeURIComponent(val.mid)
       });
     };
     common_vendor.onReachBottom(() => {
@@ -50,7 +50,7 @@ const _sfc_main = {
     });
     const handleToHealthyData = (item) => {
       common_vendor.index.navigateTo({
-        url: `/subPages/healthy/index?item=${encodeURIComponent(JSON.stringify(item))}`
+        url: "/subPages/healthy/index?link=" + encodeURIComponent(item.mid)
       });
     };
     return (_ctx, _cache) => {
@@ -69,6 +69,9 @@ const _sfc_main = {
             g: common_vendor.o(($event) => handleToHealthyData(item), index)
           } : {}, {
             h: common_vendor.o(($event) => handleUnbind(item.mid), index),
+            care: common_vendor.o(() => common_vendor.index.navigateTo({
+              url: "/subPages/care/index?link=" + encodeURIComponent(item.mid)
+            }), index),
             i: index
           });
         }),

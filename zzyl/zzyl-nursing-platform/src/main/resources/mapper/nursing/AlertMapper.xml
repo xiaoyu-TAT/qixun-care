@@ -8,6 +8,11 @@
         x.physical_location_type as physicalLocationType, x.device_description as deviceDescription,
         x.data_value as dataValue, x.alarm_time as alarmTime
     </sql>
+    <!-- 与 Device.isOfflineSample 保持一致。大小写敏感，末尾分隔符避免将带换行后缀的 ID 误判为样例。 -->
+    <sql id="monitoredDevice">
+        not (d.managed = 0 and d.product_key = 'qx-demo-band'
+            and regexp_like(concat(d.product_key, ':', d.iot_id, ':'), '^qx-demo-band:qx[.]demo[.]v1[.]band[0-9]+:$', 'c'))
+    </sql>
     <sql id="monitorService">
         case when d.bound_elder is not null then 'watch_services' else 'sleep_services' end
     </sql>
@@ -60,7 +65,8 @@
               and t.report_check_in_id = c.id
             order by t.period_at desc limit 1
         )
-        where ((d.bound_elder is not null and d.product_name like '%手表%')
+        where <include refid="monitoredDevice"/>
+        and ((d.bound_elder is not null and d.product_name like '%手表%')
             or (d.bound_bed is not null and (d.product_name like '%睡眠监测带%' or d.product_name like '%睡眠带%')))
         <if test="deviceId != null">and d.id = #{deviceId}</if>
         and greatest(d.binding_time, c.start_date, c.create_time) &lt;= timestampadd(minute, -#{minutes}, #{now})
@@ -84,6 +90,7 @@
             select distinct device_id, binding_version, service_id, function_id
             from device_data where alarm_time &gt;= #{start} and alarm_time &lt; #{end}
         ) p join device d on d.id = p.device_id and d.binding_version = p.binding_version
+        where <include refid="monitoredDevice"/>
     </select>
     <select id="lockSource" resultType="com.zzyl.nursing.iot.mapper.AlertMapper$Scope">
         <choose>
@@ -101,7 +108,8 @@
             </when>
             <otherwise>select d.binding_time as since from device d</otherwise>
         </choose>
-        where d.id = #{source.deviceId} and d.binding_version = #{source.bindingVersion} for update
+        where d.id = #{source.deviceId} and d.binding_version = #{source.bindingVersion}
+            and <include refid="monitoredDevice"/> for update
     </select>
     <!-- 连续证据分批查询，避免把所有历史批次留在当前事务的 MyBatis 缓存。 -->
     <select id="minutes" resultType="com.zzyl.nursing.iot.AlertRecord" flushCache="true">

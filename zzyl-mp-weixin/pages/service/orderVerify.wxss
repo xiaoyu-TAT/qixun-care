@@ -127,3 +127,11 @@
   padding-top: 28rpx;
   padding-bottom: 28rpx;
 }
+
+.order-name { font-size: 36rpx; font-weight: 600; padding-bottom: 18rpx; word-break: break-all; }
+.order-line { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; padding: 18rpx 0; }
+.order-line text:first-child { color: #736d68; white-space: nowrap; }
+.order-line text:last-child { text-align: right; word-break: break-all; }
+.order-price { color: #c54521; font-weight: 600; font-size: 40rpx; }
+.order-note { padding: 24rpx 10rpx; font-size: 26rpx; line-height: 1.65; color: #716b66; }
+.order-link { padding: 24rpx 0 10rpx; text-align: center; color: #aa3a1d; }

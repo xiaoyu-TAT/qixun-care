@@ -13,11 +13,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import com.zzyl.common.constant.HttpStatus;
 import com.zzyl.common.core.domain.AjaxResult;
-import com.zzyl.common.core.text.Convert;
 import com.zzyl.common.exception.DemoModeException;
 import com.zzyl.common.exception.ServiceException;
 import com.zzyl.common.utils.StringUtils;
-import com.zzyl.common.utils.html.EscapeUtil;
 
 /**
  * 全局异常处理器
@@ -29,14 +27,16 @@ public class GlobalExceptionHandler
 {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    private static final String UNAVAILABLE = "服务暂时不可用，请稍后重试。若问题持续，请联系管理员。";
+    private static final String INVALID = "请检查填写内容和格式后重新提交。";
+
     /**
      * 权限校验异常
      */
     @ExceptionHandler(AccessDeniedException.class)
     public AjaxResult handleAccessDeniedException(AccessDeniedException e, HttpServletRequest request)
     {
-        String requestURI = request.getRequestURI();
-        log.error("请求地址'{}',权限校验失败'{}'", requestURI, e.getMessage());
+        log.warn("P 权限校验失败，异常类型={}", e.getClass().getSimpleName());
         return AjaxResult.error(HttpStatus.FORBIDDEN, "没有权限，请联系管理员授权");
     }
 
@@ -47,9 +47,8 @@ public class GlobalExceptionHandler
     public AjaxResult handleHttpRequestMethodNotSupported(HttpRequestMethodNotSupportedException e,
             HttpServletRequest request)
     {
-        String requestURI = request.getRequestURI();
-        log.error("请求地址'{}',不支持'{}'请求", requestURI, e.getMethod());
-        return AjaxResult.error(e.getMessage());
+        log.warn("U 请求方式不匹配");
+        return AjaxResult.error("当前请求方式不受支持，请刷新页面后重试。");
     }
 
     /**
@@ -58,8 +57,8 @@ public class GlobalExceptionHandler
     @ExceptionHandler(ServiceException.class)
     public AjaxResult handleServiceException(ServiceException e, HttpServletRequest request)
     {
-        log.error(e.getMessage(), e);
         Integer code = e.getCode();
+        log.warn("业务请求未完成，返回码={}", code == null ? HttpStatus.ERROR : code);
         return StringUtils.isNotNull(code) ? AjaxResult.error(code, e.getMessage()) : AjaxResult.error(e.getMessage());
     }
 
@@ -69,9 +68,8 @@ public class GlobalExceptionHandler
     @ExceptionHandler(MissingPathVariableException.class)
     public AjaxResult handleMissingPathVariableException(MissingPathVariableException e, HttpServletRequest request)
     {
-        String requestURI = request.getRequestURI();
-        log.error("请求路径中缺少必需的路径变量'{}',发生系统异常.", requestURI, e);
-        return AjaxResult.error(String.format("请求路径中缺少必需的路径变量[%s]", e.getVariableName()));
+        log.warn("U 缺少请求参数");
+        return AjaxResult.error("请求信息不完整，请返回列表重新选择。");
     }
 
     /**
@@ -80,14 +78,8 @@ public class GlobalExceptionHandler
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public AjaxResult handleMethodArgumentTypeMismatchException(MethodArgumentTypeMismatchException e, HttpServletRequest request)
     {
-        String requestURI = request.getRequestURI();
-        String value = Convert.toStr(e.getValue());
-        if (StringUtils.isNotEmpty(value))
-        {
-            value = EscapeUtil.clean(value);
-        }
-        log.error("请求参数类型不匹配'{}',发生系统异常.", requestURI, e);
-        return AjaxResult.error(String.format("请求参数类型不匹配，参数[%s]要求类型为：'%s'，但输入值为：'%s'", e.getName(), e.getRequiredType().getName(), value));
+        log.warn("U 请求参数类型不匹配");
+        return AjaxResult.error(INVALID);
     }
 
     /**
@@ -96,9 +88,8 @@ public class GlobalExceptionHandler
     @ExceptionHandler(RuntimeException.class)
     public AjaxResult handleRuntimeException(RuntimeException e, HttpServletRequest request)
     {
-        String requestURI = request.getRequestURI();
-        log.error("请求地址'{}',发生未知异常.", requestURI, e);
-        return AjaxResult.error(e.getMessage());
+        log.error("S 请求处理失败，异常类型={}", e.getClass().getSimpleName());
+        return AjaxResult.error(UNAVAILABLE);
     }
 
     /**
@@ -107,9 +98,8 @@ public class GlobalExceptionHandler
     @ExceptionHandler(Exception.class)
     public AjaxResult handleException(Exception e, HttpServletRequest request)
     {
-        String requestURI = request.getRequestURI();
-        log.error("请求地址'{}',发生系统异常.", requestURI, e);
-        return AjaxResult.error(e.getMessage());
+        log.error("S 请求处理失败，异常类型={}", e.getClass().getSimpleName());
+        return AjaxResult.error(UNAVAILABLE);
     }
 
     /**
@@ -118,9 +108,9 @@ public class GlobalExceptionHandler
     @ExceptionHandler(BindException.class)
     public AjaxResult handleBindException(BindException e)
     {
-        log.error(e.getMessage(), e);
-        String message = e.getAllErrors().get(0).getDefaultMessage();
-        return AjaxResult.error(message);
+        log.warn("U 请求参数校验未通过");
+        if (e.getFieldError() != null && e.getFieldError().isBindingFailure()) return AjaxResult.error(INVALID);
+        return AjaxResult.error(e.hasErrors() ? e.getAllErrors().get(0).getDefaultMessage() : INVALID);
     }
 
     /**
@@ -129,9 +119,7 @@ public class GlobalExceptionHandler
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public Object handleMethodArgumentNotValidException(MethodArgumentNotValidException e)
     {
-        log.error(e.getMessage(), e);
-        String message = e.getBindingResult().getFieldError().getDefaultMessage();
-        return AjaxResult.error(message);
+        return handleBindException(e);
     }
 
     /**

@@ -36,6 +36,37 @@ jobs:
         working-directory: zzyl
         run: mvn -B -ntp -pl zzyl-admin -am clean package
 
+  database:
+    name: Database Integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: zzyl/**/pom.xml
+      - name: 演练交付流水线的构建、审批和回退分支
+        working-directory: zzyl
+        run: |
+          tool="$RUNNER_TEMP/groovy-3.0.25.jar"
+          curl -fsSL --retry 2 --max-time 120 https://repo.maven.apache.org/maven2/org/codehaus/groovy/groovy/3.0.25/groovy-3.0.25.jar -o "$tool"
+          echo "ad009e985dd84e4f524f4ed1751866da5bef816b691851bfbcefa48a01180a07  $tool" | sha256sum -c -
+          java -cp "$tool" groovy.ui.GroovyMain deploy/test_jenkins.groovy
+      - name: 核对迁移清单与交付规则
+        working-directory: zzyl
+        run: python3 -B -m unittest discover -s deploy -p 'test_*.py'
+      - name: 离线核对开发样例的关联、时间边界与收件范围
+        working-directory: zzyl
+        run: ./demo/run.sh test
+      - name: 临时数据库升级、并发接单、会员及缓存集成测试
+        working-directory: zzyl
+        run: python3 -B deploy/ci_integration.py
+
   frontend:
     name: Frontend Tests & Build
     runs-on: ubuntu-24.04
@@ -71,8 +102,17 @@ jobs:
           node-version: '22'
       - name: 检查家属端 JavaScript 语法
         run: find zzyl-mp-weixin -type f -name '*.js' -print0 | xargs -0 -n 1 node --check
-      - name: 核对页面注册并模拟登录和服务目录
+      - name: 核对页面和组件注册并模拟家属端业务
+        env:
+          TZ: Asia/Shanghai
         run: node --test zzyl/bin/test-mini-*.cjs
+      - name: 核对手机时区变化后的预约余量和服务时间
+        shell: bash
+        run: |
+          for zone in UTC America/Los_Angeles Pacific/Kiritimati; do
+            echo "TZ=$zone"
+            TZ="$zone" node --test zzyl/bin/test-mini-picker.cjs
+          done
 
   assistant-iot:
     name: AI & IoT Tests

@@ -1,17 +1,19 @@
 # 容器部署与 Jenkins 流水线
 
-在受信任的单机环境中使用 Docker Compose 部署后端和管理端，由 Nginx 提供统一入口。准备 JDK 17、Maven、Node.js、npm、Bash、tar、curl、OpenSSL 和 Docker Compose 2.24.4 或更新版本。启动 Docker，进入仓库的 `zzyl/` 目录。以下命令均从这里运行。
+在受信任的单机环境中使用 Docker Compose 部署后端和管理端，由 Nginx 提供统一入口。准备 JDK 17、Maven、Node.js、npm、Python 3.9+、Bash、tar、curl、OpenSSL 和 Docker Compose 2.24.4 或更新版本。启动 Docker，进入仓库的 `zzyl/` 目录。以下命令均从这里运行。
 
-## 本机一键部署
+## 本机独立演示环境
 
 ```bash
-./bin/init-env.sh
+./bin/init-env.sh --deploy
 ./deploy/deploy.sh
 ```
 
-[初始化脚本](../bin/init-env.sh)仅在缺少 `.env` 时生成本机配置。已有独立部署配置时，跳过初始化，先执行 `export ZZYL_ENV_FILE=/绝对路径/部署配置文件`。配置文件应仅允许部署用户读取，放在仓库外。需要提供 `ZZYL_DB_ROOT_PASSWORD`、`ZZYL_DB_PASSWORD`、`ZZYL_REDIS_PASSWORD`、`ZZYL_DRUID_PASSWORD` 和 `ZZYL_TOKEN_SECRET`。MySQL 首次建库后应保留对应密码。可按需配置千帆、OSS、`ZZYL_WECHAT_APP_ID` 和 `ZZYL_WECHAT_APP_SECRET`。避免在日志中输出环境变量或展开后的 Compose 配置。
+[初始化脚本](../bin/init-env.sh)带 `--deploy` 时只为新环境生成缺失的 `.local/deploy.env`。已有独立部署配置时，跳过初始化，先执行 `export ZZYL_ENV_FILE=/绝对路径/部署配置文件`。配置文件应仅允许部署用户读取，放在仓库外。需要提供 `ZZYL_DB_ROOT_PASSWORD`、`ZZYL_DB_PASSWORD`、`ZZYL_REDIS_PASSWORD`、`ZZYL_DRUID_PASSWORD` 和 `ZZYL_TOKEN_SECRET`。MySQL 首次建库后应保留对应密码。可按需配置千帆、OSS、`ZZYL_WECHAT_APP_ID` 和 `ZZYL_WECHAT_APP_SECRET`。避免在日志中输出环境变量或展开后的 Compose 配置。
 
-配置文件优先使用 `ZZYL_ENV_FILE` 指定的路径。未指定时，若本机有 `.local/deploy.env` 则用它，否则读取 `.env`。开发服务只读 `.env`。请沿用建库时选择的配置，勿在同一部署卷上切换数据库密码。
+部署只读取 `ZZYL_ENV_FILE` 指定的独立绝对路径或 `.local/deploy.env`。脚本拒绝开发 `.env` 及其文件别名，也不继承终端导出的开发数据库配置。开发服务仍使用原来的 `.env`。
+
+**已有部署卷**请先确认原来使用的部署配置与数据库匹配。曾复用开发配置的环境应先由维护者核对原有口令和目标卷，把必要值单独保存为部署配置，再安排凭据轮换。不要直接用随机新密码启动旧卷。
 
 默认访问 [管理端](http://127.0.0.1:18080/login)。端口冲突时，先执行 `export ZZYL_WEB_PORT=18081`。只有 Nginx 发布本机回环端口。[代理配置](zzyl-vue.conf)将 `/prod-api/captchaImage` 转发给 `api:8081/captchaImage`，原样转发小程序的 `/member/` 路径。真机访问需要单独的 HTTPS 入口。
 
@@ -22,11 +24,25 @@
 | `config` | 合并[基础服务](../compose.yaml)和[部署配置](compose.yaml)，静默检查配置 |
 | `build` | Maven 清理、编译、运行测试并打包，前端执行 `npm ci` 和 `npm run build`，检查启动类和页面入口 |
 | `images` | 仅用 JAR、dist 和部署文件构建 `zzyl-api`、`zzyl-web` 两个镜像 |
-| `up` | 启动指定版本，等待服务健康，检查管理端、验证码、游客房型列表和预约鉴权 |
+| `infra` | 首次准备独立的 MySQL 与 Redis，已有容器不重建 |
+| `preflight` | 使用候选 API 的连接配置核对在役 MySQL、Redis 及库表、关键字段、索引、调度入口和菜单 |
+| `snapshot` | 只读显示部署项目的 API 和 Web 容器 ID、镜像 ID、运行和健康状态，包含已经停止的容器 |
+| `activate` | 再次核对后只切换 API 与 Web，等待健康并检查业务入口 |
+| `up` | 本机依次执行 `infra` 和 `activate` |
 | `verify`、`status`、`stop` | 分别执行访问检查、查看容器状态、停止并保留数据 |
 | `all` 或省略 | 依次检查配置、构建、制作镜像、启动和验证 |
 
+镜像构建使用当前专用节点的本地 Docker，带版本的标签已存在时拒绝覆盖。仅本机的默认标签 `local` 支持重复构建。发布时先核对两个标签对应的镜像 ID，再核对实际运行的容器使用的镜像 ID。
+
+审批前和切换前，[连接检查](preflight.py)都从管道读取 Compose 解析后的候选 API 配置。探针分别使用候选口令执行只读结构查询和 Redis 连通性检查。即使在役容器仍能使用旧配置，候选口令错误或缺失也会阻止切换。请勿打印、重定向保存或归档展开后的配置。
+
+健康检查通过回环端口核对登录页、验证码、公开房型列表、预约接口的 HTTP 与业务双重未登录状态，以及报警 WebSocket 无票据握手被拒绝（403）。该检查不使用真实账号。已登录的告警推送还需在隔离环境中用测试账号联调。
+
 项目名固定为 `zzyl-deploy`，与本机开发项目 `zzyl` 的网络和数据卷分离。MySQL 仅在空卷执行基础配置中的初始化 SQL。升级已有部署库时按[数据库升级说明](../README.md#数据库升级)应用缺少的增量 SQL，勿重放初始化。Redis、附件和日志也使用命名卷。可选的 [ELK 日志排障](logging/README.md)仅读取日志卷。
+
+对旧部署库，先核对备份、缺失增量、维护时间和恢复路径。只读检查会列出缺失或不兼容对象对应的脚本名，请人工核对并按需升级，切勿把该列表直接当成执行清单。脚本不会重放初始化、修改旧库或清空数据。新增结构变更时同步维护 [结构检查](migrations.py) 里的列、索引等要求。CI 会对比新库和升级后数据库，并对 26 号起的增量做重放验证。
+
+早期升级过的部署库还需核对 11 号入住、计费、合同的日期时间类型，17 号设备绑定时间、版本和上报唯一索引，以及 18 号楼层、房间、床位、长者四个绑定生成列及其同库外键。旧库只完成部分变更时，应由维护者核对实际定义并修复缺项。仅补同名普通列无法通过检查。
 
 ## Java 编码规约检查
 
@@ -34,20 +50,55 @@
 
 规约告警供人工复核，不会阻止打包。如果 PMD 提示数据流迭代超限，请单独检查对应方法。脚本返回非零状态时，先确认工具下载、校验和扫描是否完整。
 
-## Jenkins 流水线
+## GitHub Actions 验收
 
-1. 使用受信任的专用节点，标签为 `zzyl-deploy`。节点需能在本机访问 Docker 和容器发布的回环端口，具备上述构建工具以及 `sha256sum` 或 `shasum`。不要让外部 PR 或其他不可信任务使用这个节点。
-2. 安装 Pipeline、Git、JUnit、Credentials Binding 等插件。创建使用 Git 的 “Pipeline script from SCM” 任务，远程名为 `origin`，选用受信任的 `main` 加载仓库根 [Jenkinsfile](../../Jenkinsfile)，保留可拉取两个分支的默认 refspec。私有仓库在 SCM 中选择只读凭据。
-3. 将独立部署配置保存为 Jenkins 的 Secret file，ID 为 `zzyl-deploy-env`。流水线仅在部署阶段绑定此文件。可选装 Mailer、配置 SMTP，并在节点设置 `ZZYL_FAILURE_EMAIL` 接收失败通知。
-4. 选择 `dev` 或 `main` 构建。默认只执行构建、测试、[Java 规约检查](../bin/check-java.sh)和镜像制作。JUnit 结果与 `zzyl/target/p3c.xml` 可在构建详情查看。选中 `DEPLOY` 才会更新此节点的演示环境，两条分支共用这一环境。
+[CI](../../.github/workflows/ci.yml) 继续检查 dev、main 的推送和合并请求，也支持手动触发。五个必要任务为 `Backend Tests & Build`、`Database Integration`、`Frontend Tests & Build`、`WeChat Mini Program`、`AI & IoT Tests`。任务名称变动时同步维护[发布核验](ci_gate.py)。
 
-## 恢复上一个版本
+数据库任务在 [GitHub 托管运行器](https://docs.github.com/en/actions/reference/workflows-and-actions/variables)中创建本次专用的 MySQL 8.4 和 Redis 6，使用随机口令、临时回环端口与空库。验证全新初始化、旧数据增量重放、Redis、会员持久化、智能手表接口、报警接单与升级、护理排期及跨班交接、预约取消返额、订单履约与账单核对。任一集成测试缺失、跳过或失败都会阻止发布。该任务不接入部署网络和凭据。请勿在本机模拟托管运行器变量或对现有数据库执行初始化。
 
-Jenkins 镜像标签为提交号前 12 位加构建号。本机默认标签为 `local`，要保留版本可在构建前设置唯一的 `ZZYL_RELEASE`。用 `docker image ls zzyl-api` 和 `docker image ls zzyl-web` 确认两张旧镜像仍在同一节点。使用与部署时相同的配置文件和端口，先核对数据库兼容性，再执行以下命令。
+以下检查完全使用临时目录与模拟外部调用，适合在开发机离线验证。第二条命令需事先准备 CI 中同版本、同校验值的 Groovy 3.0.25 JAR，使用 JDK 17。模拟检查覆盖流水线分支、阻断和通知调用。插件加载、脚本审批、浏览器操作与真实邮件收发需在专用 Jenkins 上验收。
 
 ```bash
-ZZYL_RELEASE=旧版本标签 ./deploy/deploy.sh up
-./deploy/deploy.sh status
+python3 -B -m unittest discover -s deploy -p 'test_*.py'
+java -cp /绝对路径/groovy-3.0.25.jar groovy.ui.GroovyMain deploy/test_jenkins.groovy
 ```
 
-切换应用镜像不会回滚数据库。回退到不支持小程序的版本时使用该版本对应的验证脚本。若启动失败，先用 `./deploy/deploy.sh status` 确认异常服务，再在本机查看 `docker logs --tail=60 zzyl-deploy-api-1`。日志可能含业务数据，分享前请脱敏。
+## Jenkins 交付
+
+1. 仅允许受信任的维护者配置任务、凭据、Replay 和节点。使用一个专用 Linux 或 macOS 节点，标签为 `zzyl-deploy`，保持单执行器、固定本机 Docker 上下文和专属工作区。不要复用开发机仓库，禁止外部 PR、开发任务与其他作业使用本节点及部署目录。
+2. 安装支持[声明式流水线](https://www.jenkins.io/doc/book/pipeline/syntax/)的 Pipeline、Git、JUnit、Credentials Binding 和 Pipeline Input Step。创建 Pipeline script from SCM 任务，唯一远程为 `https://github.com/xiaoyu-TAT/qixun-care.git`（也支持 GitHub SSH），分支固定 `*/main`，加载根 [Jenkinsfile](../../Jenkinsfile)。保护 main 和流水线的变更审批。来源限制必须在 Jenkins 任务中设置，因为加载脚本发生在脚本自检之前。
+3. 公开仓库可匿名读取 API。私有仓库及频繁构建应配置 GitHub 只读访问，只授予目标仓库 Contents 和 Actions 读取权限。SCM 使用只读检出凭据。API 凭据使用 Secret text，节点变量 `ZZYL_GITHUB_READ_ID` 填凭据 ID。禁止把令牌作为构建参数。可选配置 Mailer、SMTP 和 `ZZYL_FAILURE_EMAIL`，流水线未成功时尝试发送通知，失败则在构建日志提示。
+4. 仅部署和回退需要下列设置。将独立环境配置保存为 [Secret file](https://www.jenkins.io/doc/pipeline/steps/credentials-binding/)，ID 为 `zzyl-deploy-env`。在节点上配置 `ZZYL_APPROVERS`，用逗号分隔有权[审批](https://www.jenkins.io/doc/pipeline/steps/pipeline-input-step/)的用户或组。Jenkins 管理员也拥有审批权。设置 `ZZYL_RELEASE_DIR` 为工作区外的专用绝对路径，事先由部署用户创建并设置权限 0700。该目录和本机镜像共同构成恢复依据，限制访问并单独备份。
+5. 首次部署前由维护者在专用节点使用同一份部署配置执行 `./deploy/deploy.sh infra`，核对目标卷、备份和升级计划后执行 `./deploy/deploy.sh preflight`。已有库由维护者按增量升级。流水线不会创建基础服务、改表或删除数据卷。
+
+| ACTION | 运行条件与结果 |
+| --- | --- |
+| `BUILD`（默认） | 在新建子目录核验当前 main 完整提交号及 CI，按该提交号再次检出，打包、执行 P3C、复核 CI 并制作两个版本镜像。不会绑定部署凭据 |
+| `DEPLOY` | 同上，再核对部署库、缓存与版本清单。限时 15 分钟人工审批。审批后复核 CI、镜像、部署配置和最近成功版本，再切换服务、等待健康并检查业务入口 |
+| `ROLLBACK` | 仅使用 `ROLLBACK_VERSION` 指定的成功历史发布和本机镜像。复核原 CI、数据库兼容性并重新审批，跳过打包、制镜和历史提交与当前 main 的相等检查 |
+
+构建或部署可提供预期 `TARGET_SHA`，必须与当前 main 的完整小写提交号一致。核验只接受指定仓库及其 `.github/workflows/ci.yml` 的 main 推送。按完整提交号选择[最近运行](https://docs.github.com/en/rest/actions/workflow-runs)，检查[同轮全部必要任务](https://docs.github.com/en/rest/actions/workflow-jobs)。遇到失败、跳过、取消、分支前进、重试轮次变化、无权读取或无法确认时终止。部分任务重跑可能缺少其他结果，请重跑完整工作流并重新构建。
+
+每次运行只清理自己新建的目录。Jenkins 保留 JUnit 结果、P3C 报告和 `target/delivery/` 下的候选清单、切换结果。版本格式为 `完整提交号-构建号`。清单包含 CI 运行号及轮次、两张镜像的完整 ID、Compose 和迁移文件的联合摘要。审批人在 Jenkins 中记录。部署只用本机镜像并禁用拉取，详见 [Compose up](https://docs.docker.com/reference/cli/docker/compose/up/)。
+
+### 切换起点
+
+审批页同时显示 `origin.json` 与 `candidate.json`。请逐项核对最近成功版本、预期镜像和实际容器。流水线在审批后重新核对台账和容器，在切换命令执行前再次核对容器。容器被重建、镜像被替换、状态变化或审批内容变动时，本次批准失效。
+
+| 部署项目的实况 | 允许的操作 |
+| --- | --- |
+| 没有应用容器，发布目录无当前记录和历史记录 | 首次 `DEPLOY` |
+| 两个应用都在运行且健康，镜像与当前台账及原成功记录一致 | `DEPLOY` 或 `ROLLBACK` |
+| 停机、服务缺失、镜像不符、上次切换只完成一部分，或缺少当前台账 | 暂停普通部署。核对现场后，可显式选择有完整成功记录的版本发起 `ROLLBACK`，审批页会标明受控恢复 |
+| 目标版本无成功记录，或发现同一服务的多个容器 | 终止切换。请维护者核对容器归属和备份，不要编造台账或删除卷 |
+
+首次切换失败若留下应用容器且从未成功发布，请维护者先核对现场。自动化不会将这种情况视为全新环境，也不会自行覆盖旧容器。
+
+## 受控回退演练
+
+1. 在独立演示节点按顺序完成两次使用相同迁移及 Compose 配置的合成数据发布，记下第一版的版本号。保留两版镜像和历史记录。核对备份与恢复窗口。
+2. 选择 `ROLLBACK`，`TARGET_SHA` 留空，`ROLLBACK_VERSION` 填第一版的完整版本号。在审批页核对原 SHA、CI 编号、镜像 ID 和兼容摘要。审批后核对健康检查、`result.json`、`current.json` 和实际容器镜像。确认最近成功版本已更新，原记录未被覆盖。
+3. 再使用不存在的版本测试阻断。原 CI 证据过期、缺任一镜像、迁移或 Compose 内容变化、当前库缺字段等情况都应停止切换。遇到跨库版本变更，请人工评估数据库兼容性及恢复方案。
+4. 使用离线模拟器验证同镜像更换容器、停机和部分切换。普通部署应阻断，恢复审批必须显示实际状态。模拟审批后容器发生变化时，确认未发出切换命令。
+
+自动化仅切换应用镜像，数据库保持原状。失败后不会自动降级。`current.json` 表示最近一次验证成功的版本，切换中断时容器可能已经部分更新。先使用同一部署配置执行 `./deploy/deploy.sh status` 及 `./deploy/deploy.sh verify`，确认实际服务状态，再选择是否发起新的回退审批。排查日志时请先脱敏。
