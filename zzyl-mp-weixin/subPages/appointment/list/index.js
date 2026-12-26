@@ -1,5 +1,6 @@
 "use strict";
 const common_vendor = require("../../../common/vendor.js");
+const { useMemberList } = require("../../../utils/memberList.js");
 const pages_api_appointment = require("../../../pages/api/appointment.js");
 require("../../../utils/request.js");
 require("../../../utils/env.js");
@@ -19,119 +20,53 @@ const _sfc_main = {
     const store = common_vendor.useStore();
     const users = store.state.user;
     const cancel = common_vendor.ref(null);
-    const itemData = common_vendor.ref([]);
-    const moreStatus = common_vendor.ref("more");
-    const netStatus = common_vendor.ref(true);
-    const loading = common_vendor.ref(false);
-    const reservationId = common_vendor.ref();
-    const errorTipText = common_vendor.ref({
-      title: "取消预约",
-      text: ""
-    });
-    let params = common_vendor.reactive({
-      pageNum: 1,
-      pageSize: 10,
-      status: ""
-    });
-    const pageNum = common_vendor.ref(1);
-    const pages = common_vendor.ref(0);
-    const isSendRequest = common_vendor.ref(false);
-    common_vendor.onMounted(() => {
-      getNewData();
-    });
-    const getNewData = async () => {
-      params = {
-        pageSize: params.pageSize,
-        pageNum: pageNum.value,
-        status: params.status
-      };
-      if (isSendRequest.value) {
-        return;
+    const { state, refresh, load, retry } = useMemberList(pages_api_appointment.getList);
+    const activeIndex = common_vendor.ref(0);
+    const errorTipText = common_vendor.ref({ title: "取消预约", text: "" });
+    const toast = title => common_vendor.index.showToast({ title, icon: "none" });
+    let selected;
+    let busy = false;
+    common_vendor.onMounted(() => refresh());
+    const setTabIndex = index => {
+      selected = null;
+      activeIndex.value = index;
+      return refresh(index === 1 ? { status: 0 } : {});
+    };
+    const handleCancel = async id => {
+      const row = state.rows.find(item => item.id === id && item.cancellable);
+      if (busy || !row) return;
+      selected = null;
+      busy = true;
+      try {
+        const res = await pages_api_appointment.cancelCount();
+        if (res.code === 401 || !state.rows.includes(row)) return;
+        if (res.code !== 200 || !Number.isInteger(res.data)) throw new Error();
+        selected = row;
+        const warning = res.data >= 2 ? "取消后今天无法再预约。" : "当天取消 3 次后，当天无法再预约。";
+        errorTipText.value = { title: "取消预约", text: warning + "确认取消 " + row.time.slice(0, 16) + " 的预约？" };
+        cancel.value.popup.open();
+      } catch {
+        selected = null;
+        toast("取消次数暂时无法读取，请稍后重试。");
+      } finally {
+        busy = false;
       }
-      moreStatus.value = "loading";
-      loading.value = false;
-      await pages_api_appointment.getList(params).then((res) => {
-        if (res.code === 200) {
-          const {
-            data
-          } = res;
-          const items = data.rows == null ? [] : data.rows;
-          moreStatus.value = items.length < 10 ? "no-more" : "more";
-          params.pageNum == 1 ? itemData.value = void 0 : null;
-          itemData.value = itemData.value ? [...itemData.value, ...items] : items;
-          let totalPages = Math.ceil(data.total / params.pageSize);
-          if (totalPages === pageNum.value) {
-            isSendRequest.value = true;
-            moreStatus.value = "noMore";
-          }
-          common_vendor.index.stopPullDownRefresh();
-          netStatus.value = true;
-          loading.value = true;
-        }
-      }).catch((err) => {
-        common_vendor.index.showToast({
-          title: err.msg,
-          duration: 1e3,
-          icon: "none"
-        });
-        netStatus.value = false;
-      });
     };
     const subCancel = async () => {
-      isSendRequest.value = false;
-      await pages_api_appointment.cancelReservation(reservationId.value).then((res) => {
-        if (res.code === 200) {
-          getNewData();
-          common_vendor.index.showToast({
-            title: "取消成功",
-            duration: 1e3,
-            icon: "none"
-          });
-        }
-      }).catch((err) => {
-        console.log(err);
-      });
-    };
-    const setTabIndex = (index) => {
-      const tab = users.appStatus;
-      store.commit("user/setAppStatus", index);
-      pageNum.value = tab === index ? pageNum.value + 1 : 1;
-      if (index === 1) {
-        params.status = 0;
-      } else {
-        params.status = "";
+      if (busy || !selected || !state.rows.includes(selected)) return;
+      const id = selected.id;
+      selected = null;
+      busy = true;
+      try {
+        const res = await pages_api_appointment.cancelReservation(id);
+        if (res.code === 401) return;
+        toast(res.code === 200 ? "取消成功" : "未能取消，请核对到访时间和预约状态。");
+      } catch {
+        toast("提交结果未知，请刷新并核对预约状态。");
+      } finally {
+        busy = false;
       }
-      isSendRequest.value = false;
-      getNewData();
-    };
-    const onReachBottom = () => {
-      if (pageNum.value >= pages.value) {
-        moreStatus.value = "noMore";
-        return false;
-      }
-      moreStatus.value = "loading";
-      const times = setTimeout(() => {
-        pageNum.value++;
-        getNewData();
-        clearTimeout(times);
-      }, 1e3);
-    };
-    const handleCancel = (id) => {
-      reservationId.value = id;
-      handleCancelCount();
-    };
-    const handleCancelCount = async () => {
-      await pages_api_appointment.cancelCount().then((res) => {
-        if (res.code === 200) {
-          const data = 3 - res.data;
-          cancel.value.popup.open();
-          if (data <= 0) {
-            errorTipText.value.text = "该账号今日已不可进行预约，是否还要继续？";
-          } else {
-            errorTipText.value.text = `取消${data}次后，该账号今日不可进行预约，是否还要继续？`;
-          }
-        }
-      });
+      return refresh();
     };
     const handleToLink = () => {
       if (users.appointmentType !== null) {
@@ -141,12 +76,8 @@ const _sfc_main = {
         store.commit("setFootStatus", 3);
       }
       common_vendor.index.navigateBack({
-        delta: 2
+        delta: 1
       });
-    };
-    const handleToRefresh = () => {
-      params.value.pageNum = 1;
-      getNewData();
     };
     return (_ctx, _cache) => {
       return common_vendor.e({
@@ -155,19 +86,20 @@ const _sfc_main = {
           isShowBack: true,
           handleToLink
         }),
-        b: netStatus.value
-      }, netStatus.value ? {
+        b: !state.failed
+      }, !state.failed ? {
         c: common_vendor.o(setTabIndex),
         d: common_vendor.o(handleCancel),
-        e: common_vendor.o(onReachBottom),
+        e: common_vendor.o(load),
         f: common_vendor.p({
-          itemData: itemData.value,
-          moreStatus: moreStatus.value,
-          loading: loading.value
+          activeIndex: activeIndex.value,
+          itemData: state.rows,
+          moreStatus: state.more,
+          loading: state.loaded
         })
       } : {
         g: common_vendor.p({
-          handleToRefresh
+          handleToRefresh: retry
         })
       }, {
         h: common_vendor.sr(cancel, "99bb77d9-3", {

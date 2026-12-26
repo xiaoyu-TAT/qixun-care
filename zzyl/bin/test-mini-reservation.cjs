@@ -90,3 +90,69 @@ test("首页未登录不访问会员接口，探访先核对本人家属，达�
   assert.equal(warned, true);
   assert.equal(blocked.url, undefined);
 });
+
+test("我的预约切换状态后仅保留新结果，分页失败重试同一页，末页不再请求", async () => {
+  const pending = [];
+  const page = open(path + "list/index", () => new Promise(resolve => pending.push(resolve))).setup();
+  page.mount();
+  page.render().c(1);
+  assert.equal(page.requests[1].params.status, 0);
+  const rows = Array.from({ length: 10 }, (_, n) => ({ id: n + 1 }));
+  pending[1]({ code: 200, data: { rows, total: 11 } });
+  pending[0]({ code: 200, data: { rows: [], total: 0 } });
+  await tick();
+  assert.equal(page.render().f.itemData.length, 10);
+  page.render().e();
+  page.reach();
+  assert.equal(page.requests.length, 3);
+  pending[2]({ code: 500 });
+  await tick();
+  assert.equal(page.render().b, false);
+  page.render().g.handleToRefresh();
+  assert.equal(page.requests[3].params.pageNum, 2);
+  pending[3]({ code: 200, data: { rows: [{ id: 11 }], total: 11 } });
+  await tick();
+  assert.equal(page.render().f.itemData.length, 11);
+  assert.equal(page.render().f.activeIndex, 1);
+  page.reach();
+  assert.equal(page.requests.length, 4);
+});
+
+test("取消只处理当前确认的可取消预约，重复点击不重复释放，失败不误报成功", async () => {
+  let result = 500;
+  const page = open(path + "list/index", async ({ url }) => {
+    if (url.endsWith("/page")) return { code: 200, data: { rows: [{ id: 1, cancellable: false }, { id: 2, cancellable: true, time: "2035-06-01 09:00:00" }], total: 2 } };
+    if (url.endsWith("/cancelled-count")) return { code: 200, data: 2 };
+    return { code: result };
+  }).setup();
+  page.refs.cancel.value = { popup: { open() {} } };
+  await page.mount();
+  await page.render().d(1);
+  assert.equal(page.requests.length, 1);
+  await page.render().d(2);
+  await Promise.all([page.render().i(), page.render().i()]);
+  assert.equal(page.requests.filter(r => r.url === "/reservation/2/cancel").length, 1);
+  assert.equal(page.messages.includes("取消成功"), false);
+  result = 200;
+  await page.render().d(2);
+  await page.render().i();
+  assert.equal(page.messages.includes("取消成功"), true);
+  assert.equal(page.requests.at(-1).params.pageNum, 1);
+});
+
+test("我的预约按服务端日期时间与允许操作展示，长姓名不丢失取消按钮", () => {
+  const props = {
+    itemData: [
+      { id: 3, type: 1, time: "2035-06-01 10:30:00", name: "预约人".repeat(5), visitor: "家人".repeat(6), status: 0, cancellable: true },
+      { id: 4, type: 0, time: "2035-06-01 11:00:00", name: "预约人", visitor: "家人", status: 0, cancellable: false }
+    ], activeIndex: 1
+  };
+  const page = open(path + "list/components/list").setup(props);
+  const view = page.render();
+  assert.equal(view.d[0].e, "10:30");
+  assert.equal(view.d[0].m, true);
+  assert.equal(view.d[1].m, false);
+  view.d[0].n();
+  view.g();
+  assert.deepEqual(page.events, [["handleCancel", 3], ["onReachBottom"]]);
+});
