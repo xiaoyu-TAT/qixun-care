@@ -40,6 +40,6 @@ public class Device
 
     public int getHaveEntranceGuard()
     {
-        return productName != null && productName.contains("门禁") ? 1 : 0;
+        return !isOfflineSample() && productName != null && productName.contains("门禁") ? 1 : 0;
     }
 }
