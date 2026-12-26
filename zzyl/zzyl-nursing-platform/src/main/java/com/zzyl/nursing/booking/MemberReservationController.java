@@ -6,9 +6,9 @@ import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import io.swagger.annotations.ApiParam;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @Api(tags = "小程序 · 到访预约")
@@ -34,6 +34,22 @@ public class MemberReservationController extends BaseController
                              @Validated @RequestBody ReservationForm form)
     {
         reservations.reserve(member, form);
+        return success();
+    }
+
+    @ApiOperation("分页查询本人的预约")
+    @GetMapping("/page")
+    public AjaxResult page(@ApiParam(hidden = true) @AuthenticationPrincipal Long member,
+                           @Validated ReservationQuery query)
+    {
+        return BookingPage.memberResult(reservations.list(query, member, null));
+    }
+
+    @ApiOperation("取消本人尚未开始的预约")
+    @PutMapping("/{id}/cancel")
+    public AjaxResult cancel(@ApiParam(hidden = true) @AuthenticationPrincipal Long member, @PathVariable Long id)
+    {
+        reservations.cancel(member, id);
         return success();
     }
 }

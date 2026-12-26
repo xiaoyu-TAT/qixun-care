@@ -111,4 +111,68 @@ class ReservationTest extends FamilyBookingTestBase
             db.execute("alter table reservation drop constraint simulated_failure");
         }
     }
+
+    @Test
+    void myPageIsPrivateAndCancellationReleasesExactlyOneSeat() throws Exception
+    {
+        submit(0).andExpect(jsonPath("$.code").value(200));
+        submit(1).andExpect(jsonPath("$.code").value(200));
+        long id = db.queryForObject("select id from reservation where slot_id=12", Long.class);
+        String cancel = URL + "/" + id + "/cancel";
+        member(2);
+        mvc.perform(get(URL + "/page")).andExpect(jsonPath("$.data.total").value(0));
+        mvc.perform(put(cancel)).andExpect(jsonPath("$.code").value(403));
+        member(1);
+        mvc.perform(get(URL + "/page").param("pageSize","1").param("status","0"))
+            .andExpect(jsonPath("$.data.total").value(2)).andExpect(jsonPath("$.data.rows.length()").value(1))
+            .andExpect(jsonPath("$.data.rows[0].mobile").value("*******0000"))
+            .andExpect(jsonPath("$.data.rows[0].visitor").value("合成长者"))
+            .andExpect(jsonPath("$.data.rows[0].memberId").doesNotExist());
+        mvc.perform(get(URL + "/page").param("pageSize","1001")).andExpect(jsonPath("$.code").value(400));
+        int wins = compete(4, () -> {
+            member(1);
+            var result = mvc.perform(put(cancel)).andReturn();
+            int code = JSON.readTree(result.getResponse().getContentAsByteArray()).get("code").asInt();
+            return code == 200 ? 1 : 0;
+        });
+        assertEquals(1, wins);
+        assertEquals(0, db.queryForObject("select booked from reservation_slot where id=12", Integer.class));
+        assertEquals(1, db.queryForObject("select count(*) from reservation where cancel_time is not null", Integer.class));
+        mvc.perform(get(URL + "/page").param("status","2")).andExpect(jsonPath("$.data.total").value(1));
+        member(2);
+        submit(0).andExpect(jsonPath("$.code").value(200));
+    }
+
+    @Test
+    void staffCanOnlyConfirmAnActiveVisitWithinItsSlotAndMembersSeeExpiry() throws Exception
+    {
+        submit(1).andExpect(jsonPath("$.code").value(200));
+        long id = db.queryForObject("select id from reservation", Long.class);
+        String path = "/nursing/reservation/" + id + "/complete";
+        String list = "/nursing/reservation/list";
+        String read = "nursing:reservation:list", complete = "nursing:reservation:complete";
+        employee(read);
+        mvc.perform(get(list).param("date", day.toString()).param("type","1"))
+            .andExpect(jsonPath("$.total").value(1)).andExpect(jsonPath("$.rows[0].confirmable").value(false));
+        mvc.perform(put(path)).andExpect(jsonPath("$.code").value(403));
+        employee(read, complete);
+        mvc.perform(put(path)).andExpect(jsonPath("$.code").value(500));
+        var now = java.time.LocalDateTime.now(ZONE);
+        db.update("update reservation set visit_time=?", now.minusMinutes(31));
+        mvc.perform(put(path)).andExpect(jsonPath("$.code").value(500));
+        member(1);
+        mvc.perform(get(URL + "/page").param("status","3")).andExpect(jsonPath("$.data.total").value(1))
+            .andExpect(jsonPath("$.data.rows[0].status").value(3));
+        mvc.perform(put(URL + "/" + id + "/cancel")).andExpect(jsonPath("$.code").value(500));
+        db.update("update reservation set visit_time=?", now.minusMinutes(1));
+        db.update("update contract set status=3");
+        mvc.perform(get(URL + "/page")).andExpect(jsonPath("$.data.rows[0].visitor").value("关联已失效"));
+        employee(read, complete);
+        mvc.perform(put(path)).andExpect(jsonPath("$.code").value(500));
+        db.update("update contract set status=1");
+        mvc.perform(put(path)).andExpect(jsonPath("$.code").value(200));
+        mvc.perform(put(path)).andExpect(jsonPath("$.code").value(500));
+        assertEquals(7L, db.queryForObject("select completed_by from reservation", Long.class));
+        assertEquals(1, db.queryForObject("select status from reservation", Integer.class));
+    }
 }

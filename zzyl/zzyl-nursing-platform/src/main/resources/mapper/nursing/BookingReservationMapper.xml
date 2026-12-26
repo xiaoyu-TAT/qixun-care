@@ -25,4 +25,57 @@
         </choose>
         0)
     </insert>
+    <sql id="authorized">
+        exists(select 1 from family_member m join family_watch_link l on l.member_id = m.id
+            join check_in c on c.id = l.check_in_id and c.status = 0
+            join elder e on e.id = c.elder_id and e.status = 1 and e.bed_id = c.bed_id
+            join contract k on k.check_in_id = c.id and k.elder_id = e.id and k.status = 1
+            where m.id = v.member_id and c.id = v.check_in_id and c.elder_id = v.elder_id
+              and m.phone != '' and m.phone = k.third_party_phone
+              and #{now} between c.start_date and c.end_date and #{now} between k.start_date and k.end_date)
+    </sql>
+    <sql id="state">
+        case when v.status = 0 and timestampadd(minute, 30, v.visit_time) &lt;= #{now} then 3 else v.status end
+    </sql>
+    <sql id="canComplete">
+        v.status = 0 and v.cancel_time is null and v.visit_time &lt;= #{now}
+        and timestampadd(minute, 30, v.visit_time) &gt; #{now}
+        and (v.visit_type = 0 or (v.visit_type = 1 and <include refid="authorized"/>))
+    </sql>
+    <select id="list" resultType="com.zzyl.nursing.booking.ReservationView">
+        select v.id, v.visit_type as type, v.visit_time as time, v.visitor_name as name,
+            concat('*******', v.mobile_tail) as mobile,
+            case when v.visit_type = 0 then v.family_name when <include refid="authorized"/> then resident.name
+                 else '关联已失效' end as visitor,
+            <include refid="state"/> as status,
+            (v.status = 0 and v.visit_time &gt; #{now}) as cancellable,
+            (<include refid="canComplete"/>) as confirmable
+        from reservation v left join elder resident on resident.id = v.elder_id
+        where v.slot_id is not null
+        <choose>
+            <when test="member != null">and v.member_id = #{member}</when>
+            <when test="start != null">and v.visit_time &gt;= #{start} and v.visit_time &lt; #{end}</when>
+            <otherwise>and 1 = 0</otherwise>
+        </choose>
+        <if test="query.status != null">and <include refid="state"/> = #{query.status}</if>
+        <if test="query.type != null">and v.visit_type = #{query.type}</if>
+        <choose>
+            <when test="member != null">order by v.id desc</when>
+            <otherwise>order by v.visit_time, v.id</otherwise>
+        </choose>
+    </select>
+    <select id="lockOwned" resultType="long">
+        select slot_id from reservation where id = #{id} and member_id = #{member} for update
+    </select>
+    <update id="cancel">
+        update reservation set status = 2, cancel_time = #{now}
+        where id = #{id} and member_id = #{member} and status = 0 and cancel_time is null and visit_time &gt; #{now}
+    </update>
+    <update id="release">
+        update reservation_slot set booked = booked - 1 where id = #{slot} and booked &gt; 0
+    </update>
+    <update id="complete">
+        update reservation v set status = 1, completed_by = #{user}, completed_at = #{now}
+        where v.id = #{id} and v.slot_id is not null and <include refid="canComplete"/>
+    </update>
 </mapper>
