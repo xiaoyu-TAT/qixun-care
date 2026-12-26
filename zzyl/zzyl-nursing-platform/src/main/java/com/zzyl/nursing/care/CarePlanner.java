@@ -105,6 +105,7 @@ public class CarePlanner
                     tasks.transfer(task.getId(), 2, null, duty.getUserId(), duty.getOperatorId(), now);
             }
         }
+        tasks.overdueReminders(id, now);
         return result;
     }
 }

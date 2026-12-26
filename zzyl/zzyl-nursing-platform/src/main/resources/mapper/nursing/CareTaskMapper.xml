@@ -108,4 +108,13 @@
                executed_at = #{now}, note = #{note}, version = version + 1
         where id = #{task.id} and status = 0 and version = #{task.version} and assignee_id = #{user}
     </update>
+    <insert id="exceptionReminder">
+        insert into care_reminder (task_id, kind, created_at) values (#{id}, 1, #{now})
+    </insert>
+    <insert id="overdueReminders">
+        insert into care_reminder (task_id, kind, created_at)
+        select t.id, 2, #{now} from care_task t
+        left join care_reminder r on r.task_id = t.id and r.kind = 2
+        where t.check_in_id = #{id} and t.status = 0 and t.due_at &lt;= #{now} and r.task_id is null
+    </insert>
 </mapper>

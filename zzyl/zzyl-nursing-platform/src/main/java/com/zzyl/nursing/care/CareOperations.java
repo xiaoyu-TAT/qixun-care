@@ -48,6 +48,7 @@ public class CareOperations
         // 交班尚未确认时原责任人仍可执行。完成后原交班申请一并失效。
         if (task.getPendingToId() != null) changed(tasks.cancelTransfer(id, now));
         changed(tasks.execute(task, user, form.getAbnormal() ? 2 : 1, note, now));
+        if (form.getAbnormal()) tasks.exceptionReminder(id, now);
     }
 
     // 先锁入住再锁任务，保持与生成、过期处理相同的顺序。

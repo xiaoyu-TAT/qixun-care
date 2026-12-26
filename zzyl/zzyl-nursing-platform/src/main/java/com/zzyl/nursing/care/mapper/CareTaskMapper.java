@@ -74,4 +74,6 @@ public interface CareTaskMapper
     int cancelTransfer(@Param("id") Long id, @Param("now") LocalDateTime now);
     int execute(@Param("task") CareTask task, @Param("user") Long user, @Param("status") int status,
                 @Param("note") String note, @Param("now") LocalDateTime now);
+    void exceptionReminder(@Param("id") Long id, @Param("now") LocalDateTime now);
+    void overdueReminders(@Param("id") Long id, @Param("now") LocalDateTime now);
 }
