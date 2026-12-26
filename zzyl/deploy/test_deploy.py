@@ -1,0 +1,62 @@
+"""用独立沙箱和模拟 Docker 命令检查环境隔离与部署时序。"""
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from migrations import ROOT
+
+
+class DeploymentTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.work = Path(temp.name)
+        self.env = {"PATH": f"{self.work}:/usr/bin:/bin", "HOME": str(self.work)}
+        for name in ("deploy/deploy.sh", "bin/init-env.sh"):
+            (self.work / name).parent.mkdir()
+            shutil.copy2(ROOT / name, self.work / name)
+        self.calls = self.work / "called"
+        self.executable("docker", """
+if [ -n "${ZZYL_DB_PASSWORD:-}" ]; then exit 7; fi
+printf '%s\\n' "$*" >> called
+""")
+
+    def executable(self, name, code):
+        file = self.work / name
+        file.write_text("#!/bin/bash\nset -eu\n" + code)
+        file.chmod(0o700)
+
+    def command(self, *args, **env):
+        return subprocess.run(args, cwd=self.work, env={**self.env, **env}, capture_output=True, text=True)
+
+    def test_no_fallback_to_development_file_or_alias(self):
+        dev = self.work / ".env"
+        dev.write_text("development")
+        alias = self.work / "alias"
+        alias.symlink_to(dev)
+        for path in ("", str(dev), str(alias)):
+            result = self.command("./deploy/deploy.sh", "config", ZZYL_ENV_FILE=path)
+            self.assertNotEqual(0, result.returncode)
+            self.assertFalse(self.calls.exists())
+
+    def test_isolated_config_ignores_development_environment(self):
+        path = self.work / "deployment"
+        path.write_text("independent")
+        result = self.command("./deploy/deploy.sh", "config", ZZYL_ENV_FILE=str(path),
+                              ZZYL_DB_PASSWORD="development")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn(f"--project-name zzyl-deploy --env-file {path} ", self.calls.read_text())
+
+    def test_deploy_init_preserves_both_existing_files(self):
+        dev = self.work / ".env"
+        dev.write_text("development")
+        target = self.work / ".local/deploy.env"
+        self.assertEqual(0, self.command("./bin/init-env.sh", "--deploy").returncode)
+        self.assertTrue(target.is_file())
+        self.assertEqual(0, target.stat().st_mode & 0o077)
+        target.write_text("kept")
+        self.assertEqual(0, self.command("./bin/init-env.sh", "--deploy").returncode)
+        self.assertEqual("kept", target.read_text())
+        self.assertEqual("development", dev.read_text())

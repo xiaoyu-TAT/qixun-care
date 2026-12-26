@@ -2,19 +2,19 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export ZZYL_RELEASE="${ZZYL_RELEASE:-local}"
-env_file="${ZZYL_ENV_FILE:-}"
-if [[ -z $env_file ]]; then
-  env_file=.env
-  if [[ -f .local/deploy.env ]]; then env_file=.local/deploy.env; fi
-fi
+env_file="${ZZYL_ENV_FILE:-$PWD/.local/deploy.env}"
 frontend="$PWD/../zzyl-vue3"
 jar_path="$PWD/zzyl-admin/target/zzyl-admin.jar"
 
 fail() { echo "$*" >&2; exit 1; }
 
 compose() {
-  [[ -f $env_file ]] || fail '请先从 zzyl/ 运行 ./bin/init-env.sh 或指定 ZZYL_ENV_FILE。'
-  docker compose --project-name zzyl-deploy --env-file "$env_file" \
+  [[ $env_file == /* && -f $env_file && -s $env_file && ! $env_file -ef .env ]] ||
+    fail '请指定独立部署配置的绝对路径 ZZYL_ENV_FILE，或检查 .local/deploy.env。'
+  # 只传入部署所需的环境变量，避免开发终端已导出的密码覆盖独立配置。
+  local -a allowed=("PATH=$PATH" "HOME=$HOME" "ZZYL_RELEASE=$ZZYL_RELEASE")
+  if [[ -n ${ZZYL_WEB_PORT:-} ]]; then allowed+=("ZZYL_WEB_PORT=$ZZYL_WEB_PORT"); fi
+  env -i "${allowed[@]}" docker compose --project-name zzyl-deploy --env-file "$env_file" \
     -f compose.yaml -f deploy/compose.yaml "$@"
 }
 

@@ -2,16 +2,18 @@
 
 在受信任的单机环境中使用 Docker Compose 部署后端和管理端，由 Nginx 提供统一入口。准备 JDK 17、Maven、Node.js、npm、Bash、tar、curl、OpenSSL 和 Docker Compose 2.24.4 或更新版本。启动 Docker，进入仓库的 `zzyl/` 目录。以下命令均从这里运行。
 
-## 本机一键部署
+## 本机独立演示环境
 
 ```bash
-./bin/init-env.sh
+./bin/init-env.sh --deploy
 ./deploy/deploy.sh
 ```
 
-[初始化脚本](../bin/init-env.sh)仅在缺少 `.env` 时生成本机配置。已有独立部署配置时，跳过初始化，先执行 `export ZZYL_ENV_FILE=/绝对路径/部署配置文件`。配置文件应仅允许部署用户读取，放在仓库外。需要提供 `ZZYL_DB_ROOT_PASSWORD`、`ZZYL_DB_PASSWORD`、`ZZYL_REDIS_PASSWORD`、`ZZYL_DRUID_PASSWORD` 和 `ZZYL_TOKEN_SECRET`。MySQL 首次建库后应保留对应密码。可按需配置千帆、OSS、`ZZYL_WECHAT_APP_ID` 和 `ZZYL_WECHAT_APP_SECRET`。避免在日志中输出环境变量或展开后的 Compose 配置。
+[初始化脚本](../bin/init-env.sh)带 `--deploy` 时只为新环境生成缺失的 `.local/deploy.env`。已有独立部署配置时，跳过初始化，先执行 `export ZZYL_ENV_FILE=/绝对路径/部署配置文件`。配置文件应仅允许部署用户读取，放在仓库外。需要提供 `ZZYL_DB_ROOT_PASSWORD`、`ZZYL_DB_PASSWORD`、`ZZYL_REDIS_PASSWORD`、`ZZYL_DRUID_PASSWORD` 和 `ZZYL_TOKEN_SECRET`。MySQL 首次建库后应保留对应密码。可按需配置千帆、OSS、`ZZYL_WECHAT_APP_ID` 和 `ZZYL_WECHAT_APP_SECRET`。避免在日志中输出环境变量或展开后的 Compose 配置。
 
-配置文件优先使用 `ZZYL_ENV_FILE` 指定的路径。未指定时，若本机有 `.local/deploy.env` 则用它，否则读取 `.env`。开发服务只读 `.env`。请沿用建库时选择的配置，勿在同一部署卷上切换数据库密码。
+部署只读取 `ZZYL_ENV_FILE` 指定的独立绝对路径或 `.local/deploy.env`。脚本拒绝开发 `.env` 及其文件别名，也不继承终端导出的开发数据库配置。开发服务仍使用原来的 `.env`。
+
+**已有部署卷**请先确认原来使用的部署配置与数据库匹配。曾复用开发配置的环境应先由维护者核对原有口令和目标卷，把必要值单独保存为部署配置，再安排凭据轮换。不要直接用随机新密码启动旧卷。
 
 默认访问 [管理端](http://127.0.0.1:18080/login)。端口冲突时，先执行 `export ZZYL_WEB_PORT=18081`。只有 Nginx 发布本机回环端口。[代理配置](zzyl-vue.conf)将 `/prod-api/captchaImage` 转发给 `api:8081/captchaImage`，原样转发小程序的 `/member/` 路径。真机访问需要单独的 HTTPS 入口。
 
