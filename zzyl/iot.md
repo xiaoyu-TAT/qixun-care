@@ -17,7 +17,7 @@
 
 ```sh
 ./dev.sh infra
-for file in sql/16-iot-device.sql sql/17-iot-data.sql sql/18-smart-bed.sql sql/19-iot-alert.sql sql/20-member-watch.sql sql/27-iot-report-time.sql sql/28-alert-claim.sql sql/29-alert-response.sql
+for file in sql/16-iot-device.sql sql/17-iot-data.sql sql/18-smart-bed.sql sql/19-iot-alert.sql sql/20-member-watch.sql sql/27-iot-report-time.sql sql/28-alert-claim.sql sql/29-alert-response.sql sql/35-alert-delivery.sql
 do
   docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --default-character-set=utf8mb4 -u"$MYSQL_USER" zzyl' < "$file" || break
 done
@@ -33,6 +33,7 @@ done
 | [27](sql/27-iot-report-time.sql) | `device_data.create_time` 按毫秒记录入库时间，默认值为 `CURRENT_TIMESTAMP(3)`。`alert_data.report_check_in_id` 仅在内部区分不同入住，普通报警留空。升级前按[数据库升级说明](README.md#数据库升级)备份并安排维护窗口 |
 | [28](sql/28-alert-claim.sql) | 在 27 后执行。新增接单员工编号和接单时间，可重复执行，旧报警的接单信息留空。 |
 | [29](sql/29-alert-response.sql) | 在 28 后执行，保存接单时限。 |
+| [35](sql/35-alert-delivery.sql) | 在 29 后执行，记录报警提醒的投递状态。 |
 
 补齐配置后运行 `./dev.sh start`。若应用已启动，使用 `./dev.sh restart` 重建并加载后端，再重新登录以刷新菜单和权限。管理端通过 Vite 的 `/dev-api` 访问后端，手机端使用独立的 `/member` 登录。
 

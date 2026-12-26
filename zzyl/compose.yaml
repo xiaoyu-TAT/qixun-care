@@ -39,6 +39,7 @@ services:
       - ./sql/27-iot-report-time.sql:/docker-entrypoint-initdb.d/27-iot-report-time.sql:ro
       - ./sql/28-alert-claim.sql:/docker-entrypoint-initdb.d/28-alert-claim.sql:ro
       - ./sql/29-alert-response.sql:/docker-entrypoint-initdb.d/29-alert-response.sql:ro
+      - ./sql/35-alert-delivery.sql:/docker-entrypoint-initdb.d/35-alert-delivery.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql --protocol=tcp -h127.0.0.1 -u$$MYSQL_USER zzyl -e 'SELECT 1 FROM sys_config, QRTZ_LOCKS LIMIT 1'"]
       interval: 5s

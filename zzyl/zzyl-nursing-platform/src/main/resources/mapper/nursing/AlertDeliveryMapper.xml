@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zzyl.nursing.iot.mapper.AlertDeliveryMapper">
+    <insert id="enqueue">
+        insert into alert_delivery (alert_id, user_id, notify_type, next_retry_at)
+        select alert_id, user_id, #{kind}, timestampadd(minute, 1, current_timestamp)
+        from alert_recipient where alert_id = #{alert}
+    </insert>
+    <update id="cancel">
+        update alert_delivery set status = 2 where alert_id = #{alert} and status in (0, 3)
+    </update>
+</mapper>

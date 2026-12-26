@@ -1,9 +1,11 @@
 package com.zzyl.nursing;
 
 import com.zzyl.nursing.iot.AlertChange;
+import com.zzyl.nursing.iot.AlertDeliveryService;
 import com.zzyl.nursing.iot.AlertRecord;
 import com.zzyl.nursing.iot.AlertResponseService;
 import com.zzyl.nursing.iot.mapper.AlertResponseMapper;
+import com.zzyl.nursing.iot.mapper.AlertDeliveryMapper;
 import java.time.LocalDateTime;
 import java.util.List;
 import javax.sql.DataSource;
@@ -58,12 +60,28 @@ class AlertResponseTest
         {
             return new AlertResponseService(mapper, 10);
         }
+
+        @Bean
+        AlertDeliveryMapper deliveryMapper(DataSource source) throws Exception
+        {
+            var factory = new SqlSessionFactoryBean();
+            factory.setDataSource(source);
+            factory.setMapperLocations(new ClassPathResource("mapper/nursing/AlertDeliveryMapper.xml"));
+            return new SqlSessionTemplate(factory.getObject()).getMapper(AlertDeliveryMapper.class);
+        }
+
+        @Bean
+        AlertDeliveryService delivery(AlertDeliveryMapper mapper)
+        {
+            return new AlertDeliveryService(mapper);
+        }
     }
 
     private final LocalDateTime created = LocalDateTime.of(2026, 1, 1, 23, 55);
     @Autowired private DataSourceTransactionManager transactions;
     @Autowired private AlertResponseMapper mapper;
     @Autowired private AlertResponseService service;
+    @Autowired private AlertDeliveryMapper delivery;
     @Autowired private ApplicationEventPublisher events;
     private JdbcTemplate db;
 
@@ -76,6 +94,9 @@ class AlertResponseTest
             + "alarm_time timestamp, claimed_at timestamp, processing_time timestamp)");
         db.execute("create table alert_recipient (alert_id bigint, user_id bigint, primary key(alert_id,user_id))");
         db.execute("create table alert_response (alert_id bigint primary key, deadline_at timestamp, escalated_at timestamp)");
+        db.execute("create table alert_delivery (id bigint auto_increment primary key, alert_id bigint, user_id bigint, "
+            + "notify_type int, status int default 0, attempts int default 0, next_retry_at timestamp, "
+            + "acknowledged_at timestamp, unique(alert_id,user_id,notify_type))");
         db.update("insert into alert_data (id,status,type,create_time,alarm_time) values(43,0,1,?,?),(44,0,0,?,?)",
             created, created.minusMinutes(4), created.minusDays(3), created.minusDays(3));
         db.update("insert into alert_recipient values(43,7),(43,1),(44,7)");
@@ -115,6 +136,22 @@ class AlertResponseTest
         });
         new AlertResponseService(mapper, 0).track(change(AlertChange.CREATED));
         assertEquals(0, db.queryForObject("select count(*) from alert_response", Integer.class));
+    }
+
+    @Test
+    void rollbackDoesNotDeliverAndClaimStopsAllOutstandingNotifications()
+    {
+        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
+            events.publishEvent(change(AlertChange.CREATED));
+            tx.setRollbackOnly();
+        });
+        assertEquals(0, db.queryForObject("select count(*) from alert_delivery", Integer.class));
+        publish(AlertChange.CREATED);
+        assertEquals(List.of(1L, 7L), db.queryForList(
+            "select user_id from alert_delivery where alert_id=43 and status=0 and notify_type=1 order by user_id", Long.class));
+        db.update("update alert_delivery set status=1, acknowledged_at=now() where user_id=7");
+        publish(AlertChange.CLAIMED);
+        assertEquals(List.of(2, 1), db.queryForList("select status from alert_delivery order by user_id", Integer.class));
     }
 
     @Test

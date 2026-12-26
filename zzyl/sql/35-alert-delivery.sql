@@ -1,0 +1,18 @@
+-- 在 29 之后执行。仅新提醒入队，接收关系解除时相应停止投递。
+SET NAMES utf8mb4;
+CREATE TABLE IF NOT EXISTS alert_delivery (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    alert_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    notify_type TINYINT NOT NULL COMMENT '1 报警产生，4 超时升级',
+    status TINYINT NOT NULL DEFAULT 0 COMMENT '0 待回执，1 浏览器已收到，2 已失效，3 重试耗尽',
+    attempts TINYINT NOT NULL DEFAULT 0 COMMENT '已追加的重试次数',
+    next_retry_at DATETIME NOT NULL,
+    acknowledged_at DATETIME DEFAULT NULL COMMENT '浏览器收件时间，与员工接单分开记录',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_delivery_notice (alert_id, user_id, notify_type),
+    KEY ix_delivery_due (status, next_retry_at, id),
+    KEY ix_delivery_pending (user_id, status, id),
+    CONSTRAINT fk_delivery_recipient FOREIGN KEY (alert_id, user_id)
+        REFERENCES alert_recipient(alert_id, user_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='报警提醒投递';
