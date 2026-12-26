@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export ZZYL_RELEASE="${ZZYL_RELEASE:-local}"
 env_file="${ZZYL_ENV_FILE:-$PWD/.local/deploy.env}"
+project="${ZZYL_DEPLOY_PROJECT-zzyl-deploy}"
 frontend="$PWD/../zzyl-vue3"
 jar_path="$PWD/zzyl-admin/target/zzyl-admin.jar"
 
@@ -13,7 +14,6 @@ local_docker() {
 }
 
 compose() {
-  local project="${ZZYL_DEPLOY_PROJECT-zzyl-deploy}"
   case "$project" in
     zzyl-deploy) ;;
     zzyl-deploy-verify)
@@ -53,10 +53,10 @@ images() {
       [[ -z $existing ]] || fail '镜像标签已存在，请使用新构建号。'
     done
   fi
-  # 通过文件清单限制构建上下文，不发送工作区、配置或运行数据。
-  tar -cf - -C "$PWD/deploy" api.Dockerfile -C "$(dirname "$jar_path")" zzyl-admin.jar |
+  # 只发送构建产物和清单中的文件。gzip 让 BuildKit 能识别以 macOS 扩展头开头的归档。
+  COPYFILE_DISABLE=1 tar -czf - -C "$PWD/deploy" api.Dockerfile -C "$(dirname "$jar_path")" zzyl-admin.jar |
     local_docker build --label "org.opencontainers.image.revision=$revision" -f api.Dockerfile -t "zzyl-api:$ZZYL_RELEASE" -
-  tar -cf - -C "$PWD/deploy" web.Dockerfile zzyl-vue.conf -C "$frontend" dist |
+  COPYFILE_DISABLE=1 tar -czf - -C "$PWD/deploy" web.Dockerfile zzyl-vue.conf -C "$frontend" dist |
     local_docker build --label "org.opencontainers.image.revision=$revision" -f web.Dockerfile -t "zzyl-web:$ZZYL_RELEASE" -
 }
 
@@ -97,7 +97,7 @@ preflight() {
   redis=$(compose ps -q redis 2>/dev/null) || fail '无法定位 Redis，请检查独立部署配置和服务状态。'
   # 已有容器保留旧配置。只在管道中读取候选 API 的实际连接参数。
   compose config --format json 2>/dev/null |
-    env -i "PATH=$PATH" "HOME=$HOME" python3 -B deploy/preflight.py "$mysql" "$redis"
+    env -i "PATH=$PATH" "HOME=$HOME" python3 -B deploy/preflight.py "$project" "$mysql" "$redis"
 }
 
 check_image_ids() {
