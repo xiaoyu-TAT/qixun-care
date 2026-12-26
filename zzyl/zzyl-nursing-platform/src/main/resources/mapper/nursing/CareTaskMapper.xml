@@ -83,4 +83,24 @@
         values (#{task}, #{kind}, #{from}, #{to}, #{operator}, #{now},
                 <choose><when test="kind == 1">null</when><otherwise>#{now}</otherwise></choose>)
     </insert>
+
+    <select id="lockTaskStay" resultType="long">
+        select id from check_in where id = (select check_in_id from care_task where id = #{id}) for update
+    </select>
+    <select id="lockTask" resultType="com.zzyl.nursing.care.CareTask">
+        select id, check_in_id as checkInId, status, shift_no as shiftNo, assignee_id as assigneeId,
+               pending_to_id as pendingToId, scheduled_at as scheduledAt, version
+        from care_task where id = #{id} for update
+    </select>
+    <select id="lockNurse" resultType="long">
+        select u.user_id from sys_user u where u.user_id = #{user} and <include refid="eligible"/> for update
+    </select>
+    <update id="assign">
+        update care_task set assignee_id = #{nurse}, pending_to_id = null, version = version + 1
+        where id = #{task.id} and status = 0 and version = #{task.version}
+    </update>
+    <update id="cancelTransfer">
+        update care_transfer set cancelled_at = #{now}
+        where task_id = #{id} and confirmed_at is null and cancelled_at is null
+    </update>
 </mapper>

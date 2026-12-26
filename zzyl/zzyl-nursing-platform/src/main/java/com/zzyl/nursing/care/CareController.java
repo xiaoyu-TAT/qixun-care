@@ -1,0 +1,65 @@
+package com.zzyl.nursing.care;
+
+import com.zzyl.common.annotation.Log;
+import com.zzyl.common.core.controller.BaseController;
+import com.zzyl.common.core.domain.AjaxResult;
+import com.zzyl.common.enums.BusinessType;
+import com.zzyl.common.utils.SecurityUtils;
+import com.zzyl.nursing.task.CareTaskJob;
+import io.swagger.annotations.Api;
+import io.swagger.annotations.ApiOperation;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+@Api(tags = "护理执行")
+@RestController
+@RequestMapping("/nursing/care")
+@RequiredArgsConstructor
+public class CareController extends BaseController
+{
+    private static final String LIST = "@ss.hasPermi('nursing:care:list')";
+    private static final String MANAGE = LIST + " and @ss.hasPermi('nursing:care:manage')";
+    private final CareOperations operations;
+    private final CareTaskJob job;
+
+    @ApiOperation("补排当天护理任务")
+    @PreAuthorize(MANAGE)
+    @Log(title = "补排护理任务", businessType = BusinessType.INSERT, isSaveResponseData = false)
+    @PostMapping("/generate")
+    public AjaxResult generate()
+    {
+        return success(job.refresh());
+    }
+
+    @ApiOperation("查询可分配护理员")
+    @PreAuthorize(LIST + " and @ss.hasAnyPermi('nursing:care:manage,nursing:care:execute')")
+    @GetMapping("/{id}/nurses")
+    public AjaxResult nurses(@PathVariable Long id)
+    {
+        return success(operations.nurses(id, getUserId(), manager(), now()));
+    }
+
+    @ApiOperation("分配或转派护理任务")
+    @PreAuthorize(MANAGE)
+    @Log(title = "分配护理任务", businessType = BusinessType.UPDATE, isSaveRequestData = false)
+    @PutMapping("/{id}/assign")
+    public AjaxResult assign(@PathVariable Long id, @Validated @RequestBody CareRequest.Assignment form)
+    {
+        operations.assign(id, getUserId(), form, now());
+        return success();
+    }
+
+    private static boolean manager()
+    {
+        return SecurityUtils.hasPermi("nursing:care:manage");
+    }
+
+    private static LocalDateTime now()
+    {
+        return LocalDateTime.now(ZoneId.of("Asia/Shanghai"));
+    }
+}

@@ -66,4 +66,10 @@ public interface CareTaskMapper
                   @Param("operator") Long operator, @Param("now") LocalDateTime now);
     void transfer(@Param("task") Long task, @Param("kind") int kind, @Param("from") Long from,
                   @Param("to") Long to, @Param("operator") Long operator, @Param("now") LocalDateTime now);
+
+    Long lockTaskStay(@Param("id") Long id);
+    CareTask lockTask(@Param("id") Long id);
+    Long lockNurse(@Param("user") Long user);
+    int assign(@Param("task") CareTask task, @Param("nurse") Long nurse);
+    int cancelTransfer(@Param("id") Long id, @Param("now") LocalDateTime now);
 }
