@@ -218,6 +218,66 @@ class AlertResponseTest
     }
 
     @Test
+    void concurrentEscalationKeepsOneNewNoticeOnlyForTheOriginalAdministrator() throws Exception
+    {
+        publish(AlertChange.CREATED);
+        var due = created.plusMinutes(10);
+        assertNull(service.escalate(43L, due.minusSeconds(1)));
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(8);
+        var ready = new java.util.concurrent.CyclicBarrier(8);
+        try
+        {
+            java.util.concurrent.Callable<Boolean> attempt = () -> {
+                ready.await(4, java.util.concurrent.TimeUnit.SECONDS);
+                var notice = service.escalate(43L, due);
+                if (notice == null) return false;
+                assertEquals(1L, notice.getUserId());
+                assertEquals(43L, notice.getAlertId());
+                assertEquals(4, notice.getNotifyType());
+                return true;
+            };
+            int winners = 0;
+            for (var result : pool.invokeAll(java.util.Collections.nCopies(8, attempt)))
+                if (result.get()) winners++;
+            assertEquals(1, winners);
+        }
+        finally
+        {
+            pool.shutdownNow();
+        }
+        assertTrue(mapper.due(due).isEmpty());
+        assertEquals(1, delivery.pending(1L).size());
+        assertEquals(4, delivery.pending(1L).get(0).getNotifyType());
+        assertEquals(1, delivery.pending(7L).get(0).getNotifyType());
+        assertEquals(2, db.queryForObject("select count(*) from alert_recipient where alert_id=43", Integer.class));
+        publish(AlertChange.CLAIMED);
+        assertTrue(delivery.pending(1L).isEmpty());
+    }
+
+    @Test
+    void escalationRespectsDisabledOrMissingAdministratorClaimAndTransactionRollback()
+    {
+        publish(AlertChange.CREATED);
+        var due = created.plusMinutes(10);
+        db.update("update sys_user set status='1' where user_id=1");
+        assertTrue(mapper.due(due).isEmpty());
+        assertNull(service.escalate(43L, due));
+        db.update("update sys_user set status='0' where user_id=1");
+        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
+            assertNotNull(service.escalate(43L, due));
+            tx.setRollbackOnly();
+        });
+        assertEquals(List.of(43L), mapper.due(due));
+        db.update("update alert_data set status=2 where id=43");
+        assertNull(service.escalate(43L, due));
+        db.update("update alert_data set status=0 where id=43");
+        db.update("delete from alert_recipient where user_id=1");
+        assertNull(service.escalate(43L, due));
+        assertTrue(mapper.due(due).isEmpty());
+        assertEquals(0, db.queryForObject("select count(*) from alert_delivery where notify_type=4", Integer.class));
+    }
+
+    @Test
     void dailyStatsUseOnlyTheRecipientsOwnAlertsAndExcludeMissingHistory()
     {
         publish(AlertChange.CREATED);

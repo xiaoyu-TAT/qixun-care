@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
@@ -28,6 +29,23 @@ public class AlertResponseService
         // 与新报警一起提交。补判读数可能迟到，接单时限从员工实际能看到的创建时刻开始。
         if (minutes > 0 && change.getNotifyType() == AlertChange.CREATED)
             mapper.start(change.getRecord().getId(), minutes);
+    }
+
+    public List<Long> due(LocalDateTime now)
+    {
+        return mapper.due(now);
+    }
+
+    @Transactional
+    public AlertNotice escalate(Long id, LocalDateTime now)
+    {
+        // 和接单竞争同一条报警，只向原收件人中的在用管理员升级。
+        AlertNotice notice = mapper.lockDue(id, now);
+        if (notice == null || mapper.markEscalated(id, now) != 1) return null;
+        notice.setNotifyType(AlertChange.ESCALATED);
+        mapper.replacePending(id, notice.getUserId());
+        mapper.enqueue(notice, now.plusMinutes(1));
+        return notice;
     }
 
     public List<AlertResponseDay> summary(Long user, int days)
