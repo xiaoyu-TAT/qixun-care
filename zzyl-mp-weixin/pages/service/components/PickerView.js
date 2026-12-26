@@ -236,7 +236,6 @@ const _sfc_main = {
           oldDay.value = dayData + 1;
         }
         if (m > mon) {
-          console.log(data, 145);
           days.value = [...data];
           hours.value = hourBasedata;
           minutes.value = minBasedata;
@@ -358,7 +357,6 @@ const _sfc_main = {
         if (m < mon) {
           days.value = [...data];
         } else {
-          console.log(m, mon, month.value);
           const isInclude = months.value.includes(m);
           days.value = [...data].splice(0, oldDay.value ? oldDay.value : dayData + 1);
           if (!isInclude) {

@@ -7,7 +7,10 @@ const { runInNewContext } = require("node:vm");
 function open(path, request, user = {}) {
   const state = {
     refs: {}, requests: [], messages: [], events: [], storage: { token: "模拟会话" },
-    store: { state: { user }, commit(key, val) { user[key] = val; } }
+    store: { state: { user }, commit(key, val) {
+      user[key] = val;
+      if (key === "user/setGoodsData") user.goodsData = val;
+    } }
   };
   const wx = {
     createPage(page) { state.definition = page; },

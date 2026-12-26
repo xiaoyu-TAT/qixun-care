@@ -79,3 +79,74 @@ test("订单详情遇到无效编号、业务失败或关联已失效均不泄�
   await page.show();
   assert.equal(page.requests.length, 2);
 });
+
+const service = { id: 8, name: "合成护理", unit: "次", price: 12.5, canOrder: true };
+const selection = { projectId: 8, linkId: 88, elderId: 42, serviceTime: "2035-06-01 09:05:00" };
+
+test("详情和确认页只在内存传选项，按服务端价格核对，不把家人和费用放进链接", async () => {
+  const user = { goodsData: {} };
+  const page = open("pages/service/details", async () => ({ code: 200, data: service }), user).setup();
+  page.load({ id: 8 });
+  await tick();
+  page.render().w({ id: 88, elderId: 42, elderName: "合成长者", elderVo: { name: "合成长者" } });
+  page.render().r("2035.6.1 9:5", { year: 2035, month: 6, day: 1, hour: 9, mins: 5 });
+  await page.render().p();
+  assert.equal(page.url, "/pages/service/orderVerify");
+  assert.deepEqual({ ...user.goodsData.selection }, selection);
+  const verify = open("pages/service/orderVerify", async () => ({
+    code: 200, data: { ...record, serviceTime: selection.serviceTime, amount: 15 }
+  }), user).setup();
+  await verify.load({ item: "旧参数" });
+  assert.equal(verify.requests[0].url, "/orders/check");
+  assert.deepEqual({ ...verify.requests[0].params }, selection);
+  assert.equal(verify.render().price, "15.00");
+  assert.equal(user.goodsData.selection, undefined);
+});
+
+test("重试使用同一请求号，确认前后价格变动要求重新核对，成功只跳本人订单", async () => {
+  const user = { goodsData: { ...service, selection } };
+  let outcome = 500;
+  const page = open("pages/service/orderVerify", async ({ url }) =>
+    url === "/orders/check" ? { code: 200, data: { ...record, serviceTime: selection.serviceTime } }
+      : { code: outcome, msg: "内部错误", data: { id: 73 } }, user).setup();
+  await page.load({});
+  await Promise.all([page.render().submit(), page.render().submit()]);
+  assert.equal(page.requests.length, 2);
+  assert.equal(page.requests[1].params.expectedAmount, "12.50");
+  assert.equal(page.requests[1].params.expectedName, "合成护理");
+  assert.equal(page.requests[1].params.expectedUnit, "次");
+  assert.equal(page.url, undefined);
+  assert.equal(page.messages.includes("内部错误"), false);
+  outcome = 409;
+  await page.render().submit();
+  assert.equal(page.requests[2].params.requestId, page.requests[1].params.requestId);
+  assert.match(page.requests[2].params.requestId, /^[A-Za-z0-9_-]{16,64}$/);
+  assert.equal(page.render().quote, null);
+  await page.render().retry();
+  outcome = 200;
+  await page.render().submit();
+  assert.equal(page.url, "/subPages/order/details?id=73");
+  assert.equal(page.requests.at(-1).url, "/orders");
+});
+
+test("直接进入确认页不接受旧链接金额、身份或订单参数，不发起创建请求", async () => {
+  const page = open("pages/service/orderVerify", async () => ({ code: 200 }), { goodsData: {} }).setup();
+  await page.load({ item: encodeURIComponent(JSON.stringify({ ...selection, amount: 1 })) });
+  await page.render().submit();
+  assert.equal(page.requests.length, 0);
+  assert.equal(page.render().quote, null);
+  for (const file of ["pages/service/details.js", "pages/service/orderVerify.js", "pages/api/service.js"]) {
+    assert.doesNotMatch(source(file), /console\.log|requestPayment|goodsPay|\/subPages\/pay/);
+  }
+});
+
+test("切换会员后确认页不再展示上一会员的报价，也不能使用其草稿下单", async () => {
+  const user = { goodsData: { ...service, selection } };
+  const page = open("pages/service/orderVerify", async () => ({ code: 200, data: record }), user).setup();
+  await page.load({});
+  page.storage.token = "另一次模拟会话";
+  page.show();
+  await page.render().submit();
+  assert.equal(page.render().quote, null);
+  assert.equal(page.requests.length, 1);
+});
