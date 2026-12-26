@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zzyl.nursing.care.mapper.CareTaskMapper">
+    <!-- 退住、合同过期或床位变化时也要处理遗留待办。 -->
+    <select id="stays" resultType="long">
+        select id from check_in where status = 0 and #{now} between start_date and end_date
+        union select check_in_id from care_task where status = 0
+    </select>
+    <select id="lockStay" resultType="long">
+        select id from check_in where id = #{id} for update
+    </select>
+    <select id="activeStay" resultType="com.zzyl.nursing.care.mapper.CareTaskMapper$Stay">
+        select c.elder_id as elderId, c.start_date as startDate,
+               greatest(c.start_date, c.create_time, k.start_date) as effectiveFrom,
+               least(c.end_date, k.end_date) as effectiveUntil
+        from check_in c join elder e on e.id = c.elder_id and e.status = 1 and e.bed_id = c.bed_id
+        join bed b on b.id = c.bed_id and b.bed_status = 1
+        join contract k on k.check_in_id = c.id and k.elder_id = c.elder_id and k.status = 1
+        where c.id = #{id} and c.status = 0 and c.create_time &lt;= #{now}
+          and #{now} between c.start_date and c.end_date and #{now} between k.start_date and k.end_date
+        for update
+    </select>
+    <select id="plans" resultType="com.zzyl.nursing.care.mapper.CareTaskMapper$Item">
+        select p.id as planId, p.plan_name as planName, j.id as projectId, j.name as projectName,
+               d.execute_cycle as cycle, d.execute_frequency as frequency, d.execute_time as expression,
+               coalesce(d.update_time, d.create_time) as changedAt
+        from check_in_config cf
+        join nursing_level l on l.id = cf.nursing_level_id and l.status = 1
+        join nursing_plan p on p.id = l.plan_id and p.status = 1
+        join nursing_project_plan d on d.plan_id = p.id
+        join nursing_project j on j.id = d.project_id and j.status = 1
+        where cf.check_in_id = #{id} order by j.id
+    </select>
+    <select id="scheduled" resultType="long">
+        select project_id from care_task
+        where check_in_id = #{id} and scheduled_at &gt;= #{start} and scheduled_at &lt; #{end}
+    </select>
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        insert into care_task (check_in_id, elder_id, plan_id, plan_name, project_id, project_name,
+                               scheduled_at, due_at, shift_no, assignee_id)
+        values (#{checkInId}, #{elderId}, #{planId}, #{planName}, #{projectId}, #{projectName},
+                #{scheduledAt}, #{dueAt}, #{shiftNo}, #{assigneeId})
+    </insert>
+    <update id="stopTransfers">
+        update care_transfer set cancelled_at = #{now} where confirmed_at is null and cancelled_at is null
+          and task_id in (select id from care_task where check_in_id = #{id} and status = 0)
+    </update>
+    <update id="voidOpen">
+        update care_task set status = 3, pending_to_id = null, version = version + 1
+        where check_in_id = #{id} and status = 0
+    </update>
+</mapper>
