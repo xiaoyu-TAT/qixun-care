@@ -17,7 +17,7 @@
 
 ```sh
 ./dev.sh infra
-for file in sql/16-iot-device.sql sql/17-iot-data.sql sql/18-smart-bed.sql sql/19-iot-alert.sql sql/20-member-watch.sql sql/27-iot-report-time.sql
+for file in sql/16-iot-device.sql sql/17-iot-data.sql sql/18-smart-bed.sql sql/19-iot-alert.sql sql/20-member-watch.sql sql/27-iot-report-time.sql sql/28-alert-claim.sql
 do
   docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --default-character-set=utf8mb4 -u"$MYSQL_USER" zzyl' < "$file" || break
 done
@@ -30,7 +30,8 @@ done
 | [18](sql/18-smart-bed.sql) | 楼层、房间、床位和老人关联，智能床位权限 |
 | [19](sql/19-iot-alert.sql) | 规则、事件、接收人、护理分工，Quartz 任务 `iotAlertTask.evaluate` |
 | [20](sql/20-member-watch.sql) | 会员与本次入住关联表 `family_watch_link`，依赖 [15](sql/15-family-member.sql) |
-| [27](sql/27-iot-report-time.sql) | `device_data.create_time` 按毫秒记录入库时间，默认值为 `CURRENT_TIMESTAMP(3)`。`alert_data.report_check_in_id` 仅在内部区分不同入住，普通报警留空。已执行 16 至 20 的库只需为本功能补 27，升级前按[数据库升级说明](README.md#数据库升级)备份并安排维护窗口 |
+| [27](sql/27-iot-report-time.sql) | `device_data.create_time` 按毫秒记录入库时间，默认值为 `CURRENT_TIMESTAMP(3)`。`alert_data.report_check_in_id` 仅在内部区分不同入住，普通报警留空。升级前按[数据库升级说明](README.md#数据库升级)备份并安排维护窗口 |
+| [28](sql/28-alert-claim.sql) | 已执行 27 的库只需补 28。新增接单员工编号和接单时间，可重复执行，旧报警的接单信息留空。 |
 
 补齐配置后运行 `./dev.sh start`。若应用已启动，使用 `./dev.sh restart` 重建并加载后端，再重新登录以刷新菜单和权限。管理端通过 Vite 的 `/dev-api` 访问后端，手机端使用独立的 `/member` 登录。
 
@@ -129,7 +130,7 @@ InnoDB 的 B+ 树按索引列顺序排列。联合索引 `uk_report` 的前三�
 2. 系统管理员接收两类报警。设备异常发给启用的维修工，老人异常发给该老人的负责护理员。先在用户管理分配对应角色，再在报警规则的“接收人设置”中为在住老人指定护理员。已有账号需要重新登录获取新权限。
 3. 使用测试环境中的烟雾报警器创建一条启用的设备异常规则，选择 `IndoorTemperature >= 55`，持续 1 分钟，全天有效，沉默 5 分钟。以接收人登录，打开“报警记录”，确认“实时通知已连接”。同样的规则已存在时直接使用即可。
 4. 执行 `.local/iot-venv/bin/python bin/report_iot.py smoke --temperature 58`。本分钟内暂缓上报普通值，避免最后一次读数覆盖这次异常。下一分钟第 5 秒后检查弹窗、报警记录和床位高亮。
-5. 点击弹窗定位对应事件，填写处理结果并提交。多个接收人共享同一处理结果。处理后执行 `.local/iot-venv/bin/python bin/report_iot.py smoke` 恢复常规模拟值。语音提醒默认关闭，可在支持语音的浏览器中手动启用。
+5. 点击通知定位报警，选择“接单”，核对设备和位置后点击“确认接单”。核实情况后点击“处理”，填写结果并确认。处理后执行 `.local/iot-venv/bin/python bin/report_iot.py smoke` 恢复常规模拟值。语音提醒默认关闭，可在支持语音的浏览器中手动启用。
 
 [分钟任务](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/task/IotAlertTask.java)每分钟第 5 秒按上海时间检查最近 **5 个完整自然分钟**。例如 00:02:05 这一轮从前一天 23:57:00 查到当天 00:02:00 之前，当前分钟和未来读数不参与。按时调度时，每分钟的读数在首次判断后还有 4 次补判机会。窗口外的分钟不再单独触发报警。已有任务的备注可能仍写着“上一完整分钟”，升级后沿用原调度配置即可。
 
@@ -140,6 +141,18 @@ InnoDB 的 B+ 树按索引列顺序排列。联合索引 `uk_report` 的前三�
 老人异常要求在住老人、当前床位和本次入住记录相符。设备改绑后只看新绑定版本。重新入住时，从设备绑定、入住开始、实际办理和规则生效四个时刻中最晚的一个开始判断，补录入住也不会带入之前的读数。相同规则版本、设备绑定版本和老人每分钟最多一条报警。即使在同一分钟重新入住，前一次入住的沉默期也不会阻止后续分钟的报警。
 
 浏览器使用短时一次性票据连接 `/ws/alerts`，开发和部署分别通过 Vite 与 [Nginx](deploy/zzyl-vue.conf) 转发。看板收到刷新通知后按权限查询。个人弹窗定向推送给该条记录的接收人。断线期间可手动查询报警记录。当前部署使用单个后端实例。
+
+### 接单与完成
+
+老人异常、设备异常和长时间未上报共用以下流程。只有该报警的原接收人同时具备报警记录查看、处理权限才能接单和处理。
+
+| 状态 | 值班人员的操作 |
+| --- | --- |
+| 未处理（0） | 确认接单后，服务端记录当前员工和接单时间。多人同时确认时仅一人成功，重复点击不会改写归属或时间。 |
+| 处理中（2） | 接单人点击“处理”提交结果，其他接收人可查看进度。符合当前绑定和入住条件的报警继续高亮。 |
+| 已完成（1） | 可查看原处理人、时间和结果。历史已完成报警无需补接单。 |
+
+`PUT /alert-data/claim/{id}` 无需请求体。原 `PUT /alert-data/handleAlertData/{id}` 继续接收 `processingResult`，只允许本人完成已接单的报警。旧客户端直接提交会收到先接单提示，请刷新到新版管理端。接单通知只刷新状态，不重复弹窗或播报。
 
 ### 长时间未上报提醒
 

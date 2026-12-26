@@ -96,7 +96,7 @@ public class AlertService
     {
         alerts.insert(record);
         alerts.addRecipients(record);
-        events.publishEvent(new AlertChange(record, alerts.recipients(record.getId()), false));
+        events.publishEvent(new AlertChange(record, alerts.recipients(record.getId()), AlertChange.CREATED));
     }
 
     // 持续周期没有业务上限。向前分批验证，遇到空缺或正常值立即停止。
@@ -126,13 +126,33 @@ public class AlertService
         return alerts.list(query, user);
     }
 
-    @Transactional
-    public void resolve(Long id, Long user, String name, String result)
+    private AlertRecord received(Long id, Long user)
     {
         AlertRecord record = alerts.find(id, user);
         if (record == null) throw new ServiceException("你没有处理这条报警的权限，请返回自己的报警列表。", 403);
-        if (record.getStatus() == 1 || alerts.resolve(id, user, name, result.trim()) == 0)
-            throw new ServiceException("报警已被处理，请刷新列表查看结果。");
-        events.publishEvent(new AlertChange(record, alerts.recipients(id), true));
+        if (record.getStatus() == 1) throw new ServiceException("报警已完成，请刷新列表查看结果。");
+        return record;
+    }
+
+    @Transactional
+    public void claim(Long id, Long user)
+    {
+        AlertRecord record = received(id, user);
+        // 接单归属由条件更新决定，不能依赖先前读到的状态。
+        if (alerts.claim(id, user) != 1)
+            throw new ServiceException("该报警已接单或已完成，请刷新列表查看。");
+        events.publishEvent(new AlertChange(record, alerts.recipients(id), AlertChange.CLAIMED));
+    }
+
+    @Transactional
+    public void resolve(Long id, Long user, String name, String result)
+    {
+        AlertRecord record = received(id, user);
+        if (record.getStatus() == 0) throw new ServiceException("请先确认接单，再填写处理结果。");
+        if (!Boolean.TRUE.equals(record.getClaimedByMe()))
+            throw new ServiceException("该报警已由其他员工接单，请返回列表查看进度。", 403);
+        if (alerts.resolve(id, user, name, result.trim()) != 1)
+            throw new ServiceException("报警状态已变化，请刷新列表查看。");
+        events.publishEvent(new AlertChange(record, alerts.recipients(id), AlertChange.RESOLVED));
     }
 }

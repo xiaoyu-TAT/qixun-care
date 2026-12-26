@@ -3,7 +3,7 @@
     <header>
       <el-tag size="small" :type="device.locationType ? 'info' : 'success'">{{ scope }}</el-tag>
       <strong>{{ device.deviceName }}</strong>
-      <el-tag v-if="device.alerting" type="danger" size="small">报警待处理</el-tag>
+      <el-tag v-if="device.alerting" type="danger" size="small">报警未完成</el-tag>
       <span>{{ lastReport }}</span>
     </header>
     <dl v-if="readings.length">

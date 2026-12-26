@@ -64,7 +64,7 @@ class ReportTimeoutTest
         order.verify(alerts).reportTimeouts(7L, now, 7);
         order.verify(alerts).insert(current);
         order.verify(alerts).addRecipients(current);
-        order.verify(events).publishEvent(argThat((AlertChange change) -> !change.isResolved()
+        order.verify(events).publishEvent(argThat((AlertChange change) -> change.getNotifyType() == AlertChange.CREATED
             && change.getRecord() == current && change.getRecipients().equals(List.of(1L, 9L))));
         assertEquals(1, current.getType());
         assertEquals(0L, current.getElderId());

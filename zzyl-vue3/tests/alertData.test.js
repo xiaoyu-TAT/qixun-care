@@ -50,7 +50,7 @@ function inbox(t, id, { save, load } = {}) {
     delete globalThis.window
   })
   function edit(id, text) {
-    page.show({ id, status: 0 }, true)
+    page.show({ id, status: 2, claimedByMe: true }, true)
     page.editor = { validate: async () => true }
     page.form.processingResult = text
   }
@@ -60,6 +60,60 @@ function inbox(t, id, { save, load } = {}) {
   }
   return { page, edit, notify, writes, messages, reads }
 }
+
+test('未处理报警只在确认后接单，不传身份、时间和处理结果，重复点击只发一次', async t => {
+  const { page, writes, reads, messages } = inbox(t, '43')
+  page.show({ id: 43, status: 0 }, true)
+  assert.deepEqual(writes, [])
+  const first = page.submit()
+  await page.submit()
+  await first
+  assert.deepEqual(writes, [['/alert-data/claim/43', undefined]])
+  assert.deepEqual(reads, ['43', '43'])
+  assert.equal(page.selected, null)
+  assert.deepEqual(messages, ['已接单'])
+})
+
+test('他人接单及已完成报警不能打开处理表单或写入', async t => {
+  const { page, writes } = inbox(t, '43')
+  for (const status of [2, 1]) {
+    page.show({ id: 43, status, claimedByMe: false }, true)
+    assert.equal(page.selected, null)
+    await page.submit()
+  }
+  assert.deepEqual(writes, [])
+})
+
+test('切换通知使旧接单确认失效，已发出的接单回包不能影响新报警', async t => {
+  let finish
+  const { page, notify, edit, writes, messages } = inbox(t, '43', {
+    save: () => new Promise(resolve => { finish = resolve })
+  })
+  page.show({ id: 43, status: 0 }, true)
+  await notify(42)
+  await page.submit()
+  assert.deepEqual(writes, [])
+  page.show({ id: 42, status: 0, alertRuleId: 0 }, true)
+  const pending = page.submit()
+  assert.deepEqual(writes, [['/alert-data/claim/42', undefined]])
+  await notify(43)
+  edit(43, '本人处理')
+  finish()
+  await pending
+  assert.deepEqual(messages, [])
+  assert.equal(page.selected.id, 43)
+  assert.equal(page.form.processingResult, '本人处理')
+})
+
+test('接单冲突后关闭过期确认并重新读取归属', async t => {
+  const { page, reads, messages } = inbox(t, '43', { save: () => Promise.reject() })
+  page.show({ id: 43, status: 0 }, true)
+  await page.submit()
+  assert.equal(page.selected, null)
+  assert.equal(page.saving, false)
+  assert.deepEqual(reads, ['43', '43'])
+  assert.deepEqual(messages, [])
+})
 
 test('从报警 43 切到 42，旧确认失效，重新处理只能发送新草稿', async t => {
   const { page, edit, notify, writes } = inbox(t, '43')
@@ -107,7 +161,7 @@ test('校验中连续切到 42 再回到 43，旧校验不能提交重开的表�
 
 test('逐次切到 42 再回到 43，旧校验结束后只有主动确认才能提交新草稿', async t => {
   const { page, edit, notify, writes, reads } = inbox(t, '43', {
-    load: id => ({ rows: [{ id: Number(id), status: 0 }], total: 1 })
+    load: id => ({ rows: [{ id: Number(id), status: 2, claimedByMe: true }], total: 1 })
   })
   edit(43, '旧草稿')
   const oldDialog = page.selected

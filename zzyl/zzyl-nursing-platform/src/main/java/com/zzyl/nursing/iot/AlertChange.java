@@ -8,7 +8,11 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class AlertChange
 {
+    public static final int CREATED = 1;
+    public static final int RESOLVED = 2;
+    public static final int CLAIMED = 3;
+
     private final AlertRecord record;
     private final List<Long> recipients;
-    private final boolean resolved;
+    private final int notifyType;
 }

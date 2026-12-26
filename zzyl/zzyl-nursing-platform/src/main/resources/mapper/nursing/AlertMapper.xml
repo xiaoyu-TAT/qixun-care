@@ -156,6 +156,7 @@
     <sql id="inbox">
         select x.id, <include refid="snapshot"/>, x.alert_rule_id as alertRuleId, x.alert_rule_name as alertRuleName,
                x.function_name as functionName, x.alert_reason as alertReason, x.type, x.status,
+               x.claimed_at as claimedAt, case when x.claimed_by = #{user} then 1 else 0 end as claimedByMe,
                x.processing_result as processingResult, x.processor_id as processorId,
                x.processor_name as processorName, x.processing_time as processingTime, x.create_time as createTime
         from alert_data x join alert_recipient a on a.alert_id = x.id where a.user_id = #{user}
@@ -173,10 +174,16 @@
     <select id="find" resultType="com.zzyl.nursing.iot.AlertRecord">
         <include refid="inbox"/> and x.id = #{id}
     </select>
+    <sql id="receivedByUser">
+        exists (select 1 from alert_recipient where alert_id = #{id} and user_id = #{user})
+    </sql>
+    <update id="claim">
+        update alert_data set status = 2, claimed_by = #{user}, claimed_at = now()
+        where id = #{id} and status = 0 and <include refid="receivedByUser"/>
+    </update>
     <update id="resolve">
-        update alert_data x join alert_recipient a on a.alert_id = x.id
-        set x.status = 1, x.processor_id = #{user}, x.processor_name = #{name},
-            x.processing_result = #{result}, x.processing_time = now()
-        where x.id = #{id} and a.user_id = #{user} and x.status = 0
+        update alert_data set status = 1, processor_id = #{user}, processor_name = #{name},
+            processing_result = #{result}, processing_time = now()
+        where id = #{id} and status = 2 and claimed_by = #{user} and <include refid="receivedByUser"/>
     </update>
 </mapper>

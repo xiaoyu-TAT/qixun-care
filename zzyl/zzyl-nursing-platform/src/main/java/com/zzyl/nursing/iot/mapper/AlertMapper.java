@@ -32,5 +32,6 @@ public interface AlertMapper
     List<Long> recipients(@Param("id") Long id);
     List<AlertRecord> list(@Param("query") AlertQuery query, @Param("user") Long user);
     AlertRecord find(@Param("id") Long id, @Param("user") Long user);
+    int claim(@Param("id") Long id, @Param("user") Long user);
     int resolve(@Param("id") Long id, @Param("user") Long user, @Param("name") String name, @Param("result") String result);
 }

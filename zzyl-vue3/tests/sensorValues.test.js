@@ -38,7 +38,7 @@ test('同一设备跨日的指标各自显示上海上报时间，设备取最�
     { serviceId: 'a', functionId: 'HeartRate', dataValue: '72', alarmTime: '2026-12-26T00:00:02.1' },
     { serviceId: 'a', functionId: 'BodyTemp', dataValue: '36.5', alarmTime: '2026-12-25T23:59:58.123' }
   ], true)
-  assert.match(header, /报警待处理 最后上报 2026-12-26 00:00:02/)
+  assert.match(header, /报警未完成 最后上报 2026-12-26 00:00:02/)
   assert.deepEqual(readings, ['心率 72次/分 上报 2026-12-26 00:00:02', '体温 36.5℃ 上报 2026-12-25 23:59:58'])
 })
 
@@ -50,7 +50,7 @@ test('按每个指标的上海时间跨日计时，满五分钟才提示，零�
     { serviceId: 'b', functionId: 'HeartRate', dataValue: 68, alarmTime: '2026-12-25T23:59:00.101' },
     { serviceId: 'a', functionId: 'BodyTemp', dataValue: '36.5', alarmTime: '2026-12-25T22:57:00' }
   ], true, now)
-  assert.match(header, /报警待处理 最后上报 2026-12-26 00:04:00/)
+  assert.match(header, /报警未完成 最后上报 2026-12-26 00:04:00/)
   assert.deepEqual(readings, [
     '心率 72次/分 上报 2026-12-26 00:04:00',
     '电量 0% 上报 2026-12-25 23:59:00 5 分钟未更新',

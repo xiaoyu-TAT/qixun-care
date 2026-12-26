@@ -17,6 +17,8 @@ public class AlertRecord extends DeviceData
     private String alertReason;
     private LocalDateTime periodAt;
     private Long elderId;
+    private LocalDateTime claimedAt;
+    private Boolean claimedByMe;
     private Long processorId;
     private String processorName;
     private LocalDateTime processingTime;
