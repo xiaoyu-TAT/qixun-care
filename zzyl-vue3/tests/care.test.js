@@ -72,6 +72,20 @@ test('跨班待办清除日期，筛选回第一页，护理员不能补排或�
   assert.ok(!calls[4].params.elderName)
 })
 
+test('当天没有排期时能查看全部日期并保留其他筛选', async t => {
+  const { page, calls } = mount(t, Board, 'manage', async () => ({ rows: [], total: 0 }))
+  await setImmediate()
+  Object.assign(page.filters, { shift: 1, elderName: '甲' })
+  await page.search()
+  await page.allDays()
+  assert.ok(!calls[2].params.day)
+  assert.equal(calls[2].params.shift, 1)
+  assert.equal(calls[2].params.elderName, '甲')
+  assert.equal(calls[2].params.pageNum, 1)
+  await page.changeTab('all')
+  assert.match(calls[3].params.day, /^\d{4}-\d{2}-\d{2}$/)
+})
+
 test('主管补排防连点并展示未排期项目，刷新保留筛选', async t => {
   const result = { created: 5, closed: 1, failed: 0, invalid: ['计划甲 · 项目乙'] }
   const { page, calls } = mount(t, Board, 'manage', async ({ method }) =>

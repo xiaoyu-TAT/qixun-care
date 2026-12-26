@@ -18,7 +18,7 @@
       <p v-if="summary.invalid.length">请在护理计划中核对以下项目的日期、时间和频次，再补排。{{ summary.invalid.join('、') }}</p>
     </el-alert>
 
-    <nav aria-label="护理任务范围" class="tabs">
+    <nav aria-label="护理任务范围" class="tabs" :class="{ supervisor: manager }">
       <button v-for="tab in tabs" :key="tab.key" :aria-pressed="view === tab.key" @click="changeTab(tab.key)">
         {{ tab.label }}
       </button>
@@ -49,6 +49,7 @@
     <section v-loading="loading" class="tasks" aria-label="护理任务列表">
       <el-empty v-if="!rows.length && !loading" :description="failed ? '加载失败，请重新查询。' : '当前范围内暂无护理任务'">
         <el-button v-if="failed" @click="load()">重新加载</el-button>
+        <el-button v-else-if="applied.day" type="primary" plain @click="allDays">查看全部日期</el-button>
       </el-empty>
       <article v-for="row in rows" :key="row.id" :class="{ overdue: row.overdue, abnormal: row.status === 2 }">
         <div class="time">
@@ -57,7 +58,7 @@
         </div>
         <div class="service">
           <strong>{{ row.projectName }}</strong>
-          <small>{{ row.elderName }} · {{ row.bedNumber }} 床</small>
+          <small>{{ row.elderName }}<span class="bed"> · {{ row.bedNumber }} 床</span></small>
         </div>
         <div class="state">
           <el-tag disable-transitions :type="row.overdue ? 'danger' : statusTypes[row.status]" effect="light">
@@ -159,6 +160,11 @@ function changeTab(key) {
   filters.value = defaults(key)
   autoToday = key === 'all'
   return search(autoToday)
+}
+
+function allDays() {
+  filters.value = { ...applied.value, day: undefined }
+  return search()
 }
 
 function search(followToday = false) {
@@ -308,7 +314,11 @@ small { display: block; font-size: 13px; margin-top: 5px; }
   .filters.expanded { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .filters .buttons { grid-column: 1/-1; }
   .filters :deep(.el-date-editor), .filters :deep(.el-select), .filters > :deep(.el-input) { width: 100%; min-width: 0; }
-  .tabs { gap: 0 16px; margin-top: 8px; }
+  .tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 6px; margin-top: 8px; }
+  .tabs.supervisor { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tabs button { font-size: 14px; }
+  article { grid-template-columns: minmax(0, 1fr) minmax(96px, 36%); }
+  .bed { display: inline-block; max-width: 100%; white-space: pre-wrap; }
   .tasks { margin-top: 8px; }
   .board :deep(.el-button) { min-height: 44px; padding: 0 10px; }
   .board :deep(.el-input__wrapper), .board :deep(.el-select__wrapper) { min-height: 42px; }
