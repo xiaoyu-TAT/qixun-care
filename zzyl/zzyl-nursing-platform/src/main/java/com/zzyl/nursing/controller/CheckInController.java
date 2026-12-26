@@ -1,6 +1,8 @@
 package com.zzyl.nursing.controller;
 
 import javax.validation.Valid;
+import javax.validation.constraints.Size;
+import lombok.Data;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -63,6 +65,23 @@ public class CheckInController extends BaseController
     public AjaxResult apply(@ApiParam("老人、家属、入住配置及签约信息") @Valid @RequestBody CheckInApplyDto form)
     {
         return toAjax(service.apply(form, getUsername()));
+    }
+
+    @Data
+    public static class Search
+    {
+        @Size(max = 50, message = "老人姓名最多 50 个字，请检查后重试。")
+        private String elderName;
+        @Size(max = 18, message = "请核对证件号码后重试。")
+        private String idNumber;
+    }
+
+    @ApiOperation("通过请求体提交查询条件，避免证件号出现在地址栏和访问日志中")
+    @PreAuthorize("@ss.hasPermi('nursing:checkIn:list')")
+    @PostMapping("/search")
+    public TableDataInfo<CheckInListVo> search(@Valid @RequestBody Search query)
+    {
+        return pageQuery(query.getElderName(), query.getIdNumber());
     }
 
     @ApiOperation("查询入住详情")
