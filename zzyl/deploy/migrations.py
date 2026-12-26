@@ -55,10 +55,12 @@ def exercise_migrations(run):
     for path in files[:boundary]:
         run(legacy, path.read_text())
     run(legacy, HISTORY)
+    verify_schema(run(fresh, SCHEMA_QUERY))
     expected = run(fresh, STRUCTURE)
     for _ in range(2):
         for path in files[boundary:]:
             run(legacy, path.read_text())
+        verify_schema(run(legacy, SCHEMA_QUERY))
         if not expected or run(legacy, STRUCTURE) != expected:
             raise ValueError("旧库升级后的列或索引与新库不一致。")
         if run(legacy, """
@@ -68,3 +70,70 @@ def exercise_migrations(run):
                     and claimed_by is null and claimed_at is null and processing_result='已处理')=1
         """) != "1":
             raise ValueError("升级后历史预约或报警状态发生变化。")
+
+
+# 仅输出元数据、权限名和调度入口。禁止在部署库中自动执行初始化或升级 SQL。
+SCHEMA_QUERY = """
+select concat('table:',lower(table_name)) from information_schema.tables where table_schema=database();
+select concat('column:',lower(table_name),'.',lower(column_name))
+from information_schema.columns where table_schema=database();
+select concat(if(non_unique=0,'unique:','index:'),lower(table_name),'.',lower(index_name),'(',
+       group_concat(coalesce(lower(column_name), if(lower(expression) like '%report_check_in_id%',
+           'report_check_in_id','?')) order by seq_in_index),')')
+from information_schema.statistics where table_schema=database() group by table_name,index_name,non_unique;
+select concat('device-time:', max(if(column_name='create_time', datetime_precision, null)), ':',
+              max(if(column_name='create_time_precision',column_default,null)))
+from information_schema.columns where table_schema=database() and table_name='device_data';
+select 'phone:optional' from information_schema.columns where table_schema=database() and
+    table_name='family_member' and column_name='phone' and is_nullable='YES';
+select concat('permission:',perms) from sys_menu where perms like 'nursing:%';
+select concat('job:',replace(trim(invoke_target),'()','')) from sys_job;
+"""
+
+
+def required_objects(files):
+    # 新增表自动纳入。对已知的字段升级、并发约束和非建表迁移逐项确认。
+    upgrades = {
+        "08": {"column:check_in_config.invoice_image"},
+        "15": {"phone:optional"},
+        "19": {"job:iotAlertTask.evaluate", "permission:nursing:alertData:handle"},
+        "26": {"column:reservation." + name for name in ("elder_id", "visitor_name", "visit_time", "status")},
+        "27": {"device-time:3:3", "column:alert_data.report_check_in_id",
+               "unique:alert_data.uk_alert_period(alert_rule_id,revision,device_id,binding_version,"
+               "elder_id,period_at,report_check_in_id)"},
+        "28": {"column:alert_data.claimed_by", "column:alert_data.claimed_at"},
+        "29": {"index:alert_response.ix_response_due(escalated_at,deadline_at)"},
+        "30": {"unique:reservation_slot.uk_reservation_slot(visit_time,visit_type)",
+               "index:reservation.idx_reservation_member_slot(member_id,slot_id,status)",
+               "column:reservation.check_in_id", "column:reservation.mobile_tail"},
+        "31": {"unique:care_task.uk_care_slot(check_in_id,project_id,scheduled_at)"},
+        "32": {"job:careTaskJob.run", "permission:nursing:care:list", "permission:nursing:care:execute"},
+        "33": {"unique:care_order.uk_care_order_request(member_id,request_id)",
+               "unique:care_bill.uk_care_bill_order(order_id)"},
+        "34": {"permission:nursing:insights:list", "permission:nursing:insights:summarize"},
+        "35": {"unique:alert_delivery.uk_delivery_notice(alert_id,user_id,notify_type)",
+               "job:alertDeliveryTask.dispatch", "permission:nursing:alertData:retry"},
+    }
+    table = re.compile(r"^\s*create\s+table\s+(?:if not exists )?[`]?([\w]+)", re.I | re.M)
+    return {path.name: {"table:" + name.lower() for name in table.findall(path.read_text())}
+            | upgrades.get(path.name[:2], set()) for path in files}
+
+
+def verify_schema(output):
+    present = set(output.splitlines())
+    missing = [name for name, required in required_objects(init_files()).items() if required - present]
+    if missing:
+        raise ValueError("部署库与候选版本不兼容，请核对迁移和恢复预案：" + "、".join(missing))
+
+
+if __name__ == "__main__":
+    import sys
+    if sys.argv[1:] == ["query"]:
+        print(SCHEMA_QUERY)
+    elif sys.argv[1:] == ["check"]:
+        try:
+            verify_schema(sys.stdin.read())
+        except ValueError as error:
+            sys.exit(str(error))
+    else:
+        sys.exit("用法：python3 deploy/migrations.py query|check")

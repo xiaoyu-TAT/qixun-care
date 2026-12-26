@@ -1,6 +1,6 @@
 # 容器部署与 Jenkins 流水线
 
-在受信任的单机环境中使用 Docker Compose 部署后端和管理端，由 Nginx 提供统一入口。准备 JDK 17、Maven、Node.js、npm、Bash、tar、curl、OpenSSL 和 Docker Compose 2.24.4 或更新版本。启动 Docker，进入仓库的 `zzyl/` 目录。以下命令均从这里运行。
+在受信任的单机环境中使用 Docker Compose 部署后端和管理端，由 Nginx 提供统一入口。准备 JDK 17、Maven、Node.js、npm、Python 3.9+、Bash、tar、curl、OpenSSL 和 Docker Compose 2.24.4 或更新版本。启动 Docker，进入仓库的 `zzyl/` 目录。以下命令均从这里运行。
 
 ## 本机独立演示环境
 
@@ -24,11 +24,16 @@
 | `config` | 合并[基础服务](../compose.yaml)和[部署配置](compose.yaml)，静默检查配置 |
 | `build` | Maven 清理、编译、运行测试并打包，前端执行 `npm ci` 和 `npm run build`，检查启动类和页面入口 |
 | `images` | 仅用 JAR、dist 和部署文件构建 `zzyl-api`、`zzyl-web` 两个镜像 |
-| `up` | 启动指定版本，等待服务健康，检查管理端、验证码、游客房型列表和预约鉴权 |
+| `infra` | 首次准备独立的 MySQL 与 Redis，已有容器不重建 |
+| `preflight` | 只读核对已启动的部署库表、关键字段、索引、调度入口、菜单及 Redis |
+| `activate` | 再次核对后只切换 API 与 Web，等待健康并检查业务入口 |
+| `up` | 本机依次执行 `infra` 和 `activate` |
 | `verify`、`status`、`stop` | 分别执行访问检查、查看容器状态、停止并保留数据 |
 | `all` 或省略 | 依次检查配置、构建、制作镜像、启动和验证 |
 
 项目名固定为 `zzyl-deploy`，与本机开发项目 `zzyl` 的网络和数据卷分离。MySQL 仅在空卷执行基础配置中的初始化 SQL。升级已有部署库时按[数据库升级说明](../README.md#数据库升级)应用缺少的增量 SQL，勿重放初始化。Redis、附件和日志也使用命名卷。可选的 [ELK 日志排障](logging/README.md)仅读取日志卷。
+
+对旧部署库，先核对备份、缺失增量、维护时间和恢复路径。只读检查会列出缺失或不兼容对象对应的脚本名，请人工核对并按需升级，切勿把该列表直接当成执行清单。脚本不会重放初始化、修改旧库或清空数据。新增结构变更时同步维护 [结构检查](migrations.py) 里的列、索引等要求。CI 会对比新库和升级后数据库，并对 26 号起的增量做重放验证。
 
 ## Java 编码规约检查
 

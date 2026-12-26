@@ -60,3 +60,19 @@ printf '%s\\n' "$*" >> called
         self.assertEqual(0, self.command("./bin/init-env.sh", "--deploy").returncode)
         self.assertEqual("kept", target.read_text())
         self.assertEqual("development", dev.read_text())
+
+    def test_incompatible_schema_never_switches_application_images(self):
+        path = self.work / "deployment"
+        path.write_text("independent")
+        shutil.copy2(ROOT / "deploy/migrations.py", self.work / "deploy")
+        shutil.copy2(ROOT / "compose.yaml", self.work)
+        shutil.copytree(ROOT / "sql", self.work / "sql")
+        self.executable("docker", """
+printf '%s\\n' "$*" >> called
+if [[ "$*" == *"exec -T mysql"* ]]; then cat >/dev/null; echo 'table:sys_config'; fi
+""")
+        result = self.command("./deploy/deploy.sh", "up", ZZYL_ENV_FILE=str(path))
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("28-alert-claim.sql", result.stderr)
+        self.assertIn("exec -T mysql", self.calls.read_text())
+        self.assertNotIn("api web", self.calls.read_text())

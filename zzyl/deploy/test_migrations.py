@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from migrations import init_files, exercise_migrations
+from migrations import SCHEMA_QUERY, exercise_migrations, init_files, required_objects, verify_schema
 
 
 class MigrationTests(unittest.TestCase):
@@ -43,9 +43,26 @@ class MigrationTests(unittest.TestCase):
             calls.append((db, statement))
             if "count(*) from information_schema.tables" in statement:
                 return "0"
+            if statement == SCHEMA_QUERY:
+                return "\n".join(set().union(*required_objects(init_files()).values()))
             return "1"
         exercise_migrations(run)
         for db in ("zzyl", "zzyl_upgrade"):
             for path in init_files():
                 repeats = 2 if db == "zzyl_upgrade" and path.name[:2].isdigit() and int(path.name[:2]) >= 26 else 1
                 self.assertEqual(repeats, calls.count((db, path.read_text())), path.name)
+
+    def test_preflight_rejects_partial_schema_and_incompatible_indexes(self):
+        expected = set().union(*required_objects(init_files()).values())
+        verify_schema("\n".join(expected))
+        for missing in ("table:sys_config", "column:alert_data.claimed_at", "device-time:3:3",
+                        "unique:alert_data.uk_alert_period(alert_rule_id,revision,device_id,binding_version,elder_id,period_at,report_check_in_id)"):
+            with self.subTest(missing=missing):
+                self.assertIn(missing, expected)
+                with self.assertRaises(ValueError):
+                    verify_schema("\n".join(expected - {missing}))
+
+    def test_preflight_is_read_only(self):
+        for query in SCHEMA_QUERY.lower().strip().rstrip(";").split(";"):
+            self.assertTrue(query.strip().startswith("select "))
+        self.assertNotIn("from family_member", SCHEMA_QUERY.lower())

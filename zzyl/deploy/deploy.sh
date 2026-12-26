@@ -60,20 +60,36 @@ verify() {
   echo "已验证管理端、验证码、小程序房型和预约鉴权：http://$address/login"
 }
 
-up() {
+infra() {
   compose config --quiet
-  compose up -d --wait --wait-timeout 240
+  compose up -d --no-recreate --wait --wait-timeout 240 mysql redis
+}
+
+preflight() {
+  compose config --quiet
+  python3 -B deploy/migrations.py query |
+    compose exec -T mysql sh -ec 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql --protocol=tcp -h127.0.0.1 -u"$MYSQL_USER" -N -B "$MYSQL_DATABASE"' |
+    python3 -B deploy/migrations.py check
+  compose exec -T redis redis-cli ping | grep -qx PONG || fail '部署缓存未就绪，请检查 Redis。'
+}
+
+activate() {
+  preflight
+  compose up -d --no-deps --no-build --pull never --wait --wait-timeout 240 api web
   verify
 }
 
 case ${1:-all} in
-  all)     compose config --quiet; build; images; up ;;
+  all)     compose config --quiet; build; images; infra; activate ;;
   build)   build ;;
   images)  images ;;
-  up)      up ;;
+  infra)   infra ;;
+  preflight) preflight ;;
+  activate) activate ;;
+  up)      infra; activate ;;
   verify)  verify ;;
   status)  compose ps -a ;;
   stop)    compose stop ;;
   config)  compose config --quiet ;;
-  *)       fail '用法：./deploy/deploy.sh [all|build|images|up|verify|status|stop|config]' ;;
+  *)       fail '用法：./deploy/deploy.sh [all|build|images|infra|preflight|activate|up|verify|status|stop|config]' ;;
 esac
