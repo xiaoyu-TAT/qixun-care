@@ -60,6 +60,26 @@ class CareListTest
     }
 
     @Test
+    void deadlineChangesTheListAndReminderFilterBeforeNextScan()
+    {
+        // 早上已生成晚间任务，模拟下一次超时扫描尚未执行。
+        var due = NOW.withHour(21);
+        query.setShift(2);
+        var task = fixture.mapper.list(query, 1L, true, due.minusSeconds(1)).get(0);
+        assertFalse(task.isOverdue());
+        assertTrue(fixture.mapper.list(query, 1L, true, due).get(0).isOverdue());
+        query.setView("reminders");
+        assertTrue(fixture.mapper.list(query, 1L, true, due.minusSeconds(1)).isEmpty());
+        assertEquals(1, fixture.mapper.list(query, 1L, true, due).size());
+        assertEquals(0, fixture.db.queryForObject(
+            "select count(*) from care_reminder where task_id=?", Integer.class, task.getId()));
+        fixture.transaction(() -> new CarePlanner(fixture.mapper, 60).generate(100L, due.plusMinutes(1)));
+        assertEquals(1, fixture.mapper.list(query, 1L, true, due.plusMinutes(1)).size());
+        assertEquals(1, fixture.db.queryForObject(
+            "select count(*) from care_reminder where task_id=? and kind=2", Integer.class, task.getId()));
+    }
+
+    @Test
     void overdueAlertIsOnlyDisplayedWhileOpenAndRoleStillActive()
     {
         query.setView("reminders");
