@@ -8,6 +8,9 @@ import java.time.LocalDateTime;
 @Setter
 public class AlertRecord extends DeviceData
 {
+    // 仅用于隔离上报超时的入住批次，不随收件记录返回。
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Long reportCheckInId;
     private Long alertRuleId;
     private String alertRuleName;
     private String functionName;

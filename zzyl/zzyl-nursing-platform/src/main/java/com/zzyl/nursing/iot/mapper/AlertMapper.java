@@ -19,6 +19,8 @@ public interface AlertMapper
         private Long elderId;
     }
 
+    List<AlertRecord> reportTimeouts(@Param("deviceId") Long deviceId, @Param("now") LocalDateTime now,
+                                     @Param("minutes") int minutes);
     List<AlertRecord> sources(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
     Scope lockSource(@Param("source") AlertRecord source, @Param("type") int type);
     List<AlertRecord> minutes(@Param("source") AlertRecord source, @Param("start") LocalDateTime start,

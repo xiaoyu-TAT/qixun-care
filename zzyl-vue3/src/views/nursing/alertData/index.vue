@@ -75,8 +75,8 @@
         <el-descriptions-item label="报警规则" :span="2">{{ selected.alertRuleName }}</el-descriptions-item>
         <el-descriptions-item label="设备">{{ selected.deviceName }}</el-descriptions-item>
         <el-descriptions-item label="接入位置">{{ selected.accessLocation.replaceAll(',', ' / ') }}</el-descriptions-item>
-        <el-descriptions-item label="上报时间">{{ parseTime(selected.alarmTime) }}</el-descriptions-item>
-        <el-descriptions-item label="上报值">{{ valueOf(selected) }}</el-descriptions-item>
+        <el-descriptions-item :label="selected.alertRuleId === 0 ? '检查时间' : '上报时间'">{{ parseTime(selected.alarmTime) }}</el-descriptions-item>
+        <el-descriptions-item :label="selected.alertRuleId === 0 ? '上报状态' : '上报值'">{{ valueOf(selected) }}</el-descriptions-item>
         <el-descriptions-item label="报警原因" :span="2">{{ selected.alertReason }}</el-descriptions-item>
         <template v-if="selected.status">
           <el-descriptions-item label="处理人">{{ selected.processorName }}</el-descriptions-item>
