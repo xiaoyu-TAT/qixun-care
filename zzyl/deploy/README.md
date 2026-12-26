@@ -73,6 +73,8 @@ java -cp /绝对路径/groovy-3.0.25.jar groovy.ui.GroovyMain deploy/test_jenkin
 
 ## Jenkins 交付
 
+默认通过 HTTPS 查询 GitHub Actions。若专用节点上已经配置了只读 GitHub CLI，可在节点设置 `ZZYL_GITHUB_TRANSPORT=gh`，不设置 `ZZYL_GITHUB_READ_ID`。该模式仅向固定仓库发起 GET，客户端在本机处理登录，查询失败会终止发布。两种方式均核对完整提交号、运行轮次与五个任务，不自动切换认证方式。请勿向构建参数或控制台复制任何凭据。
+
 1. 仅允许受信任的维护者配置任务、凭据、Replay 和节点。使用一个专用 Linux 或 macOS 节点，标签为 `zzyl-deploy`，保持单执行器、固定本机 Docker 上下文和专属工作区。不要复用开发机仓库，禁止外部 PR、开发任务与其他作业使用本节点及部署目录。
 2. 安装支持[声明式流水线](https://www.jenkins.io/doc/book/pipeline/syntax/)的 Pipeline、Git、JUnit、Credentials Binding 和 Pipeline Input Step。创建 Pipeline script from SCM 任务，唯一远程为 `https://github.com/xiaoyu-TAT/qixun-care.git`（也支持 GitHub SSH），分支固定 `*/main`，加载根 [Jenkinsfile](../../Jenkinsfile)。保护 main 和流水线的变更审批。来源限制必须在 Jenkins 任务中设置，因为加载脚本发生在脚本自检之前。
 3. 公开仓库可匿名读取 API。私有仓库及频繁构建应配置 GitHub 只读访问，只授予目标仓库 Contents 和 Actions 读取权限。SCM 使用只读检出凭据。API 凭据使用 Secret text，节点变量 `ZZYL_GITHUB_READ_ID` 填凭据 ID。禁止把令牌作为构建参数。可选配置 Mailer、SMTP 和 `ZZYL_FAILURE_EMAIL`，流水线未成功时尝试发送通知，失败则在构建日志提示。
