@@ -34,12 +34,14 @@
 | 操作 | 代码 | 验证结果 |
 | --- | --- | --- |
 | 打开首页 | [pages/index](pages/index/index.js) | 游客可查询已启用的房型。 |
-| 打开“服务” | [服务目录](pages/service/index.js) | 游客可搜索、翻页、查看已启用项目。当前后端返回 `canOrder: false`，详情提供到院咨询指引。 |
+| 打开“服务” | [服务目录](pages/service/index.js) | 游客可搜索、翻页、查看已启用项目。登录后按项目详情的 `canOrder` 显示下单入口，提交时还需校验家人绑定、服务时间和价格。 |
 | 点击“我的”并登录 | [pages/login](pages/login/index.js) | 通过微信登录码取得会员令牌与昵称，无须授权手机号。 |
 | 打开“绑定家人” | [绑定页](pages/family/binding.js) | 首次使用时，授权入住合同登记的家属手机号。已绑定可直接填写家人信息或更换手机号。 |
 | 查看家人健康数据 | [健康概览](subPages/healthy/index.js) · [指标趋势](subPages/wuDataDetail/index.js) | 需要有效的入住关系与当前绑定的手表，详见[家属端验证](../zzyl/iot.md#家属端验证)。 |
-| 打开“参观预约” | [预约接口](pages/api/appointment.js) | 查询当前会员当天的取消次数。未登录时由[请求封装](utils/request.js)处理 401。 |
+| 预约参观或探访 | [预约接口](pages/api/appointment.js) | 查看时段余量，提交、查看和取消本人预约。探访要求有效家人绑定，详见[预约服务](../docs/预约服务.md)。 |
+| 查看护理反馈和周报 | [护理接口](pages/api/care.js) | 只返回本人已绑定家人的可见记录，详见[家属反馈](../docs/护理执行.md)。 |
+| 下单与核对账单 | [订单](pages/api/order.js) · [账单](pages/api/bill.js) | 查询本人订单、取消待服务订单、查看服务反馈并核对账单，详见[订单规则](../docs/护理订单.md)。 |
 
-[页面清单](app.json)中还包含订单、账单等页面，当前后端尚未提供对应接口。
+[页面清单](app.json)保留旧版入口的兼容跳转。当前版本不收款，核对账单不会发起支付。
 
-在仓库根目录运行 `node --test zzyl/bin/test-mini-catalog.cjs zzyl/bin/test-mini-login.cjs`，可用模拟微信环境和接口响应验证目录、搜索、房型、登录和手机号授权。
+在仓库根目录运行 `node --test zzyl/bin/test-mini-*.cjs`，可用模拟微信环境和接口响应验证目录、房型、登录、手机号授权、预约、护理反馈和账单等流程。真机授权和页面布局仍需使用微信开发者工具或测试设备核对。
