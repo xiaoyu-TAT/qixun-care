@@ -92,4 +92,19 @@ class CarePermissionTest
         mvc.perform(put(ASSIGN).contentType("application/json").content(FORM))
             .andExpect(jsonPath("$.msg").value("护理服务暂时不可用，请稍后重试。若问题持续，请联系管理员。"));
     }
+
+    @Test
+    void executionUsesTheLoggedInNurseAndRequiresExplicitResult() throws Exception
+    {
+        String endpoint = "/nursing/care/15/execute";
+        String data = "{\"version\":2,\"abnormal\":false,\"executorId\":8}";
+        login(LIST, MANAGE);
+        mvc.perform(put(endpoint).contentType("application/json").content(data)).andExpect(jsonPath("$.code").value(403));
+        login(LIST, EXECUTE);
+        mvc.perform(put(endpoint).contentType("application/json").content("{\"version\":2}"))
+            .andExpect(jsonPath("$.msg").value("请选择正常完成或执行异常。"));
+        verifyNoInteractions(operations);
+        mvc.perform(put(endpoint).contentType("application/json").content(data)).andExpect(jsonPath("$.code").value(200));
+        verify(operations).execute(eq(15L), eq(7L), any(), any());
+    }
 }

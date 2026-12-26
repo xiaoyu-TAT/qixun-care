@@ -36,6 +36,20 @@ public class CareOperations
         tasks.transfer(id, 0, task.getAssigneeId(), nurse, operator, now);
     }
 
+    public void execute(Long id, Long user, CareRequest.Execution form, LocalDateTime now)
+    {
+        CareTask task = current(id, form.getVersion(), now);
+        requireOwner(task, user);
+        if (now.isBefore(task.getScheduledAt()))
+            throw new ServiceException("尚未到计划执行时间，请到时再记录。");
+        String note = form.getNote() == null ? "" : form.getNote().strip();
+        if (form.getAbnormal() && note.isEmpty())
+            throw new ServiceException("请填写异常情况，再提交执行记录。");
+        // 交班尚未确认时原责任人仍可执行。完成后原交班申请一并失效。
+        if (task.getPendingToId() != null) changed(tasks.cancelTransfer(id, now));
+        changed(tasks.execute(task, user, form.getAbnormal() ? 2 : 1, note, now));
+    }
+
     // 先锁入住再锁任务，保持与生成、过期处理相同的顺序。
     private CareTask current(Long id, Integer version, LocalDateTime now)
     {

@@ -23,6 +23,7 @@ public class CareController extends BaseController
 {
     private static final String LIST = "@ss.hasPermi('nursing:care:list')";
     private static final String MANAGE = LIST + " and @ss.hasPermi('nursing:care:manage')";
+    private static final String EXECUTE = LIST + " and @ss.hasPermi('nursing:care:execute')";
     private final CareOperations operations;
     private final CareTaskJob job;
 
@@ -50,6 +51,16 @@ public class CareController extends BaseController
     public AjaxResult assign(@PathVariable Long id, @Validated @RequestBody CareRequest.Assignment form)
     {
         operations.assign(id, getUserId(), form, now());
+        return success();
+    }
+
+    @ApiOperation("记录本人负责的护理任务执行结果")
+    @PreAuthorize(EXECUTE)
+    @Log(title = "护理任务执行", businessType = BusinessType.UPDATE, isSaveRequestData = false)
+    @PutMapping("/{id}/execute")
+    public AjaxResult execute(@PathVariable Long id, @Validated @RequestBody CareRequest.Execution form)
+    {
+        operations.execute(id, getUserId(), form, now());
         return success();
     }
 

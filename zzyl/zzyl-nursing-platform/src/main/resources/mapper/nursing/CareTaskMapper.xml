@@ -103,4 +103,9 @@
         update care_transfer set cancelled_at = #{now}
         where task_id = #{id} and confirmed_at is null and cancelled_at is null
     </update>
+    <update id="execute">
+        update care_task set status = #{status}, pending_to_id = null, executor_id = #{user},
+               executed_at = #{now}, note = #{note}, version = version + 1
+        where id = #{task.id} and status = 0 and version = #{task.version} and assignee_id = #{user}
+    </update>
 </mapper>
