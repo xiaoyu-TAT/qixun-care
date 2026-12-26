@@ -57,9 +57,9 @@ final class Samples {
     }
 
     private void catalogue() throws SQLException {
-        String[] names = {"晨间梳洗", "餐前准备", "午后阅读", "步行陪伴", "晚间整理", "睡前巡视"};
+        String[] names = {"晨间梳洗", "餐前准备", "午后阅读", "步行陪伴", "晚间整理", "夜间巡视"};
         int[] prices = {16, 12, 24, 30, 18, 15};
-        String[] times = {"06:45", "10:55", "14:20", "15:30", "18:20", "20:10"};
+        String[] times = {"06:45", "10:55", "14:20", "15:30", "18:20", "03:35"};
         LocalDateTime start = now.minusYears(1);
         for (int i = 0; i < names.length; i++) {
             String name = names[i] + "（演）";
@@ -71,7 +71,8 @@ final class Samples {
         int[][] assignments = {{0, 2, 4}, {0, 3, 5}, {0, 1, 5}};
         for (int i = 0; i < grades.length; i++) {
             String name = grades[i] + "周计划（演）", grade = grades[i] + "（演）";
-            long plan = add("nursing_plan", "plan_name,sort_no,status,create_time,remark", name, 70 + i, 1, start, MARK);
+            // 保留历史项目与执行记录，暂停演示计划，避免日常调度不断补排。
+            long plan = add("nursing_plan", "plan_name,sort_no,status,create_time,remark", name, 70 + i, 0, start, MARK);
             List<Project> entries = new ArrayList<>();
             for (int order : assignments[i]) {
                 Project project = projects.get(order);
@@ -83,13 +84,13 @@ final class Samples {
             }
             int fee = 1250 + 550 * i;
             long level = add("nursing_level", "name,plan_id,fee,status,description,create_time,remark",
-                grade, plan, fee, 1, "按周安排晨间、日间与晚间服务", start, MARK);
+                grade, plan, fee, 1, "按周安排分班照护服务", start, MARK);
             plans.add(new Plan(plan, level, name, grade, fee, entries));
         }
     }
 
     static String weekdays(int level, int entry) {
-        String[][] days = {{"1", "3", "6"}, {"2/5", "4/7", "1"}, {"1/4", "2/5/7", "3/6"}};
+        String[][] days = {{"1", "3", "6"}, {"2/5", "4/7", "1"}, {"1/4", "2/5/7", "1/2/3/4/5/6/7"}};
         return days[level][entry];
     }
 
@@ -130,7 +131,7 @@ final class Samples {
         LocalDateTime since = day.minusDays(active && i % 6 == 0 ? 3 + i % 26 : 42 + 7 * i % 180);
         LocalDateTime until = active ? since.plusYears(1) : day.minusDays(2 + i * 11 % 26);
         LocalDate birth = since.toLocalDate().minusYears(67 + (i * 11 % 24)).minusDays(3L * i);
-        String card = "DEMO" + birth.format(DateTimeFormatter.BASIC_ISO_DATE) + String.format(Locale.ROOT, "%06d", i + 1);
+        String card = "QXDEMO" + birth.format(DateTimeFormatter.BASIC_ISO_DATE) + String.format(Locale.ROOT, "%04d", i + 1);
         Plan plan = plans.get(i % plans.size());
         long elder = add("elder", "name,id_card_no,sex,birthday,status,bed_id,bed_number,create_time,create_by",
             name, card, i % 2, birth, active ? 1 : 2, active ? bed : null, active ? number : null, since, MARK);

@@ -20,7 +20,7 @@ final class CareSamples {
                     var project = plan.projects().get(j);
                     var at = now.toLocalDate().minusDays(days).atTime(project.time());
                     String weekday = Integer.toString(at.getDayOfWeek().getValue());
-                    if (at.isBefore(stay.since()) || at.isAfter(stay.until())) continue;
+                    if (at.isBefore(stay.since()) || at.isAfter(stay.until()) || at.plusMinutes(15).isAfter(now)) continue;
                     if (Samples.weekdays(data.plans.indexOf(plan), j).contains(weekday)) task(stay, project, at, days);
                 }
             }
@@ -35,8 +35,8 @@ final class CareSamples {
     private void task(Samples.Stay stay, Samples.Project project, LocalDateTime at, int days) throws SQLException {
         int shift = at.getHour() / 8;
         int seed = stay.seq() * 31 + days * 7;
-        boolean overdue = days == 1 && stay.active() && stay.seq() < 6;
-        boolean pending = overdue || at.plusMinutes(15).isAfter(now);
+        // 待办全部是已有提醒的未分配任务。未来事宜由预约和订单展示。
+        boolean pending = days <= 1 && stay.active() && stay.seq() < 6 && !at.plusHours(1).isAfter(now);
         boolean handoff = !pending && seed % 13 == 1;
         int status = pending ? 0 : seed % 47 == 3 ? 2 : 1;
         long owner = data.staff[shift * 2 + seed % 2];
@@ -54,14 +54,14 @@ final class CareSamples {
             data.add("care_transfer", "task_id,kind,from_user_id,to_user_id,operator_id,created_at,confirmed_at",
                 id, 1, previous, owner, previous, transfer, transfer.plusMinutes(8));
         }
-        if (status == 2 || overdue) {
-            data.add("care_reminder", "task_id,kind,created_at", id, overdue ? 2 : 1, overdue ? at.plusHours(1) : done);
+        if (status == 2 || pending) {
+            data.add("care_reminder", "task_id,kind,created_at", id, pending ? 2 : 1, pending ? at.plusHours(1) : done);
         }
     }
 
     private void order(Samples.Stay stay, int status) throws SQLException {
         int n = stay.seq();
-        var project = data.projects.get((n + status + 2) % data.projects.size());
+        var project = data.projects.get(1 + (n + status) % 3);
         var time = status == 0 ? now.toLocalDate().plusDays(1 + n % 5).atTime(15, 0)
             : later(stay.since().plusDays(1), now.toLocalDate().minusDays(1 + n % 28).atTime(14, 30));
         long operator = data.staff[2 + n % 2];

@@ -2,10 +2,10 @@ import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.Locale;
 
-/** 独立虚拟产品，不注册云设备，也不进入手表和睡眠带的断报巡检。 */
+/** 与新版后端约定的离线演示手表，不注册云设备。 */
 final class MonitorSamples {
     private static final String PRODUCT = "qx-demo-band";
-    private static final String TYPE = "腕式体征仪（演）";
+    private static final String TYPE = "模拟智能手表";
     private static final String RULE = "腕带读数复核（演）";
     private final Samples data;
     private long rule;

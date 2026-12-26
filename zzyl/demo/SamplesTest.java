@@ -47,12 +47,14 @@ public class SamplesTest {
             assert !staff.containsKey("password") && !staff.containsKey("phonenumber");
         }
         for (Map<String, Object> elder : rows.get("elder")) {
-            assert elder.get("id_card_no").toString().matches("DEMO[0-9]{14}");
+            assert elder.get("id_card_no").toString().matches("QXDEMO[0-9]{12}");
             assert elder.get("name").toString().endsWith("（演）");
         }
         for (Map<String, Object> family : rows.get("family_member")) {
             assert family.get("phone").toString().matches("0000000[0-9]{4}");
         }
+        assert count("nursing_plan", "status", 0) == 3 && count("nursing_level", "status", 1) == 3;
+        assert count("care_reminder", "kind", 2) == count("care_task", "status", 0);
         assert count("care_task", "status", 0) > 0 && count("care_task", "status", 1) > 1000;
         assert count("care_task", "status", 2) > 0 && count("care_task", "assignee_id", null) > 0;
         assert count("care_transfer", "kind", 1) > 0 && count("care_reminder", "kind", 2) > 0;
@@ -75,6 +77,11 @@ public class SamplesTest {
             assert order.get("status").equals(1) && order.get("amount").equals(bill.get("amount"));
         }
         assert count("device", "managed", 0) == 18 && count("alert_rule", "status", 0) == 1;
+        for (var device : rows.get("device")) {
+            assert device.get("product_name").equals("模拟智能手表");
+            assert device.get("product_key").equals("qx-demo-band");
+            assert device.get("iot_id").toString().startsWith("qx.demo.v1.band");
+        }
         assert count("device_data", "function_id", "HeartRate") == 540;
         assert count("alert_data", "status", 1) == 36 && count("alert_data", "status", 0) == 3;
         assert count("alert_data", "status", 2) == 3 && rows.get("alert_response").size() == 42;
@@ -90,7 +97,9 @@ public class SamplesTest {
             var at = (LocalDateTime) task.get("scheduled_at");
             var stay = rows.get("check_in").get((int) (long) task.get("check_in_id") - 1);
             assert !at.isBefore((LocalDateTime) stay.get("start_date")) && !at.isAfter((LocalDateTime) stay.get("end_date"));
-            assert !at.plusHours(1).isAfter((LocalDateTime) task.get("due_at"));
+            assert at.plusHours(1).equals(task.get("due_at"));
+            assert !at.isAfter(now);
+            if (task.get("status").equals(0)) assert !at.plusHours(1).isAfter(now);
             assert task.get("executed_at") == null || !((LocalDateTime) task.get("executed_at")).isAfter(now);
         }
     }
