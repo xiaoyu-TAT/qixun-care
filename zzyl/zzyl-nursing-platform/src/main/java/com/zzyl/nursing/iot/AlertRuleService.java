@@ -37,6 +37,13 @@ public class AlertRuleService
         return rule;
     }
 
+    private AlertRule mutable(Long id)
+    {
+        AlertRule rule = read(id);
+        if (rule.isOfflineSample()) throw new ServiceException("离线样例仅供查看，请选择其他报警规则。");
+        return rule;
+    }
+
     public List<Map<String, String>> options(String product)
     {
         catalog.require(product);
@@ -46,12 +53,13 @@ public class AlertRuleService
 
     public void save(Long id, AlertRule rule, String user)
     {
+        if (id != null) mutable(id);
         AlertPolicy.validate(rule);
         rule.setId(id);
         rule.setAlertRuleName(rule.getAlertRuleName().trim());
+        validateDevice(rule);
         rule.setProductName(catalog.require(rule.getProductKey()).getName());
         validateMetric(rule);
-        validateDevice(rule);
         try
         {
             if (id == null)
@@ -79,6 +87,8 @@ public class AlertRuleService
             return;
         }
         Device device = devices.find(rule.getIotId());
+        if (device != null && device.isOfflineSample())
+            throw new ServiceException("离线样例仅供查看，请选择真实设备。");
         if (device == null || !device.getProductKey().equals(rule.getProductKey()))
             throw new ServiceException("该设备不属于所选产品或已移除，请重新选择。");
         if (rule.getAlertDataType() == 0 && device.getPhysicalLocationType() != -1 && device.getPhysicalLocationType() != 2)
@@ -117,12 +127,14 @@ public class AlertRuleService
     public void status(Long id, int status, String user)
     {
         if (status != 0 && status != 1) throw new ServiceException("请重新选择启用状态。");
-        if (status == 1) validateDevice(read(id));
+        AlertRule rule = mutable(id);
+        if (status == 1) validateDevice(rule);
         if (rules.status(id, status, user) == 0) throw new ServiceException("规则状态已变化，请刷新列表。");
     }
 
     public void remove(Long id)
     {
+        mutable(id);
         if (rules.delete(id) == 0) throw new ServiceException("该规则已删除，请刷新列表。");
     }
 

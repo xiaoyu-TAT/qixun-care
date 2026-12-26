@@ -25,11 +25,12 @@ public class AlertEngine
 
     public void evaluate(LocalDateTime period)
     {
-        List<AlertRule> enabled = rules.list(null, null, null, 1);
-        if (enabled.isEmpty()) return;
+        Map<String, List<AlertRule>> byProduct = rules.list(null, null, null, 1).stream()
+            .filter(rule -> !rule.isOfflineSample())
+            .collect(Collectors.groupingBy(AlertRule::getProductKey));
+        if (byProduct.isEmpty()) return;
         LocalDateTime end = period.truncatedTo(ChronoUnit.MINUTES).plusMinutes(1);
         LocalDateTime start = end.minusMinutes(WINDOW_MINUTES);
-        Map<String, List<AlertRule>> byProduct = enabled.stream().collect(Collectors.groupingBy(AlertRule::getProductKey));
         // 锁前只定位有上报的指标。正常值也可能在最后一次补判取锁前变成异常。
         for (AlertRecord source : alerts.sources(start, end))
         {
