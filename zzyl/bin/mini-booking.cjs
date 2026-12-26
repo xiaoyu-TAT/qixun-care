@@ -4,7 +4,7 @@ const { join, dirname, normalize } = require("node:path");
 const { runInNewContext } = require("node:vm");
 
 // 执行仓库内实际页面、组件、工具及 API，单独替代微信运行时与网络。
-function open(path, request, user = {}) {
+function open(path, request, user = {}, Clock = Date) {
   const state = {
     refs: {}, requests: [], messages: [], events: [], storage: { token: "模拟会话" },
     store: { state: { user }, commit(key, val) {
@@ -32,7 +32,7 @@ function open(path, request, user = {}) {
     ref: value => ({ value }), reactive: value => value, unref: value => value,
     computed: getter => ({ get value() { return getter(); } }),
     p: value => value, t: value => value, n: value => value, o: fn => fn,
-    e: (...args) => Object.assign({}, ...args), f: (items, fn) => items.map(fn),
+    e: (...args) => Object.assign({}, ...args), f: (items, fn) => (items || []).map(fn),
     sr(ref, id, { k }) { state.refs[k] = ref; },
     onMounted(fn) { state.mount = fn; }, onLoad(fn) { state.load = fn; },
     onUnload(fn) { state.unload = fn; },
@@ -46,7 +46,7 @@ function open(path, request, user = {}) {
     const exports = {};
     const code = readFileSync(join(__dirname, "../../zzyl-mp-weixin", file), "utf8");
     runInNewContext(code, {
-      exports, wx, getCurrentPages: () => [{ route: path }],
+      exports, wx, Date: Clock, setTimeout, clearTimeout, getCurrentPages: () => [{ route: path }],
       require(name) {
         if (name.endsWith("/vendor.js")) return vendor;
         if (name.endsWith("/env.js")) return {};

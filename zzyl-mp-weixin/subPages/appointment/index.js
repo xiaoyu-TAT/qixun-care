@@ -107,7 +107,7 @@ const _sfc_main = {
       return getSearchList();
     };
     const handleTime = type => {
-      if (!isClick.value) pickerPopup.value.popup.open(type);
+      if (!isClick.value) pickerPopup.value.open(type);
     };
     const handleFamily = async type => {
       if (isClick.value) return;
@@ -123,7 +123,11 @@ const _sfc_main = {
       }
     };
     const bindPicker = val => {
-      nowDate.value = val.split(".").map(n => n.padStart(2, "0")).join(".");
+      const start = booking.dayStart(val);
+      if (!Number.isFinite(start) || start < booking.dayStart(booking.today())) {
+        return utils_index.tostTip("预约日期无效，请重新选择。");
+      }
+      nowDate.value = booking.day(start);
       ispicView.value = true;
       getSearchList();
     };
