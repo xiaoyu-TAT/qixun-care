@@ -83,6 +83,7 @@ public class SamplesTest {
             assert device.get("iot_id").toString().startsWith("qx.demo.v1.band");
         }
         assert count("device_data", "function_id", "HeartRate") == 540;
+        assert count("alert_rule", "alert_effective_period", "00:00:00~23:59:59") == 1;
         assert count("alert_data", "status", 1) == 36 && count("alert_data", "status", 0) == 3;
         assert count("alert_data", "status", 2) == 3 && rows.get("alert_response").size() == 42;
         assert !rows.containsKey("alert_delivery");

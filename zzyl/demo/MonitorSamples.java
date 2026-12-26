@@ -18,7 +18,7 @@ final class MonitorSamples {
         rule = data.add("alert_rule", "alert_rule_name,product_key,product_name,module_id,module_name,function_id,"
             + "function_name,iot_id,device_name,alert_data_type,operator,value,duration,alert_effective_period,"
             + "alert_silent_period,status,create_time,create_by", RULE, PRODUCT, TYPE, "watch_services", "腕带指标",
-            "HeartRate", "心率", "-1", "全部演示腕带", 0, ">", 100, 1, "00:00:00-23:59:59", 15, 0,
+            "HeartRate", "心率", "-1", "全部演示腕带", 0, ">", 100, 1, "00:00:00~23:59:59", 15, 0,
             data.now.minusDays(32), Samples.MARK);
         int index = 0;
         for (var stay : data.stays) {
