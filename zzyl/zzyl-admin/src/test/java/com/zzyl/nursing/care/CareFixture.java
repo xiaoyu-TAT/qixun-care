@@ -50,6 +50,8 @@ final class CareFixture
         db.execute("create table nursing_project_plan(plan_id bigint, project_id bigint, execute_time varchar, "
             + "execute_cycle int, execute_frequency int, create_time timestamp, update_time timestamp)");
         db.update("insert into check_in values(100, 3, 6, 0, '2027-01-10', '2027-02-10', '2027-01-11')");
+        db.execute("alter table check_in add elder_name varchar default '合成长者'");
+        db.execute("alter table check_in add bed_number varchar default 'S-1'");
         db.update("insert into elder values (3, 6, 1, '合成长者')");
         db.update("insert into bed values (6, 1, 'S-1')");
         db.update("insert into contract values(100,3,1,'2027-01-10','2027-02-10','示例联系方式')");

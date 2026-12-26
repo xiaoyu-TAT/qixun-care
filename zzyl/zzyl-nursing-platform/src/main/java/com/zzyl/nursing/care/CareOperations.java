@@ -15,6 +15,12 @@ public class CareOperations
 {
     private final CareTaskMapper tasks;
 
+    @Transactional(readOnly = true)
+    public List<CareTask> list(CareQuery query, Long user, boolean manager, LocalDateTime now)
+    {
+        return tasks.list(query, user, manager, now);
+    }
+
     public List<CareTaskMapper.Nurse> nurses(Long id, Long user, boolean manager, LocalDateTime now)
     {
         CareTask task = current(id, null, now);

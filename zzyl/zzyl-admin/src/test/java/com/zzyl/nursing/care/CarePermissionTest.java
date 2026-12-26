@@ -107,4 +107,18 @@ class CarePermissionTest
         mvc.perform(put(endpoint).contentType("application/json").content(data)).andExpect(jsonPath("$.code").value(200));
         verify(operations).execute(eq(15L), eq(7L), any(), any());
     }
+
+    @Test
+    void listingUsesCurrentRoleAndRejectsInvalidFilters() throws Exception
+    {
+        String endpoint = "/nursing/care/list";
+        login(EXECUTE);
+        mvc.perform(get(endpoint)).andExpect(jsonPath("$.code").value(403));
+        login(LIST, EXECUTE);
+        mvc.perform(get(endpoint).param("shift", "5")).andExpect(jsonPath("$.msg").value("请重新选择班次。"));
+        verifyNoInteractions(operations);
+        mvc.perform(get(endpoint).param("view", "incoming").param("manager", "true"))
+            .andExpect(jsonPath("$.rows").isArray()).andExpect(jsonPath("$.total").value(0));
+        verify(operations).list(any(), eq(7L), eq(false), any());
+    }
 }

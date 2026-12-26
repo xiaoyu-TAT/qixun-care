@@ -1,5 +1,6 @@
 package com.zzyl.nursing.care.mapper;
 
+import com.zzyl.nursing.care.CareQuery;
 import com.zzyl.nursing.care.CareTask;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -76,4 +77,6 @@ public interface CareTaskMapper
                 @Param("note") String note, @Param("now") LocalDateTime now);
     void exceptionReminder(@Param("id") Long id, @Param("now") LocalDateTime now);
     void overdueReminders(@Param("id") Long id, @Param("now") LocalDateTime now);
+    List<CareTask> list(@Param("query") CareQuery query, @Param("user") Long user,
+                        @Param("manager") boolean manager, @Param("now") LocalDateTime now);
 }

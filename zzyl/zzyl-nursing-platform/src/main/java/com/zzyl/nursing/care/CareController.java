@@ -3,6 +3,7 @@ package com.zzyl.nursing.care;
 import com.zzyl.common.annotation.Log;
 import com.zzyl.common.core.controller.BaseController;
 import com.zzyl.common.core.domain.AjaxResult;
+import com.zzyl.common.core.page.TableDataInfo;
 import com.zzyl.common.enums.BusinessType;
 import com.zzyl.common.utils.SecurityUtils;
 import com.zzyl.nursing.task.CareTaskJob;
@@ -26,6 +27,17 @@ public class CareController extends BaseController
     private static final String EXECUTE = LIST + " and @ss.hasPermi('nursing:care:execute')";
     private final CareOperations operations;
     private final CareTaskJob job;
+
+    @ApiOperation("分页查看护理任务和未完成交班清单")
+    @PreAuthorize(LIST)
+    @GetMapping("/list")
+    public TableDataInfo list(@Validated CareQuery query)
+    {
+        Long user = getUserId();
+        boolean manage = manager();
+        startPage();
+        return getDataTable(operations.list(query, user, manage, now()));
+    }
 
     @ApiOperation("补排当天护理任务")
     @PreAuthorize(MANAGE)

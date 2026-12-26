@@ -26,4 +26,12 @@ public class CareTask
     private Long executorId;
     private String note;
     private Integer version;
+
+    private String elderName;
+    private String bedNumber;
+    private String assigneeName;
+    private String pendingName;
+    private boolean mine;
+    private boolean incoming;
+    private boolean overdue;
 }
