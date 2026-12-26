@@ -25,6 +25,7 @@ final class Samples {
     final List<Plan> plans = new ArrayList<>();
     final long[] staff = new long[STAFF.length];
     private final Sink sink;
+    boolean adminHistory;
 
     Samples(LocalDateTime now, Sink sink) {
         this.now = now.withNano(0);
@@ -52,6 +53,7 @@ final class Samples {
         catalogue();
         residence();
         new CareSamples(this).generate();
+        new MonitorSamples(this).generate();
     }
 
     private void catalogue() throws SQLException {

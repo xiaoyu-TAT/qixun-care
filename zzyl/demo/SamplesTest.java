@@ -16,7 +16,7 @@ public class SamplesTest {
         }
         List<Map<String, Object>> entries = rows.computeIfAbsent(table, key -> new ArrayList<>());
         entries.add(row);
-        return entries.size();
+        return entries.size() + (table.equals("sys_user") ? 100 : 0);
     }
 
     static long count(String table, String field, Object value) {
@@ -33,6 +33,7 @@ public class SamplesTest {
 
     static void exercise(LocalDateTime now) throws Exception {
         Samples samples = new Samples(now, SamplesTest::record);
+        samples.adminHistory = now.getDayOfMonth() % 2 == 0;
         samples.generate();
         assert samples.counts.get("floor") == 3 && samples.counts.get("bed") == 87;
         assert count("bed", "bed_status", 1) == 72;
@@ -73,6 +74,18 @@ public class SamplesTest {
             var order = rows.get("care_order").get((int) (long) bill.get("order_id") - 1);
             assert order.get("status").equals(1) && order.get("amount").equals(bill.get("amount"));
         }
+        assert count("device", "managed", 0) == 18 && count("alert_rule", "status", 0) == 1;
+        assert count("device_data", "function_id", "HeartRate") == 540;
+        assert count("alert_data", "status", 1) == 36 && count("alert_data", "status", 0) == 3;
+        assert count("alert_data", "status", 2) == 3 && rows.get("alert_response").size() == 42;
+        assert !rows.containsKey("alert_delivery");
+        for (var recipient : rows.get("alert_recipient")) {
+            if ((long) recipient.get("user_id") == 1L) {
+                var alert = rows.get("alert_data").get((int) (long) recipient.get("alert_id") - 1);
+                assert samples.adminHistory && alert.get("status").equals(1);
+            }
+        }
+        assert count("alert_recipient", "user_id", 1L) == (samples.adminHistory ? 36 : 0);
         for (var task : rows.get("care_task")) {
             var at = (LocalDateTime) task.get("scheduled_at");
             var stay = rows.get("check_in").get((int) (long) task.get("check_in_id") - 1);
