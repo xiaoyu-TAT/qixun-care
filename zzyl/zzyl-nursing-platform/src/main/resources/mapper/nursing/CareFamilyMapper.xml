@@ -26,4 +26,28 @@
         <include refid="reported"/>
         order by t.executed_at desc, t.id desc limit #{size} offset #{offset}
     </select>
+
+    <select id="careTotals" resultType="com.zzyl.nursing.care.mapper.CareFamilyMapper$Day">
+        select cast(t.executed_at as date) as day,
+               sum(case when t.status = 1 then 1 else 0 end) as completed,
+               sum(case when t.status = 2 then 1 else 0 end) as abnormal
+        <include refid="reported"/>
+        group by cast(t.executed_at as date)
+    </select>
+    <!-- 与家人列表使用同一块手表。只取当前绑定版本且在本次入住期间上报的数值。 -->
+    <select id="watchAverages" resultType="com.zzyl.nursing.care.mapper.CareFamilyMapper$Day">
+        select cast(x.alarm_time as date) as day,
+               round(avg(case when x.function_id = 'HeartRate' then cast(x.data_value as decimal(18,6)) end), 2) as heartRate,
+               round(avg(case when x.function_id = 'BodyTemp' then cast(x.data_value as decimal(18,6)) end), 2) as temperature,
+               round(avg(case when x.function_id = 'xueyang' then cast(x.data_value as decimal(18,6)) end), 2) as oxygen
+        from device d join device_data x on x.device_id = d.id and x.binding_version = d.binding_version
+        where d.id = (select max(w.id) from device w
+                      where w.bound_elder = #{scope.elderId} and w.product_name like '%手表%')
+          and x.binding_location = #{scope.elderId} and x.service_id = 'watch_services'
+          and x.function_id in ('HeartRate', 'BodyTemp', 'xueyang')
+          and x.alarm_time &gt;= d.binding_time and x.alarm_time &gt;= #{scope.since}
+          and x.alarm_time &gt;= #{from} and x.alarm_time &lt; #{until} and x.alarm_time &lt;= #{now}
+          and x.data_value regexp '^-?[0-9]{1,12}([.][0-9]{1,6})?$'
+        group by cast(x.alarm_time as date)
+    </select>
 </mapper>

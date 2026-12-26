@@ -32,4 +32,13 @@ public class CareFamilyController extends BaseController
     {
         return success(care.feedback(member, link, day, pageNum, LocalDateTime.now(ZoneId.of("Asia/Shanghai"))));
     }
+
+    @ApiOperation("查询本人已绑定家人的近七日护理和手表指标")
+    @GetMapping("/{link}/week")
+    public AjaxResult week(@ApiParam(hidden = true) @AuthenticationPrincipal Long member,
+                           @PathVariable Long link,
+                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate end)
+    {
+        return success(care.week(member, link, end, LocalDateTime.now(ZoneId.of("Asia/Shanghai"))));
+    }
 }

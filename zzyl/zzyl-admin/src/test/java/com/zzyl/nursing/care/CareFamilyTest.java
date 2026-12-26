@@ -3,6 +3,7 @@ package com.zzyl.nursing.care;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zzyl.common.exception.ServiceException;
 import com.zzyl.nursing.care.mapper.CareFamilyMapper;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -98,5 +99,60 @@ class CareFamilyTest
                 return null;
             });
         }
+    }
+
+    private void createWatch()
+    {
+        db.execute("create table device(id bigint, bound_elder bigint, binding_version int, "
+            + "binding_time timestamp, product_name varchar)");
+        db.execute("create table device_data(device_id bigint, binding_version int, binding_location bigint,"
+            + "service_id varchar, function_id varchar, data_value varchar, alarm_time timestamp)");
+    }
+
+    @Test
+    void weeklyWithNoWatchStillShowsCareAndMarksDaysBeforeAdmission()
+    {
+        createWatch();
+        var result = service.week(44L, 66L, null, NOW);
+        assertEquals(7, result.getDays().size());
+        assertFalse(result.isHasEarlier());
+        assertEquals(NOW.toLocalDate().minusDays(6), result.getDays().get(0).getDay());
+        assertFalse(result.getDays().get(4).isActive());
+        assertEquals(1, result.getDays().get(5).getAbnormal());
+        assertEquals(1, result.getDays().get(6).getCompleted());
+        assertNull(result.getDays().get(6).getHeartRate());
+        assertEquals(1, result.getCompleted());
+        assertEquals(1, result.getAbnormal());
+        assertThrows(ServiceException.class, () -> service.week(45L, 66L, null, NOW));
+        assertThrows(ServiceException.class, () -> service.week(44L, 66L, NOW.toLocalDate().plusDays(1), NOW));
+        assertThrows(ServiceException.class, () -> service.week(44L, 66L, NOW.toLocalDate().minusDays(2), NOW));
+        assertTrue(service.week(44L, 66L, null, NOW.plusDays(7)).isHasEarlier());
+        assertEquals(0, service.week(44L, 66L, null, NOW.plusDays(7)).getCompleted());
+    }
+
+    @Test
+    void weeklyUsesOnlyCurrentDeviceBindingNumericRecordsAndActualReportTimes()
+    {
+        createWatch();
+        db.update("insert into device values(8,3,2,'2027-01-12 07:00','合成手表'),"
+            + "(9,4,2,'2027-01-12','另一手表'),(10,3,2,'2027-01-10','合成设备')");
+        String insert = "insert into device_data values(?,?,?,'watch_services',?,?,?)";
+        db.update(insert, 8, 2, 3, "HeartRate", "70", NOW);
+        db.update(insert, 8, 2, 3, "HeartRate", "75.2", NOW.minusMinutes(5));
+        db.update(insert, 8, 2, 3, "HeartRate", "未知", NOW.minusMinutes(15));
+        db.update(insert, 8, 2, 3, "HeartRate", "12", NOW.plusSeconds(1));
+        db.update(insert, 8, 1, 3, "HeartRate", "11", NOW.minusHours(1));
+        db.update(insert, 8, 2, 4, "HeartRate", "11", NOW.minusHours(1));
+        db.update(insert, 8, 2, 3, "HeartRate", "11", NOW.minusHours(4));
+        db.update(insert, 9, 2, 4, "HeartRate", "11", NOW);
+        db.update(insert, 10, 2, 3, "HeartRate", "11", NOW);
+        db.update(insert, 8, 2, 3, "BodyTemp", "36.51", NOW);
+        db.update(insert, 8, 2, 3, "xueyang", "0", NOW);
+        var today = service.week(44L, 66L, null, NOW).getDays().get(6);
+        assertEquals(0, new BigDecimal("72.6").compareTo(today.getHeartRate()));
+        assertEquals(0, new BigDecimal("36.51").compareTo(today.getTemperature()));
+        assertEquals(0, BigDecimal.ZERO.compareTo(today.getOxygen()));
+        db.update("update device set binding_version=3");
+        assertNull(service.week(44L, 66L, null, NOW).getDays().get(6).getHeartRate());
     }
 }

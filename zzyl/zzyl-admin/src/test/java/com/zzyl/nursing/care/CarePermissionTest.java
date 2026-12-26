@@ -135,10 +135,13 @@ class CarePermissionTest
         String url = "/member/care/15/feedback";
         login(LIST, MANAGE, EXECUTE);
         mvc.perform(get(url)).andExpect(jsonPath("$.code").value(403));
+        mvc.perform(get("/member/care/15/week")).andExpect(jsonPath("$.code").value(403));
         verifyNoInteractions(family);
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
             44L, null, List.of(new SimpleGrantedAuthority("MEMBER"))));
         mvc.perform(get(url).param("member", "45")).andExpect(jsonPath("$.code").value(200));
         verify(family).feedback(eq(44L), eq(15L), isNull(), eq(1), any());
+        mvc.perform(get("/member/care/15/week")).andExpect(jsonPath("$.code").value(200));
+        verify(family).week(eq(44L), eq(15L), isNull(), any());
     }
 }
