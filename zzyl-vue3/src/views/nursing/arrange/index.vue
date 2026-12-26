@@ -72,38 +72,33 @@
           <small v-else>{{ shifts[row.shiftNo] }}</small>
         </div>
         <div class="actions">
-          <el-button plain @click="selected = row">查看详情</el-button>
+          <el-button v-for="action in actions(row)" :key="action"
+            :type="['execute', 'confirm', 'assign'].includes(action) ? 'primary' : 'default'"
+            @click="openTask(row, action)">
+            {{ action === 'assign' && row.assigneeId ? '转派' : labels[action] }}
+          </el-button>
+          <el-button plain @click="openTask(row, 'detail')">查看详情</el-button>
         </div>
       </article>
     </section>
     <el-pagination v-if="total > 10" layout="prev, pager, next" :pager-count="5" :total="total"
       :page-size="10" :current-page="pageNum" @current-change="load" />
-    <el-dialog title="护理任务详情" :model-value="!!selected" width="min(94vw, 510px)" append-to-body
-      destroy-on-close @close="selected = null">
-      <div v-if="selected" class="detail">
-        <h3>{{ selected.elderName }} · {{ selected.projectName }}</h3>
-        <p>护理计划　{{ selected.planName }}</p>
-        <p>计划时间　{{ time(selected.scheduledAt) }}</p>
-        <p>提醒时限　{{ time(selected.dueAt) }}</p>
-        <p>任务状态　{{ statuses[selected.status] }}</p>
-        <p>负责人　{{ selected.assigneeName || '待分配' }}</p>
-        <p v-if="selected.executedAt">记录时间　{{ time(selected.executedAt) }}</p>
-        <p v-if="selected.note">内部备注　{{ selected.note }}</p>
-      </div>
-    </el-dialog>
+    <CareDialog v-if="selected" :row="selected.row" :mode="selected.mode"
+      @close="closeTask" @saved="closeTask" />
   </main>
 </template>
 
 <script setup name="Arrange">
 import { computed, getCurrentInstance, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from 'vue'
 import { generateToday, listCareTasks } from '@/api/nursing/care'
+import CareDialog from './CareDialog.vue'
+import { labels, shifts, statuses, time } from './task'
 import { checkPermi } from '@/utils/permission'
 
 const { proxy } = getCurrentInstance()
 const manager = computed(() => checkPermi(['nursing:care:manage']))
 const canSeeAlerts = computed(() => checkPermi(['nursing:alertData:list']))
-const shifts = ['00:00–08:00', '08:00–16:00', '16:00–24:00']
-const statuses = ['待执行', '已完成', '执行异常', '已作废']
+const canExecute = computed(() => checkPermi(['nursing:care:execute']))
 const statusTypes = ['primary', 'success', 'danger', 'info']
 const tabs = computed(() => [
   { key: 'all', label: '任务清单' },
@@ -114,7 +109,6 @@ const tabs = computed(() => [
 ])
 
 const today = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)
-const time = value => value.replace('T', ' ').slice(0, 19)
 const date = value => time(value).slice(0, 10)
 const clock = value => time(value).slice(11).replace(/^(\d\d:\d\d):00$/, '$1')
 const relativeTime = (row, value) => date(value) === date(row.scheduledAt) ? clock(value) : time(value).slice(5, 16)
@@ -140,6 +134,25 @@ let inFlight = false
 let session = 0
 let timer
 let autoToday = true
+
+function actions(row) {
+  if (row.status !== 0) return []
+  const choices = []
+  if (canExecute.value && row.incoming) choices.push('confirm')
+  if (canExecute.value && row.mine) choices.push('execute', row.pendingToId ? 'withdraw' : 'handover')
+  if (manager.value) choices.push('assign')
+  return choices
+}
+
+function openTask(row, mode) {
+  if (selected.value || (mode !== 'detail' && !actions(row).includes(mode))) return
+  selected.value = { row, mode }
+}
+
+function closeTask() {
+  selected.value = null
+  load()
+}
 
 function changeTab(key) {
   view.value = key
@@ -264,7 +277,7 @@ h1 { margin: 0; font-size: 23px; }
 article {
   display: grid;
   align-items: center;
-  grid-template-columns: 100px minmax(130px, 1.5fr) 114px minmax(104px, 1fr) minmax(150px, 1fr);
+  grid-template-columns: 100px minmax(130px, 1.5fr) 114px minmax(104px, 1fr) minmax(212px, 1.25fr);
   gap: 16px;
   border: 1px solid var(--el-border-color-light);
   border-left: 4px solid var(--el-color-primary-light-5);
@@ -278,9 +291,8 @@ strong { font-size: 16px; }
 .time strong { font-size: 19px; font-variant-numeric: tabular-nums; }
 small { display: block; font-size: 13px; margin-top: 5px; }
 .pending { color: var(--el-color-warning-dark-2); }
-.actions { justify-content: flex-end; }
+.actions { justify-content: flex-end; gap: 8px; }
 .el-pagination { justify-content: center; margin: 18px 0; }
-.detail { line-height: 1.6; overflow-wrap: anywhere; }
 @media (max-width: 1000px) {
   article { grid-template-columns: 1fr 1fr; gap: 12px; }
   .state, .owner { text-align: right; }
@@ -298,7 +310,7 @@ small { display: block; font-size: 13px; margin-top: 5px; }
   .filters :deep(.el-date-editor), .filters :deep(.el-select), .filters > :deep(.el-input) { width: 100%; min-width: 0; }
   .tabs { gap: 0 16px; margin-top: 8px; }
   .tasks { margin-top: 8px; }
-  .board :deep(.el-button) { min-height: 42px; padding: 0 12px; }
+  .board :deep(.el-button) { min-height: 44px; padding: 0 10px; }
   .board :deep(.el-input__wrapper), .board :deep(.el-select__wrapper) { min-height: 42px; }
 }
 </style>

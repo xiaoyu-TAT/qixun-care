@@ -105,3 +105,85 @@ test('迟到列表、加载失败和后台定时器不会带回旧任务', async
   assert.equal(page.failed, true)
   assert.equal(page.loading, false)
 })
+
+const task = { id: 74, status: 0, version: 5, assigneeId: 7, mine: true, elderName: '合成长者' }
+const dialog = async () => (await vite.ssrLoadModule('/src/views/nursing/arrange/CareDialog.vue')).default
+
+test('按责任和状态显示分工、交班与接班，不向无关人员开放执行入口', async t => {
+  const { page } = mount(t, Board, 'execute')
+  assert.deepEqual(page.actions(task), ['execute', 'handover'])
+  assert.deepEqual(page.actions({ ...task, pendingToId: 8 }), ['execute', 'withdraw'])
+  assert.deepEqual(page.actions({ ...task, mine: false, incoming: true }), ['confirm'])
+  assert.deepEqual(page.actions({ ...task, mine: false }), [])
+  assert.deepEqual(page.actions({ ...task, status: 1 }), [])
+  page.openTask({ ...task, mine: false }, 'execute')
+  assert.equal(page.selected, null)
+})
+
+test('执行异常必填说明，失败保留草稿，连点只写入一次并避免缓存备注', async t => {
+  let reject = true
+  let saved = 0
+  const { page, calls } = mount(t, await dialog(), 'execute', async () => {
+    if (reject) throw Error('合成错误')
+  }, { row: task, mode: 'execute', onSaved: () => saved++ })
+  await page.submit()
+  page.form.abnormal = true
+  page.form.note = '   '
+  await page.submit()
+  assert.equal(calls.length, 0)
+  page.form.note = ' 合成备注 '
+  await page.submit()
+  assert.equal(page.form.note, ' 合成备注 ')
+  assert.equal(saved, 0)
+  reject = false
+  await Promise.all([page.submit(), page.submit()])
+  assert.equal(calls.length, 2)
+  assert.equal(saved, 1)
+  assert.equal(calls[1].headers.repeatSubmit, false)
+  assert.equal(calls[1].url, '/nursing/care/74/execute')
+  assert.deepEqual(calls[1].data, { version: 5, abnormal: true, note: '合成备注' })
+})
+
+test('分配可保存当前入住班次默认人，选择后只提交人员和版本', async t => {
+  const { page, calls } = mount(t, await dialog(), 'manage', async () => ({ data: [{ id: 8 }] }),
+    { row: task, mode: 'assign' })
+  await setImmediate()
+  assert.equal(calls[0].url, '/nursing/care/74/nurses')
+  await page.submit()
+  assert.equal(calls.length, 1)
+  Object.assign(page.form, { userId: 8, saveDuty: true })
+  await page.submit()
+  assert.equal(calls[1].url, '/nursing/care/74/assign')
+  assert.deepEqual(calls[1].data, { version: 5, userId: 8, saveDuty: true })
+})
+
+test('交班候选人排除本人且不会更改默认分工', async t => {
+  const { page, calls } = mount(t, await dialog(), 'execute', async () => ({ data: [{ id: 7 }, { id: 8 }] }),
+    { row: task, mode: 'handover' })
+  await setImmediate()
+  assert.deepEqual(page.nurses.map(n => n.id), [8])
+  Object.assign(page.form, { userId: 8, saveDuty: true })
+  await page.submit()
+  assert.equal(calls[1].url, '/nursing/care/74/handover')
+  assert.deepEqual(calls[1].data, { version: 5, userId: 8 })
+})
+
+for (const mode of ['confirm', 'withdraw']) {
+  test('交接班 ' + mode + ' 只传任务版本', async t => {
+    const row = { ...task, mine: mode === 'withdraw', incoming: mode === 'confirm', pendingToId: 9 }
+    const { page, calls } = mount(t, await dialog(), 'execute', undefined, { row, mode })
+    await page.submit()
+    assert.equal(calls[0].url, '/nursing/care/74/' + mode)
+    assert.deepEqual(calls[0].data, { version: 5 })
+  })
+}
+
+test('详情只读加载分工与交班历史', async t => {
+  const { page, calls } = mount(t, await dialog(), 'execute', async () => ({ data: [{ id: 77 }] }),
+    { row: task, mode: 'detail' })
+  await setImmediate()
+  assert.equal(calls[0].url, '/nursing/care/74/history')
+  assert.equal(page.history[0].id, 77)
+  await page.submit()
+  assert.equal(calls.length, 1)
+})
