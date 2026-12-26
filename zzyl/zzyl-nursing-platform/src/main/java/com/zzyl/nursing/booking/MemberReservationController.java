@@ -1,0 +1,26 @@
+package com.zzyl.nursing.booking;
+
+import com.zzyl.common.core.controller.BaseController;
+import com.zzyl.common.core.domain.AjaxResult;
+import io.swagger.annotations.Api;
+import io.swagger.annotations.ApiOperation;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+@Api(tags = "小程序 · 到访预约")
+@RestController
+@RequestMapping(value = "/member/reservation", produces = "application/json")
+@PreAuthorize("hasAuthority('MEMBER')")
+@RequiredArgsConstructor
+public class MemberReservationController extends BaseController
+{
+    private final VisitSlotService slots;
+
+    @ApiOperation("按日期和类型查询开放时段及余量")
+    @GetMapping("/countByTime")
+    public AjaxResult available(@RequestParam long time, @RequestParam(defaultValue = "0") int type)
+    {
+        return success(slots.available(time, type));
+    }
+}
