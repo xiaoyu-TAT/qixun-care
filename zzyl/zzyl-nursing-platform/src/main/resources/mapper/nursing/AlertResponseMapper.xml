@@ -10,4 +10,31 @@
         where s.escalated_at is null and s.deadline_at &lt;= #{now} and a.status = 0
         order by s.deadline_at, s.alert_id limit 100
     </select>
+    <select id="daily" resultType="com.zzyl.nursing.iot.AlertResponseDay">
+        select cast(t.created as date) as statDate, count(*) as total,
+               sum(case when t.status = 0 then 1 else 0 end) as waitingCount,
+               count(t.overdue) as timedCount, coalesce(sum(t.overdue), 0) as overdueCount,
+               count(t.response_sec) as responseCount, coalesce(sum(t.response_sec), 0) as responseSeconds,
+               count(t.handling_sec) as handlingCount, coalesce(sum(t.handling_sec), 0) as handlingSeconds,
+               count(t.completion_sec) as completedCount, coalesce(sum(t.completion_sec), 0) as completionSeconds
+        from (
+            select a.create_time as created, a.status,
+                case when a.claimed_at between a.create_time and #{now}
+                    then timestampdiff(second, a.create_time, a.claimed_at) end as response_sec,
+                case when a.status = 1 and a.claimed_at &gt;= a.create_time
+                          and a.processing_time between a.claimed_at and #{now}
+                    then timestampdiff(second, a.claimed_at, a.processing_time) end as handling_sec,
+                case when a.status = 1 and a.processing_time between a.create_time and #{now}
+                    then timestampdiff(second, a.create_time, a.processing_time) end as completion_sec,
+                <!-- 未到期且未接单时结论未知。历史报警也不进入超时率分母。 -->
+                case when s.deadline_at is not null then
+                    case when a.claimed_at between a.create_time and #{now}
+                             then case when a.claimed_at &gt;= s.deadline_at then 1 else 0 end
+                         when a.status = 0 and s.deadline_at &lt;= #{now} then 1 end
+                end as overdue
+            from alert_data a join alert_recipient r on r.alert_id = a.id and r.user_id = #{user}
+            left join alert_response s on s.alert_id = a.id
+            where a.create_time between #{since} and #{now}
+        ) t group by cast(t.created as date) order by statDate
+    </select>
 </mapper>

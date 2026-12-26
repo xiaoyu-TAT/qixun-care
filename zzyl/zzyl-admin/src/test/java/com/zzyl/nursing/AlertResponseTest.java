@@ -63,6 +63,7 @@ class AlertResponseTest
     private final LocalDateTime created = LocalDateTime.of(2026, 1, 1, 23, 55);
     @Autowired private DataSourceTransactionManager transactions;
     @Autowired private AlertResponseMapper mapper;
+    @Autowired private AlertResponseService service;
     @Autowired private ApplicationEventPublisher events;
     private JdbcTemplate db;
 
@@ -114,5 +115,38 @@ class AlertResponseTest
         });
         new AlertResponseService(mapper, 0).track(change(AlertChange.CREATED));
         assertEquals(0, db.queryForObject("select count(*) from alert_response", Integer.class));
+    }
+
+    @Test
+    void dailyStatsUseOnlyTheRecipientsOwnAlertsAndExcludeMissingHistory()
+    {
+        publish(AlertChange.CREATED);
+        db.update("insert into alert_data (id,status,type,create_time,processing_time) "
+            + "values (45,1,0,?,?), (46,0,0,?,null)", created, created.plusMinutes(8), created);
+        db.update("insert into alert_recipient values (45,7),(46,8)");
+        var start = created.toLocalDate().atStartOfDay();
+        var before = mapper.daily(7L, start, created.plusMinutes(9)).get(0);
+        assertEquals(2, before.getTotal());
+        assertEquals(0, before.getTimedCount());
+        assertEquals(0, before.getResponseCount());
+        assertEquals(1, before.getCompletedCount());
+        assertEquals(480L, before.getCompletionSeconds());
+        var due = mapper.daily(7L, start, created.plusMinutes(10)).get(0);
+        assertEquals(1, due.getTimedCount());
+        assertEquals(1, due.getOverdueCount());
+        assertEquals(1, due.getWaitingCount());
+        db.update("update alert_data set status=1, claimed_at=?, processing_time=? where id=43",
+            created.plusMinutes(11), created.plusMinutes(14));
+        var day = mapper.daily(7L, start, created.plusMinutes(14)).get(0);
+        assertEquals("2026-01-01", day.getStatDate());
+        assertEquals(660L, day.getResponseSeconds());
+        assertEquals(180L, day.getHandlingSeconds());
+        assertEquals(1320L, day.getCompletionSeconds());
+        assertEquals(1, day.getHandlingCount());
+        assertEquals(1, day.getOverdueCount());
+        assertEquals(0, day.getWaitingCount());
+        assertEquals(0, mapper.daily(8L, start, created.plusMinutes(14)).get(0).getCompletedCount());
+        assertTrue(mapper.daily(90L, start, created.plusMinutes(14)).isEmpty());
+        assertThrows(com.zzyl.common.exception.ServiceException.class, () -> service.summary(7L, 500));
     }
 }

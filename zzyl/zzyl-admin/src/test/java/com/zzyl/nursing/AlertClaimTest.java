@@ -6,6 +6,8 @@ import com.zzyl.common.core.domain.model.LoginUser;
 import com.zzyl.common.exception.ServiceException;
 import com.zzyl.framework.web.service.PermissionService;
 import com.zzyl.nursing.iot.AlertController;
+import com.zzyl.nursing.iot.AlertResponseController;
+import com.zzyl.nursing.iot.AlertResponseService;
 import com.zzyl.nursing.iot.AlertService;
 import com.zzyl.nursing.iot.IotExceptionHandler;
 import com.zzyl.nursing.iot.mapper.AlertMapper;
@@ -56,7 +58,7 @@ class AlertClaimTest
     @TestConfiguration
     @EnableMethodSecurity
     @EnableTransactionManagement
-    @Import({ PermissionService.class, AlertController.class, AlertService.class })
+    @Import({ PermissionService.class, AlertController.class, AlertService.class, AlertResponseController.class })
     @MockBean(AlertRuleMapper.class)
     static class Config
     {
@@ -98,6 +100,8 @@ class AlertClaimTest
     private static final String OTHER_OWNER = "该报警已由其他员工接单，请返回列表查看进度。";
     private static final String COMPLETED = "报警已完成，请刷新列表查看结果。";
     @Autowired private AlertController controller;
+    @Autowired private AlertResponseController responseController;
+    @MockBean private AlertResponseService response;
     @Autowired private AlertService service;
     @Autowired private DataSourceTransactionManager transactions;
     @Autowired private SqlSessionTemplate sql;
@@ -107,7 +111,7 @@ class AlertClaimTest
     @BeforeEach
     void setup()
     {
-        mvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new IotExceptionHandler())
+        mvc = MockMvcBuilders.standaloneSetup(controller, responseController).setControllerAdvice(new IotExceptionHandler())
             .defaultRequest(get("/").accept("application/json")).build();
         db = new JdbcTemplate(transactions.getDataSource());
         db.execute("create table if not exists alert_data(id bigint primary key, status int, claimed_by bigint, "
@@ -157,6 +161,18 @@ class AlertClaimTest
         Class<?> expected = NO_PERMISSION.equals(message) ? AccessDeniedException.class : ServiceException.class;
         assertEquals(expected, failure.getClass());
         assertEquals(before, db.queryForList(snapshot));
+    }
+
+    @Test
+    void responseStatsRequireListPermissionAndIgnoreClientIdentity() throws Exception
+    {
+        login(8, HANDLE);
+        mvc.perform(get("/alert-data/response")).andExpect(jsonPath("$.code").value(403));
+        org.mockito.Mockito.verifyNoInteractions(response);
+        login(7, LIST);
+        mvc.perform(get("/alert-data/response").param("user", "8").param("days", "30"))
+            .andExpect(jsonPath("$.code").value(200));
+        org.mockito.Mockito.verify(response).summary(7L, 30);
     }
 
     @Test
