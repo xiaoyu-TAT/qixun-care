@@ -35,4 +35,26 @@ public class MemberOrderController
     {
         return AjaxResult.success(Map.of("id", service.submit(member, form)));
     }
+
+    @ApiOperation("按状态查询本人订单")
+    @GetMapping("/order/page")
+    public AjaxResult page(@ApiParam(hidden = true) @AuthenticationPrincipal Long member, @Validated OrderQuery query)
+    {
+        return BookingPage.memberResult(service.memberList(member, query));
+    }
+
+    @ApiOperation("查看本人订单和服务记录")
+    @GetMapping("/{id:[0-9]+}")
+    public AjaxResult detail(@ApiParam(hidden = true) @AuthenticationPrincipal Long member, @PathVariable Long id)
+    {
+        return AjaxResult.success(service.memberOrder(member, id));
+    }
+
+    @ApiOperation("取消本人待服务订单")
+    @PostMapping("/{id}/cancel")
+    public AjaxResult cancel(@ApiParam(hidden = true) @AuthenticationPrincipal Long member, @PathVariable Long id)
+    {
+        service.cancelOwn(member, id);
+        return AjaxResult.success();
+    }
 }

@@ -1,9 +1,11 @@
 package com.zzyl.nursing.booking;
 
+import com.github.pagehelper.PageHelper;
 import com.zzyl.common.exception.ServiceException;
 import com.zzyl.nursing.booking.mapper.BookingMemberMapper;
 import com.zzyl.nursing.booking.mapper.BookingOrderMapper;
 import java.time.LocalDateTime;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -57,5 +59,24 @@ public class CareOrderService
         order.setCheckInId(stay);
         order.setServiceTime(time);
         return order;
+    }
+
+    public List<OrderView> memberList(Long member, OrderQuery query)
+    {
+        PageHelper.startPage(query.getPageNum(), query.getPageSize());
+        return orders.memberList(member, query, LocalDateTime.now(SHANGHAI));
+    }
+
+    public OrderView memberOrder(Long member, Long id)
+    {
+        OrderView order = orders.memberOrder(member, id, LocalDateTime.now(SHANGHAI));
+        if (order == null) throw new ServiceException("请返回我的订单，选择本人提交的订单。", 403);
+        return order;
+    }
+
+    public void cancelOwn(Long member, Long id)
+    {
+        if (orders.cancelOwn(member, id, LocalDateTime.now(SHANGHAI)) != 1)
+            throw new ServiceException("只能取消本人的待服务订单，请刷新列表核对。", 409);
     }
 }

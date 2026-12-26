@@ -1,7 +1,10 @@
 package com.zzyl.nursing.booking.mapper;
 
 import com.zzyl.nursing.booking.CareOrder;
+import com.zzyl.nursing.booking.OrderQuery;
+import com.zzyl.nursing.booking.OrderView;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.apache.ibatis.annotations.Param;
 
 public interface BookingOrderMapper
@@ -11,4 +14,9 @@ public interface BookingOrderMapper
     Long pending(@Param("stay") Long stay, @Param("project") Long project, @Param("time") LocalDateTime time);
     int insert(@Param("member") Long member, @Param("requestId") String requestId,
                @Param("record") CareOrder record, @Param("now") LocalDateTime now);
+
+    List<OrderView> memberList(@Param("member") Long member, @Param("query") OrderQuery query,
+                               @Param("now") LocalDateTime now);
+    OrderView memberOrder(@Param("member") Long member, @Param("id") Long id, @Param("now") LocalDateTime now);
+    int cancelOwn(@Param("member") Long member, @Param("id") Long id, @Param("now") LocalDateTime now);
 }
