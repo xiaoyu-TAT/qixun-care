@@ -3,6 +3,7 @@ package com.zzyl.nursing.iot;
 import com.zzyl.common.exception.ServiceException;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -41,13 +42,29 @@ class AlertPolicyTest
     }
 
     @Test
-    void countsDistinctConsecutiveMinutesAndResetsAtAGap()
+    void requiresDistinctAdjacentMinutesAndTheCurrentFinalReading()
     {
-        assertEquals(1, AlertPolicy.count(null, 400));
-        assertEquals(2, AlertPolicy.count("399:1", 400));
-        assertEquals(2, AlertPolicy.count("400:2", 400));
-        assertEquals(1, AlertPolicy.count("397:3", 400));
-        assertEquals(1, AlertPolicy.count("bad", 400));
+        rule.setDuration(2);
+        rule.setOperator(">=");
+        rule.setValue(BigDecimal.valueOf(55));
+        rule.setAlertEffectivePeriod("22:00:00~06:00:00");
+        AlertRecord first = new AlertRecord();
+        first.setAlarmTime(time.plusSeconds(59));
+        first.setDataValue("60");
+        AlertRecord last = new AlertRecord();
+        LocalDateTime at = time.plusMinutes(1).plusNanos(123000000);
+        last.setAlarmTime(at);
+        last.setDataValue("56");
+        List<AlertRecord> minutes = List.of(first, last);
+        assertTrue(AlertPolicy.continuous(rule, minutes, time, 2));
+        assertFalse(AlertPolicy.continuous(rule, List.of(last), time, 2));
+        assertFalse(AlertPolicy.continuous(rule, List.of(last, last), time, 2));
+        assertFalse(AlertPolicy.continuous(rule, minutes, time.minusMinutes(1), 2));
+        first.setDataValue("20");
+        assertFalse(AlertPolicy.continuous(rule, minutes, time, 2));
+        first.setDataValue("70");
+        first.setAlarmTime(time.minusMinutes(1));
+        assertFalse(AlertPolicy.continuous(rule, minutes, time, 2));
     }
 
     @Test

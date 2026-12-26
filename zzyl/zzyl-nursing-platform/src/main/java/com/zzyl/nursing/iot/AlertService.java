@@ -4,6 +4,7 @@ import com.zzyl.common.exception.ServiceException;
 import com.zzyl.nursing.iot.mapper.AlertMapper;
 import com.zzyl.nursing.iot.mapper.AlertRuleMapper;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
@@ -15,16 +16,32 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class AlertService
 {
+    private static final int HISTORY_BATCH_MINUTES = 60;
     private final AlertRuleMapper rules;
     private final AlertMapper alerts;
     private final ApplicationEventPublisher events;
 
     @Transactional
-    public boolean record(AlertRule rule, AlertRecord sample, LocalDateTime period)
+    public void evaluate(AlertRule candidate, AlertRecord source, LocalDateTime start, LocalDateTime end)
     {
-        // 锁定当前规则，避免调度过程中规则被停用、修改或重复执行。
-        AlertRule current = rules.lock(rule.getId());
-        if (current == null || current.getStatus() == 0 || !rule.getRevision().equals(current.getRevision())) return false;
+        AlertRule rule = rules.lock(candidate.getId());
+        if (rule == null || rule.getStatus() == 0 || !candidate.getRevision().equals(rule.getRevision())) return;
+        // 与上报入库共用设备行锁。取锁后才读值，判定和写入使用同一条分钟末快照。
+        AlertMapper.Scope scope = alerts.lockSource(source, rule.getAlertDataType());
+        if (scope == null || (rule.getAlertDataType() == 0 && scope.getElderId() == null)) return;
+        LocalDateTime since = later(scope.getSince(), rule.getUpdateTime());
+        if (!since.isBefore(end)) return;
+        for (AlertRecord sample : alerts.minutes(source, later(start, since), end))
+        {
+            if (scope.getUntil() != null && sample.getAlarmTime().isAfter(scope.getUntil())) continue;
+            if (AlertPolicy.hit(rule, sample)) record(rule, sample, scope.getElderId(), since);
+        }
+    }
+
+    private void record(AlertRule rule, AlertRecord sample, Long elderId, LocalDateTime since)
+    {
+        LocalDateTime period = sample.getAlarmTime().truncatedTo(ChronoUnit.MINUTES);
+        if (period.minusMinutes(rule.getDuration() - 1L).isBefore(since.truncatedTo(ChronoUnit.MINUTES))) return;
         AlertRecord record = new AlertRecord();
         BeanUtils.copyProperties(sample, record);
         record.setAlertRuleId(rule.getId());
@@ -33,18 +50,41 @@ public class AlertService
         record.setPeriodAt(period);
         record.setFunctionName(rule.getFunctionName());
         record.setType(rule.getAlertDataType());
-        if (record.getType() == 1) record.setElderId(0L);
+        record.setElderId(record.getType() == 0 ? elderId : 0L);
+
+        // 已发事件两侧都要留足沉默期和完整的持续周期。老人异常只看本次入住。
+        int gap = Math.max(rule.getDuration(), rule.getAlertSilentPeriod());
+        LocalDateTime boundary = record.getType() == 0 ? since : rule.getUpdateTime();
+        LocalDateTime from = later(period.minusMinutes(gap - 1L), boundary.truncatedTo(ChronoUnit.MINUTES));
+        if (alerts.overlaps(record, from, period.plusMinutes(gap), boundary)) return;
+        if (!precedingMinutesHit(rule, record, since)) return;
         record.setAlertReason(rule.getFunctionName() + " " + rule.getOperator() + " "
             + rule.getValue().stripTrailingZeros().toPlainString() + "，连续 " + rule.getDuration() + " 分钟");
-
-        // 即使缓存失效，数据库也会阻止同一分钟重发以及沉默期内的重复报警。
-        LocalDateTime last = alerts.lastPeriod(record);
-        if (last != null && (!period.isAfter(last) || period.isBefore(last.plusMinutes(rule.getAlertSilentPeriod()))))
-            return false;
         alerts.insert(record);
         alerts.addRecipients(record);
         events.publishEvent(new AlertChange(record, alerts.recipients(record.getId()), false));
+    }
+
+    // 持续周期没有业务上限。向前分批验证，遇到空缺或正常值立即停止。
+    private boolean precedingMinutesHit(AlertRule rule, AlertRecord record, LocalDateTime since)
+    {
+        LocalDateTime end = record.getPeriodAt();
+        int remaining = rule.getDuration() - 1;
+        while (remaining > 0)
+        {
+            int count = Math.min(remaining, HISTORY_BATCH_MINUTES);
+            LocalDateTime first = end.minusMinutes(count);
+            List<AlertRecord> minutes = alerts.minutes(record, later(first, since), end);
+            if (!AlertPolicy.continuous(rule, minutes, first, count)) return false;
+            remaining -= count;
+            end = first;
+        }
         return true;
+    }
+
+    private static LocalDateTime later(LocalDateTime a, LocalDateTime b)
+    {
+        return a.isAfter(b) ? a : b;
     }
 
     public List<AlertRecord> inbox(AlertQuery query, Long user)
