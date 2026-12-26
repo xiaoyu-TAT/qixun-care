@@ -93,6 +93,8 @@ class AlertResponseTest
         db.execute("create table alert_data (id bigint primary key, status int, type int, create_time timestamp, "
             + "alarm_time timestamp, claimed_at timestamp, processing_time timestamp)");
         db.execute("create table alert_recipient (alert_id bigint, user_id bigint, primary key(alert_id,user_id))");
+        db.execute("create table sys_user(user_id bigint primary key, status char(1), del_flag char(1))");
+        db.update("insert into sys_user values (1,'0','0'),(7,'0','0'),(8,'0','0')");
         db.execute("create table alert_response (alert_id bigint primary key, deadline_at timestamp, escalated_at timestamp)");
         db.execute("create table alert_delivery (id bigint auto_increment primary key, alert_id bigint, user_id bigint, "
             + "notify_type int, status int default 0, attempts int default 0, next_retry_at timestamp, "
@@ -152,6 +154,30 @@ class AlertResponseTest
         db.update("update alert_delivery set status=1, acknowledged_at=now() where user_id=7");
         publish(AlertChange.CLAIMED);
         assertEquals(List.of(2, 1), db.queryForList("select status from alert_delivery order by user_id", Integer.class));
+    }
+
+    @Test
+    void browserReceiptIsIdempotentAndCannotClaimOrAcknowledgeAnotherUsersNotice()
+    {
+        publish(AlertChange.CREATED);
+        assertTrue(delivery.pending(8L).isEmpty());
+        var notices = delivery.pending(7L);
+        assertEquals(1, notices.size());
+        assertEquals(43L, notices.get(0).getAlertId());
+        assertEquals(1, notices.get(0).getNotifyType());
+        Long id = notices.get(0).getId();
+        assertEquals(0, delivery.acknowledge(8L, List.of(id)));
+        db.update("update alert_delivery set status=3 where id=?", id);
+        assertEquals(1, delivery.pending(7L).size());
+        assertEquals(1, delivery.acknowledge(7L, List.of(id)));
+        assertEquals(0, delivery.acknowledge(7L, List.of(id)));
+        assertTrue(delivery.pending(7L).isEmpty());
+        assertEquals(1, delivery.pending(1L).size());
+        assertEquals(0, db.queryForObject("select status from alert_data where id=43", Integer.class));
+        db.update("update sys_user set status='1' where user_id=1");
+        assertTrue(delivery.pending(1L).isEmpty());
+        db.update("update sys_user set status='0', del_flag='2' where user_id=1");
+        assertTrue(delivery.pending(1L).isEmpty());
     }
 
     @Test

@@ -6,6 +6,8 @@ import com.zzyl.common.core.domain.model.LoginUser;
 import com.zzyl.common.exception.ServiceException;
 import com.zzyl.framework.web.service.PermissionService;
 import com.zzyl.nursing.iot.AlertController;
+import com.zzyl.nursing.iot.AlertDeliveryController;
+import com.zzyl.nursing.iot.AlertDeliveryService;
 import com.zzyl.nursing.iot.AlertResponseController;
 import com.zzyl.nursing.iot.AlertResponseService;
 import com.zzyl.nursing.iot.AlertService;
@@ -58,7 +60,8 @@ class AlertClaimTest
     @TestConfiguration
     @EnableMethodSecurity
     @EnableTransactionManagement
-    @Import({ PermissionService.class, AlertController.class, AlertService.class, AlertResponseController.class })
+    @Import({ PermissionService.class, AlertController.class, AlertService.class, AlertResponseController.class,
+              AlertDeliveryController.class })
     @MockBean(AlertRuleMapper.class)
     static class Config
     {
@@ -102,6 +105,8 @@ class AlertClaimTest
     @Autowired private AlertController controller;
     @Autowired private AlertResponseController responseController;
     @MockBean private AlertResponseService response;
+    @Autowired private AlertDeliveryController deliveryController;
+    @MockBean private AlertDeliveryService delivery;
     @Autowired private AlertService service;
     @Autowired private DataSourceTransactionManager transactions;
     @Autowired private SqlSessionTemplate sql;
@@ -111,7 +116,8 @@ class AlertClaimTest
     @BeforeEach
     void setup()
     {
-        mvc = MockMvcBuilders.standaloneSetup(controller, responseController).setControllerAdvice(new IotExceptionHandler())
+        mvc = MockMvcBuilders.standaloneSetup(controller, responseController, deliveryController)
+            .setControllerAdvice(new IotExceptionHandler())
             .defaultRequest(get("/").accept("application/json")).build();
         db = new JdbcTemplate(transactions.getDataSource());
         db.execute("create table if not exists alert_data(id bigint primary key, status int, claimed_by bigint, "
@@ -161,6 +167,21 @@ class AlertClaimTest
         Class<?> expected = NO_PERMISSION.equals(message) ? AccessDeniedException.class : ServiceException.class;
         assertEquals(expected, failure.getClass());
         assertEquals(before, db.queryForList(snapshot));
+    }
+
+    @Test
+    void onlyTheAuthenticatedInboxCanAcknowledgeValidNoticeIds() throws Exception
+    {
+        String path = "/alert-data/notices/ack";
+        login(8, HANDLE);
+        write(path, "{\"ids\":[1]}", 403);
+        mvc.perform(get("/alert-data/notices")).andExpect(jsonPath("$.code").value(403));
+        login(7, LIST);
+        write(path, "{\"ids\":[-1]}", 500);
+        write(path, "{\"ids\":[]}", 500);
+        org.mockito.Mockito.verifyNoInteractions(delivery);
+        write(path, "{\"user\":8,\"ids\":[1,2]}", 200);
+        org.mockito.Mockito.verify(delivery).acknowledge(7L, java.util.List.of(1L, 2L));
     }
 
     @Test
