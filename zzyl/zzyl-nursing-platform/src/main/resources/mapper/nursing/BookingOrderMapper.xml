@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zzyl.nursing.booking.mapper.BookingOrderMapper">
+    <select id="previous" resultType="com.zzyl.nursing.booking.CareOrder">
+        select id, elder_id as elderId, link_id as linkId, project_id as projectId, project_name as projectName,
+               unit, amount, service_time as serviceTime
+        from care_order where member_id = #{member} and request_id = #{requestId}
+    </select>
+    <select id="project" resultType="com.zzyl.nursing.booking.CareOrder">
+        select p.id as projectId, p.name as projectName, coalesce(p.unit, '') as unit, p.price as amount,
+               e.id as elderId, e.name as elderName
+        from nursing_project p join elder e on e.id = #{elder}
+        where p.id = #{project} and p.status = 1 and p.price >= 0 and trim(p.name) != ''
+        for update
+    </select>
+    <select id="pending" resultType="long">
+        select id from care_order
+        where check_in_id = #{stay} and project_id = #{project} and service_time = #{time} and status = 0
+        limit 1 for update
+    </select>
+    <insert id="insert" useGeneratedKeys="true" keyProperty="record.id">
+        insert into care_order
+            (member_id, check_in_id, link_id, elder_id, project_id, project_name, unit, amount, service_time,
+             status, request_id, create_time)
+        values (#{member}, #{record.checkInId}, #{record.linkId}, #{record.elderId}, #{record.projectId},
+                #{record.projectName}, #{record.unit}, #{record.amount}, #{record.serviceTime}, 0, #{requestId}, #{now})
+    </insert>
+</mapper>

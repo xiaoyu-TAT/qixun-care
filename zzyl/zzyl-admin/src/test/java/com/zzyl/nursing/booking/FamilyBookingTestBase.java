@@ -21,7 +21,7 @@ abstract class FamilyBookingTestBase extends BookingTestBase
         db.execute("create table if not exists family_member(id bigint primary key, phone varchar)");
         db.execute("create table if not exists elder(id bigint primary key, name varchar, status int, bed_id bigint)");
         db.execute("create table if not exists check_in(id bigint primary key, elder_id bigint, bed_id bigint, "
-            + "status int, start_date timestamp, end_date timestamp)");
+            + "status int, start_date timestamp, end_date timestamp, bed_number varchar default '合成床位')");
         db.execute("create table if not exists contract(id bigint primary key, check_in_id bigint, elder_id bigint, "
             + "status int, start_date timestamp, end_date timestamp, third_party_phone varchar)");
         db.execute("create table if not exists family_watch_link(id bigint primary key, member_id bigint, check_in_id bigint)");
@@ -29,7 +29,7 @@ abstract class FamilyBookingTestBase extends BookingTestBase
             db.update("delete from " + table);
         for (int i = 1; i <= 8; i++) db.update("insert into family_member values(?,?)", i, "测试联系" + i);
         db.update("insert into elder values (42,'合成长者',1,5)");
-        db.update("insert into check_in values(91,42,5,0,?,?)", day.minusDays(2), day.plusDays(2));
+        db.update("insert into check_in(id,elder_id,bed_id,status,start_date,end_date) values(91,42,5,0,?,?)", day.minusDays(2), day.plusDays(2));
         db.update("insert into contract values(101,91,42,1,?,?,'测试联系1')", day.minusDays(2), day.plusDays(2));
         db.update("insert into family_watch_link values(88,1,91)");
         member(1);
