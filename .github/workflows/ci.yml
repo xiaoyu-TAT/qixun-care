@@ -102,8 +102,17 @@ jobs:
           node-version: '22'
       - name: 检查家属端 JavaScript 语法
         run: find zzyl-mp-weixin -type f -name '*.js' -print0 | xargs -0 -n 1 node --check
-      - name: 核对页面注册并模拟登录和服务目录
+      - name: 核对页面和组件注册并模拟家属端业务
+        env:
+          TZ: Asia/Shanghai
         run: node --test zzyl/bin/test-mini-*.cjs
+      - name: 核对手机时区变化后的预约余量和服务时间
+        shell: bash
+        run: |
+          for zone in UTC America/Los_Angeles Pacific/Kiritimati; do
+            echo "TZ=$zone"
+            TZ="$zone" node --test zzyl/bin/test-mini-picker.cjs
+          done
 
   assistant-iot:
     name: AI & IoT Tests
