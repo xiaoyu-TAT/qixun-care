@@ -89,6 +89,25 @@ class CareBriefTest
     }
 
     @Test
+    void narrowerPeriodKeepsTheAuthorizedStayWithoutFallingBackToEveryone()
+    {
+        f.db.update("update care_task set status=3 where id not in (2,5)");
+        f.db.update("update care_task set executed_at=? where id=5",NOW.minusHours(3));
+        var today = briefs.read(new BriefWindow("today", 100L, NOW), 8L, false);
+        assertEquals(1, today.getCounts().getDone());
+        var current = briefs.read(new BriefWindow("shift", 100L, NOW), 8L, false);
+        assertEquals(1, current.getResidents().size());
+        assertEquals(0, current.getCounts().getDone());
+        assertTrue(current.getSources().isEmpty());
+        var later = NOW.plusDays(9);
+        var week = briefs.read(new BriefWindow("week", 100L, later), 8L, false);
+        assertTrue(week.getSources().isEmpty());
+        assertEquals(1, briefs.read(new BriefWindow("month", 100L, later), 8L, false).getCounts().getDone());
+        f.db.update("update care_task set assignee_id=7 where id=5");
+        assertThrows(ServiceException.class, () -> briefs.read(new BriefWindow("week",100L,later), 8L, false));
+    }
+
+    @Test
     void evidenceLimitDoesNotLimitTotalsOrIncludeFutureExecutions()
     {
         for (int i=10; i<50; i++) task(i, 7L, 1, NOW.minusDays(1), NOW);

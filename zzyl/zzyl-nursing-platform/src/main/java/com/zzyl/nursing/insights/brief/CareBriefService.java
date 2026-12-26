@@ -29,7 +29,9 @@ public class CareBriefService
     @Transactional(readOnly = true)
     public Snapshot read(BriefWindow window, Long user, boolean manager)
     {
-        var residents = mapper.residents(window, user, manager);
+        // 切换同一栏目的统计周期时保留有权查看的长者，窄周期无任务时展示空结果。
+        var choices = new BriefWindow(window.isHandover() ? "today" : "month", null, window.getNow());
+        var residents = mapper.residents(choices, user, manager);
         if (window.getCheckInId() != null && residents.stream().noneMatch(r -> r.getCheckInId().equals(window.getCheckInId())))
             throw new ServiceException("该周期没有可查看的护理任务，请重新选择长者或刷新列表。", 403);
         if (residents.isEmpty()) return new Snapshot(window, residents, new Counts(), List.of());

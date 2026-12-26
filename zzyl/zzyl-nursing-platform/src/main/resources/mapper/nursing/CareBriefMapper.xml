@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.zzyl.nursing.insights.brief.mapper.CareBriefMapper">
-    <!-- 下拉列表、汇总和依据共用权限与时间边界。主管也只能汇总本次在住期间。 -->
+    <!-- 下拉列表、汇总和依据共用权限条件。主管也只能汇总本次在住期间。 -->
     <sql id="scope">
         from care_task t join check_in c on c.id = t.check_in_id and t.elder_id = c.elder_id
         join elder e on e.id = c.elder_id and e.bed_id = c.bed_id and e.status = 1
