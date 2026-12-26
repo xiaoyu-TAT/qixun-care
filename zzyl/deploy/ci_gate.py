@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 REPOSITORY = "xiaoyu-TAT/qixun-care"
 WORKFLOW = ".github/workflows/ci.yml"
@@ -90,16 +91,21 @@ def verify(sha, approved=None, fetch=github, *, historical=False):
     return identity
 
 
+def check_checkout(sha):
+    root = Path(__file__).resolve().parents[2]
+    head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+    if sha != head or subprocess.call(["git", "diff", "--quiet", "HEAD", "--"], cwd=root) != 0:
+        sys.exit("检出版本与候选提交不一致或已跟踪文件有改动。")
+
+
 def main():
     args = argparse.ArgumentParser()
     args.add_argument("sha")
     args.add_argument("approved", nargs="?")
     params = args.parse_args()
-    head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-    if params.sha != head or subprocess.call(["git", "diff", "--quiet", "HEAD", "--"]) != 0:
-        sys.exit("检出版本与候选提交不一致或已跟踪文件有改动。")
+    check_checkout(params.sha)
     try:
-        print(verify(head, params.approved))
+        print(verify(params.sha, params.approved))
     except (OSError, http.client.HTTPException, ValueError, KeyError, AttributeError, TypeError, IndexError):
         sys.exit("未能核实当前 main、工作流和全部必要检查，请检查 CI 运行记录和只读授权。")
 
