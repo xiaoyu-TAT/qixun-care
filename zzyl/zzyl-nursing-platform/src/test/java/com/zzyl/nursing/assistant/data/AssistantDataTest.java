@@ -66,6 +66,8 @@ class AssistantDataTest
         when(mapper.visits(date, date.plusDays(1), 21)).thenReturn(Collections.nCopies(21,
             Map.of("elderName", "测试甲", "visitTime", "2028-02-29 08:00", "visitorName", "访客乙")));
         query("reservations", "{\"date\":\"2028-02-29\"}").andExpect(jsonPath("$.data.items", hasSize(20)))
+            .andExpect(jsonPath("$.data.items[0].visitorName").value("访**"))
+            .andExpect(jsonPath("$.data.items[0].elderName").value("测**"))
             .andExpect(jsonPath("$.data.hasMore").value(true)).andExpect(jsonPath("$.msg", containsString("20")));
         verify(guard).check("test", "staff", 1);
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Shanghai"));
@@ -92,6 +94,7 @@ class AssistantDataTest
         query("health", "{\"keyword\":\" 测试甲 \"}")
             .andExpect(jsonPath("$.data.candidates", hasSize(2)))
             .andExpect(jsonPath("$.data.candidates[1].id").value(9))
+            .andExpect(jsonPath("$.data.candidates[1].name").value("测**"))
             .andExpect(jsonPath("$.data.healthScore").doesNotExist());
         verify(mapper).candidates(null, "测试甲", 6);
         verifyNoMoreInteractions(mapper);
@@ -102,7 +105,8 @@ class AssistantDataTest
     {
         when(mapper.candidates(7L, null, 6)).thenReturn(List.of(Map.of("id", 7L, "name", "测试甲")));
         when(mapper.basic(eq(7L), any())).thenReturn(Map.of("id", 7L, "name", "测试甲", "roomCode", "测试房"));
-        query("basic", "{\"keyword\":\"7\"}").andExpect(jsonPath("$.data.roomCode").value("测试房"));
+        query("basic", "{\"keyword\":\"7\"}").andExpect(jsonPath("$.data.roomCode").value("测试房"))
+            .andExpect(jsonPath("$.data.name").value("测**"));
         verify(guard).check("test", "staff", 2);
         query("basic", "{\"keyword\":\"不在院\"}").andExpect(jsonPath("$.msg", containsString("在住")));
     }

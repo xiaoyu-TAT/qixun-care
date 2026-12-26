@@ -69,6 +69,8 @@ public class AssistantController extends BaseController
             {
                 throw new ServiceException("请输入 1 至 1000 字的问题。", 400);
             }
+            if (AssistantPrivacy.hasContact(query))
+                throw new ServiceException("请移除证件号、联系方式或链接后再提问。", 400);
             client.chat(employee(getLoginUser()), query, optionalId(request.path("conversationId").asText("")), output);
         }
         catch (ServiceException e)
