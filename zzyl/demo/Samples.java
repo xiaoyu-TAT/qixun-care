@@ -39,6 +39,11 @@ final class Samples {
 
     public static void main(String[] args) throws SQLException {
         Samples samples = new Samples(LocalDateTime.now(ZoneId.of("Asia/Shanghai")), null);
+        samples.adminHistory = args.length == 2 && args[1].equals("--admin-history");
+        if (args.length > 1 && !samples.adminHistory) {
+            System.err.println("预览仅支持 --admin-history 选项。");
+            System.exit(2);
+        }
         samples.generate();
         System.out.println("合成样例预览，未访问数据库");
         samples.counts.forEach((table, count) -> System.out.println(table + " " + count));
