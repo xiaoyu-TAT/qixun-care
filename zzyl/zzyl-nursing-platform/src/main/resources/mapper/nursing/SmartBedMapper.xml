@@ -17,7 +17,17 @@
 
     <sql id="sensorColumns">
         exists (select 1 from alert_data a where a.device_id = d.id and a.binding_version = d.binding_version
-                and a.status = 0 and (a.type = 1 or a.elder_id = coalesce(d.bound_elder,
+                and a.status = 0
+                <!-- 未处理的上报超时保留在收件箱，床位只高亮本次有效入住的提醒。 -->
+                and (a.alert_rule_id != 0 or exists (
+                    select 1 from check_in stay
+                    join elder resident on resident.id = stay.elder_id and resident.status = 1 and resident.bed_id = stay.bed_id
+                    join bed occupied on occupied.id = stay.bed_id and occupied.bed_status = 1
+                    where stay.id = a.report_check_in_id and stay.status = 0
+                      and (stay.bed_id = d.bound_bed or stay.elder_id = d.bound_elder)
+                      and a.alarm_time &gt;= greatest(stay.start_date, stay.create_time)
+                      and stay.end_date &gt;= now()))
+                and (a.type = 1 or a.elder_id = coalesce(d.bound_elder,
                 (select c.elder_id from check_in c where c.bed_id = d.bound_bed and c.status = 0)))) as alerting,
         d.id, d.binding_version as bindingVersion, d.device_name as deviceName, d.iot_id as iotId,
         d.product_key as productKey, d.product_name as productName, d.location_type as locationType,

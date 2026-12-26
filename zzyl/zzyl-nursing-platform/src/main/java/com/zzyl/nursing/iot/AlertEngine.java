@@ -2,6 +2,7 @@ package com.zzyl.nursing.iot;
 
 import com.zzyl.nursing.iot.mapper.AlertMapper;
 import com.zzyl.nursing.iot.mapper.AlertRuleMapper;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -43,6 +44,23 @@ public class AlertEngine
                 {
                     log.error("S 报警判断失败，规则={} 异常类型={}", rule.getId(), e.getClass().getSimpleName());
                 }
+            }
+        }
+    }
+
+    // 无上报时也要检查，独立于指标阈值规则及其补判窗口。
+    public void checkReports(Clock clock, int minutes)
+    {
+        if (minutes <= 0) return;
+        for (AlertRecord device : alerts.reportTimeouts(null, LocalDateTime.now(clock), minutes))
+        {
+            try
+            {
+                service.checkReport(device, clock, minutes);
+            }
+            catch (RuntimeException e)
+            {
+                log.error("S 设备上报检查失败，设备={} 异常类型={}", device.getDeviceId(), e.getClass().getSimpleName());
             }
         }
     }

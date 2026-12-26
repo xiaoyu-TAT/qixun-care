@@ -8,6 +8,74 @@
         x.physical_location_type as physicalLocationType, x.device_description as deviceDescription,
         x.data_value as dataValue, x.alarm_time as alarmTime
     </sql>
+    <sql id="monitorService">
+        case when d.bound_elder is not null then 'watch_services' else 'sleep_services' end
+    </sql>
+    <!-- 上报、入库均不能晚于检查时刻。入库时是否超前按该行的原始精度另行判断。 -->
+    <sql id="monitorReading">
+        x.alarm_time &lt;= #{now} and x.create_time &lt;= #{now}
+        and ((x.service_id = 'watch_services' and x.function_id in ('HeartRate', 'BodyTemp', 'xueyang', 'BatteryPercentage'))
+          or (x.service_id = 'sleep_services' and x.function_id in ('HeartRate', 'RespiratoryRate', 'SleepPhaseState', 'BedExitCount', 'BedTime')))
+        and case
+            when x.function_id != 'BedTime' then x.data_value regexp '^[+-]?[0-9]+([.][0-9]+)?([Ee][+-]?[0-9]+)?$'
+            <!-- 离床时间使用物模型的 UTC 格式。从月初推算，避免非法日期中断整批检查。 -->
+            when x.data_value regexp '^[1-9][0-9]{3}(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3])[0-5][0-9][0-5][0-9]Z$'
+                then dayofmonth(timestampadd(day, cast(substring(x.data_value, 7, 2) as decimal(2)) - 1,
+                     cast(concat(left(x.data_value, 4), '-', substring(x.data_value, 5, 2), '-01') as date)))
+                     = cast(substring(x.data_value, 7, 2) as decimal(2))
+            else false end
+    </sql>
+    <!-- 批量筛选后，事务内按同一条件复核单台设备。已有提醒不因人工处理或调度重跑而重新发出。 -->
+    <select id="reportTimeouts" resultType="com.zzyl.nursing.iot.AlertRecord">
+        select d.id as deviceId, d.binding_version as bindingVersion, d.physical_location_type as physicalLocationType
+        <if test="deviceId != null">
+            , c.id as reportCheckInId, d.device_name as deviceName, d.iot_id as iotId,
+            d.product_key as productKey, d.product_name as productName,
+            d.location_type as locationType, d.device_description as deviceDescription,
+            concat_ws(',', f.name, r.code, b.bed_number) as accessLocation
+        </if>
+        from device d
+        left join elder w on w.id = d.bound_elder
+        join bed b on b.id = coalesce(d.bound_bed, w.bed_id) and b.bed_status = 1
+        join check_in c on c.bed_id = b.id and c.status = 0 and (d.bound_elder is null or c.elder_id = d.bound_elder)
+        join elder e on e.id = c.elder_id and e.status = 1 and e.bed_id = c.bed_id
+        <if test="deviceId != null">
+            join room r on r.id = b.room_id join floor f on f.id = r.floor_id
+        </if>
+        <!-- 先按时间索引只取窗口内的有效设备，避免为每台设备扫描其全部历史。 -->
+        left join (
+            select distinct x.device_id, x.binding_version, x.service_id
+            from device_data x
+            where x.alarm_time &gt; timestampadd(minute, -#{minutes}, #{now})
+            <if test="deviceId != null">and x.device_id = #{deviceId}</if>
+            and <include refid="monitorReading"/>
+            <!-- 旧库只记入库秒，同秒的毫秒上报在原有效期内可阻止首轮误报。 -->
+            and (x.alarm_time &lt;= x.create_time or (x.create_time_precision = 0
+                and x.alarm_time &lt; timestampadd(second, 1, x.create_time)))
+        ) fresh on fresh.device_id = d.id and fresh.binding_version = d.binding_version
+            and fresh.service_id = <include refid="monitorService"/>
+        left join alert_data a on a.id = (
+            select t.id from alert_data t where t.alert_rule_id = 0 and t.revision = 1
+              and t.device_id = d.id and t.binding_version = d.binding_version and t.elder_id = 0
+              and t.report_check_in_id = c.id
+            order by t.period_at desc limit 1
+        )
+        where ((d.bound_elder is not null and d.product_name like '%手表%')
+            or (d.bound_bed is not null and (d.product_name like '%睡眠监测带%' or d.product_name like '%睡眠带%')))
+        <if test="deviceId != null">and d.id = #{deviceId}</if>
+        and greatest(d.binding_time, c.start_date, c.create_time) &lt;= timestampadd(minute, -#{minutes}, #{now})
+        and c.end_date &gt;= #{now} and fresh.device_id is null
+        <!-- 上次提醒后，至少有一条入库时尚未过期的上报，才算恢复。 -->
+        and (a.id is null
+            or (timestampadd(minute, 1, a.period_at) &lt;= #{now} and exists (
+                select 1 from device_data x
+                where x.device_id = d.id and x.binding_version = d.binding_version
+                  and x.service_id = <include refid="monitorService"/> and <include refid="monitorReading"/>
+                  and x.create_time_precision &gt;= 3 and x.alarm_time &lt;= x.create_time
+                  and x.create_time &gt;= a.alarm_time
+                  and x.alarm_time &gt; timestampadd(minute, -#{minutes}, a.alarm_time)
+                  and x.alarm_time &gt; timestampadd(minute, -#{minutes}, x.create_time))))
+    </select>
     <select id="sources" resultType="com.zzyl.nursing.iot.AlertRecord">
         select d.id as deviceId, d.binding_version as bindingVersion, d.product_key as productKey,
                d.iot_id as iotId, d.physical_location_type as physicalLocationType,
@@ -60,11 +128,11 @@
         insert into alert_data (alert_rule_id, revision, alert_rule_name, period_at, alarm_time, device_id,
             binding_version, iot_id, device_name, product_key, product_name, function_id, function_name,
             access_location, location_type, physical_location_type, device_description, elder_id,
-            data_value, alert_reason, type)
+            data_value, alert_reason, type, report_check_in_id)
         values (#{alertRuleId}, #{revision}, #{alertRuleName}, #{periodAt}, #{alarmTime}, #{deviceId},
             #{bindingVersion}, #{iotId}, #{deviceName}, #{productKey}, #{productName}, #{functionId}, #{functionName},
             #{accessLocation}, #{locationType}, #{physicalLocationType}, #{deviceDescription}, #{elderId},
-            #{dataValue}, #{alertReason}, #{type})
+            #{dataValue}, #{alertReason}, #{type}, #{reportCheckInId})
     </insert>
     <insert id="addRecipients">
         insert into alert_recipient (alert_id, user_id)

@@ -88,7 +88,7 @@
 
 ## 数据库升级
 
-**首次启动空库时，Compose 会按顺序执行 01 至 20 及 24 号脚本。** 已有库请先备份，从下表中找出缺少的脚本并按编号执行。系统表和 Quartz 初始化脚本包含删表语句，请勿在已有库中重复执行。
+**首次启动空库时，Compose 会按顺序执行 01 至 20 及 24 至 27 号脚本。** 已有库请先备份，从下表中找出缺少的脚本并按编号执行。系统表和 Quartz 初始化脚本包含删表语句，请勿在已有库中重复执行。
 
 | 顺序 | 脚本 | 升级后检查 |
 | --- | --- | --- |
@@ -105,6 +105,7 @@
 | 24 | [栖巡机构资料](sql/24-qixun-display.sql) | 旧库可选。备份后执行，核对机构、岗位、公告及护理调度心跳名称。按原始值匹配，更新未修改的默认账号显示名和备注，保留自定义内容，不变更登录名、权限、任务状态或入住记录。新库无需手动执行 |
 | 25 | [护理助手菜单](sql/25-assistant-menu.sql) | 在护理目录下建立聊天入口与三项独立业务权限，普通员工需管理员授权 |
 | 26 | [探访预约](sql/26-assistant-reservation.sql) | 在 08 和 15 后补充预约的老人、访客、探访时间与状态，保留取消记录。详见[护理助手配置](../docs/护理助手.md) |
+| 27 | [设备上报超时](sql/27-iot-report-time.sql) | 依赖 19。在启动新后端前执行，核对 `device_data.create_time` 为 `DATETIME(3)`，默认值为 `CURRENT_TIMESTAMP(3)`，`create_time_precision` 默认值为 3。`alert_data.report_check_in_id` 允许为空，`uk_alert_period` 的第 7 项按入住去重。变更精度和唯一索引可能重建表，大表请预留维护时间和磁盘空间。详见[长时间未上报提醒](iot.md#长时间未上报提醒) |
 
 本机开发库可在数据库客户端执行对应文件，或通过 Compose 导入。以下示例为已升级到 13 的开发库添加健康评估，并查询表名和三项菜单权限。
 
@@ -251,3 +252,5 @@ docker compose exec redis redis-cli -n 0 --scan --pattern 'zzyl:*'
 docker compose exec redis redis-cli -n 0 HKEYS zzyl:nursingPlan:all
 docker compose exec redis redis-cli -n 0 TTL zzyl:room:price
 ```
+
+[![Powered by Alma](https://alma.now/badge.svg)](https://alma.now)
