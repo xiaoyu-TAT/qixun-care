@@ -16,61 +16,31 @@ const _sfc_main = {
     const popupVisit = common_vendor.ref(null);
     const popupLook = common_vendor.ref(null);
     const isClick = common_vendor.ref(false);
-    const typeVal = common_vendor.ref(null);
-    const allElderData = common_vendor.ref([]);
-    const token = common_vendor.ref(null);
-    common_vendor.onShow(() => {
-      token.value = common_vendor.index.getStorageSync("token");
-      if (token.value) {
-        getElderList();
+    const handleVisit = async type => {
+      if (isClick.value) return;
+      if (!common_vendor.index.getStorageSync("token")) {
+        common_vendor.index.navigateTo({ url: "/pages/login/index" });
+        return;
       }
-    });
-    const handleVisit = (type) => {
-      typeVal.value = type;
-      if (!isClick.value) {
-        isClick.value = true;
-        handleCancelCount();
-        if (type === 0) {
-          store.commit("user/setAppointmentType", 0);
-        } else {
-          store.commit("user/setAppointmentType", 1);
+      isClick.value = true;
+      try {
+        const res = await pages_api_appointment.cancelCount();
+        if (res.code === 401) return;
+        if (res.code !== 200 || !Number.isInteger(res.data)) throw new Error();
+        if (res.data >= 3) return popupVisit.value.popup.open();
+        if (type === 1) {
+          const family = await pages_api_family.getAllElderList();
+          if (family.code === 401) return;
+          if (family.code !== 200 || !Array.isArray(family.data)) throw new Error();
+          if (!family.data.length) return popupLook.value.popup.open();
         }
-        const times = setTimeout(() => {
-          isClick.value = false;
-          clearTimeout(times);
-        }, 3e3);
+        store.commit("user/setAppointmentType", type);
+        common_vendor.index.navigateTo({ url: "/subPages/appointment/index" });
+      } catch {
+        common_vendor.index.showToast({ title: "预约信息暂时无法读取，请稍后重试。", icon: "none" });
+      } finally {
+        isClick.value = false;
       }
-    };
-    const getElderList = async () => {
-      await pages_api_family.getAllElderList().then((res) => {
-        if (res.code === 200) {
-          allElderData.value = res.data;
-        }
-      });
-    };
-    const handleCancelCount = async () => {
-      await pages_api_appointment.cancelCount().then((res) => {
-        if (res.code === 200) {
-          const data = res.data;
-          if (data >= 3) {
-            popupVisit.value.popup.open();
-          } else if (token.value) {
-            if (allElderData.value.length === 0 && typeVal.value === 1) {
-              popupLook.value.popup.open();
-            } else {
-              common_vendor.index.navigateTo({
-                url: "/subPages/appointment/index"
-              });
-            }
-          } else {
-            common_vendor.index.navigateTo({
-              url: "/pages/login/index"
-            });
-          }
-        } else {
-          store.commit("setRouter", "pages/index/index");
-        }
-      });
     };
     return (_ctx, _cache) => {
       return {

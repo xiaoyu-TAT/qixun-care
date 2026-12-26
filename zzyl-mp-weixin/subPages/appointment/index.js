@@ -1,6 +1,7 @@
 "use strict";
 const common_vendor = require("../../common/vendor.js");
 const utils_index = require("../../utils/index.js");
+const booking = require("../../utils/booking.js");
 const utils_validate = require("../../utils/validate.js");
 const pages_api_appointment = require("../../pages/api/appointment.js");
 const pages_api_family = require("../../pages/api/family.js");
@@ -28,7 +29,7 @@ const _sfc_main = {
     const formData = common_vendor.ref({});
     const form = common_vendor.ref(null);
     const nowDate = common_vendor.ref();
-    const appType = users.appointmentType;
+    const appType = users.appointmentType === 0 ? 0 : 1;
     const timeText = common_vendor.ref("");
     const isClick = common_vendor.ref(false);
     const allTimeAll = common_vendor.ref([]);
@@ -42,122 +43,96 @@ const _sfc_main = {
         }
       });
     });
+    let serial = 0;
+    const loading = common_vendor.ref(false);
+    const failed = common_vendor.ref(false);
+    const getSearchList = async () => {
+      const id = ++serial;
+      loading.value = true;
+      failed.value = false;
+      timeText.value = "";
+      allTimeAll.value = [];
+      try {
+        const res = await pages_api_appointment.getAllList({ time: booking.dayStart(nowDate.value), type: appType });
+        if (id !== serial || res.code === 401) return;
+        if (res.code !== 200 || !Array.isArray(res.data)) throw new Error();
+        allTimeAll.value = res.data;
+      } catch {
+        if (id === serial) failed.value = true;
+      } finally {
+        if (id === serial) loading.value = false;
+      }
+    };
     common_vendor.onMounted(() => {
-      nowDate.value = utils_index.getNow(/* @__PURE__ */ new Date());
+      nowDate.value = booking.today();
       getSearchList();
     });
     const handleSub = async () => {
-      if (!isClick.value) {
-        isClick.value = true;
-        const baseData = form.value.formData;
-        if (baseData.name === "" || !baseData.name) {
-          utils_index.tostTip("预约内容不能为空");
-          isClick.value = false;
-          return false;
+      if (isClick.value || loading.value) return;
+      const base = form.value.formData;
+      const tip = utils_index.tostTip;
+      if (!base.name || !base.name.trim()) return tip("请填写预约人姓名。");
+      if (!utils_validate.isPhone(base.mobile)) return tip("请填写正确的 11 位手机号。");
+      if (appType === 0 && (!base.visitor || !base.visitor.trim())) return tip("请填写家人姓名。");
+      if (appType === 1 && !base.linkId) return tip("请选择要探访的家人。");
+      const slot = allTimeAll.value.find(item => booking.clock(item.time) === timeText.value && item.count > 0);
+      if (!slot) return tip("请选择有剩余名额的时段。");
+      if (slot.time <= Date.now()) {
+        tip("该时段已开始，请重新选择。");
+        return getSearchList();
+      }
+      const params = {
+        type: appType,
+        time: utils_index.getTate(nowDate.value, timeText.value),
+        name: base.name.trim(),
+        mobile: base.mobile,
+        ...(appType === 0 ? { visitor: base.visitor.trim() } : { elderId: base.elderId, linkId: base.linkId })
+      };
+      isClick.value = true;
+      try {
+        const res = await pages_api_appointment.addReservation(params);
+        if (res.code === 401) return;
+        if (res.code === 200) {
+          tip("预约成功");
+          form.value.formData = {};
+          common_vendor.index.redirectTo({ url: "/subPages/appointment/list/index" });
+          return;
         }
-        if (baseData.mobile === "" || !baseData.mobile) {
-          utils_index.tostTip("预约内容不能为空");
-          isClick.value = false;
-          return false;
-        }
-        if (baseData.visitor === "" || !baseData.visitor) {
-          utils_index.tostTip("预约内容不能为空");
-          isClick.value = false;
-          return false;
-        }
-        if (timeText.value === "" || !timeText.value) {
-          utils_index.tostTip("预约内容不能为空");
-          isClick.value = false;
-          return false;
-        }
+        tip(res.code === 403 ? "请核对家人绑定和入住有效期。" : "未能预约，请核对我的预约与时段余量。");
+      } catch {
+        tip("提交结果未知，请先到我的预约核对。");
+      } finally {
         isClick.value = false;
-        if (!utils_validate.isPhone(baseData.mobile)) {
-          utils_index.tostTip("手机号格式错误");
-          return false;
-        }
-        const newTime = (/* @__PURE__ */ new Date()).getTime();
-        const date = utils_index.getTate(nowDate.value, timeText.value);
-        const type = users.appointmentType === 0 ? 0 : 1;
-        const oldTime = new Date(date).getTime();
-        if (newTime > oldTime) {
-          utils_index.tostTip("预约时间需大于当前时间");
-        } else {
-          const params = {
-            ...baseData,
-            type,
-            // 参观预约
-            time: date
-          };
-          await pages_api_appointment.addReservation(params).then((res) => {
-            if (res.code === 200) {
-              utils_index.tostTip("预约成功");
-              form.value.formData = {};
-              clearFrom();
-              common_vendor.index.redirectTo({
-                url: "/subPages/appointment/list/index"
-              });
-            } else {
-              utils_index.tostTip(res.msg);
-            }
-          });
-        }
+      }
+      return getSearchList();
+    };
+    const handleTime = type => {
+      if (!isClick.value) pickerPopup.value.popup.open(type);
+    };
+    const handleFamily = async type => {
+      if (isClick.value) return;
+      try {
+        const res = await pages_api_family.getAllElderList();
+        if (res.code === 401) return;
+        if (res.code !== 200 || !Array.isArray(res.data)) throw new Error();
+        if (!res.data.length) return utils_index.tostTip("请先在我的家人中绑定在住家人。");
+        allElderData.value = res.data;
+        familyPopup.value.popup.open(type);
+      } catch {
+        utils_index.tostTip("家人信息暂时无法读取，请稍后重试。");
       }
     };
-    const clearFrom = () => {
-      formData.value = {};
-      nowDate.value = utils_index.getNow(/* @__PURE__ */ new Date());
-      time.value.activeIndex = 0;
-      time.value.activeAmIndex = -1;
-      time.value.activePmIndex = -1;
-    };
-    const getSearchList = async () => {
-      const time2 = utils_index.getDsec(nowDate.value);
-      const params = {
-        time: time2
-      };
-      allTimeAll.value = [];
-      await pages_api_appointment.getAllList(params).then((res) => {
-        if (res.code === 200) {
-          if (!res.data) {
-            allTimeAll.value = [];
-          } else {
-            allTimeAll.value = res.data;
-          }
-        }
-      }).catch((err) => {
-        console.log(err);
-      });
-    };
-    const getElderList = async () => {
-      await pages_api_family.getAllElderList().then((res) => {
-        if (res.code === 200) {
-          allElderData.value = res.data;
-        }
-      });
-    };
-    const handleTime = (type) => {
-      pickerPopup.value.popup.open(type);
-    };
-    const handleFamily = (type) => {
-      familyPopup.value.popup.open(type);
-      getElderList();
-    };
-    const bindPicker = (val) => {
-      nowDate.value = utils_index.getNow(utils_index.getTateTime(val));
-      isClick.value = false;
-      getSearchList();
+    const bindPicker = val => {
+      nowDate.value = val.split(".").map(n => n.padStart(2, "0")).join(".");
       ispicView.value = true;
+      getSearchList();
     };
-    const clearTime = () => {
-      time.value.activeTimeIndex = -1;
+    const clearTime = () => { timeText.value = ""; };
+    const bindFamily = val => {
+      Object.assign(form.value.formData, { visitor: val.elderName, elderId: val.elderId, linkId: val.id });
+      formData.value = { elderId: val.elderId };
     };
-    const bindFamily = (val) => {
-      form.value.formData.visitor = val.elderName;
-      form.value.formData.elderId = val.elderId;
-    };
-    const getDateTime = (val) => {
-      timeText.value = val;
-    };
+    const getDateTime = val => { timeText.value = val; };
     const handleToLink = () => {
       common_vendor.index.navigateBack({
         delta: 1
@@ -184,11 +159,14 @@ const _sfc_main = {
         }),
         g: common_vendor.o(getDateTime),
         h: common_vendor.p({
-          nowDate: nowDate.value,
-          appType: common_vendor.unref(appType),
-          allTimeAll: allTimeAll.value
+          allTimeAll: allTimeAll.value,
+          selected: timeText.value,
+          loading: loading.value,
+          failed: failed.value
         }),
         i: common_vendor.o(handleSub),
+        retry: common_vendor.o(getSearchList),
+        saving: isClick.value,
         j: capsuleBottom.value + "px",
         k: common_vendor.sr(pickerPopup, "e98dc5bd-3", {
           "k": "pickerPopup"

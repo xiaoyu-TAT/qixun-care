@@ -32,30 +32,21 @@ const _sfc_main = {
     const value = common_vendor.ref([0]);
     const visible = true;
     const indicatorStyle = `height: 50px`;
-    const selectItem = common_vendor.ref({});
-    common_vendor.watch(props, (newValue) => {
-      common_vendor.nextTick$1(() => {
-        newValue.allElderData.forEach((ele, i) => {
-          if (ele.elderId === newValue.formData.elderId) {
-            value.value = [i];
-          }
-        });
-      });
-    });
-    const bindChange = (e) => {
-      selectItem.value = props.allElderData[e.detail.value[0]];
-      console.log(selectItem.value);
+    const reset = () => {
+      const index = props.allElderData.findIndex(item => item.elderId === props.formData.elderId);
+      value.value = [Math.max(index, 0)];
     };
-    const onSubmit = (e, val) => {
-      if (selectItem.value.id === void 0 && selectItem.value.elderId === -1 || selectItem.value.id === void 0) {
-        selectItem.value = props.allElderData[0];
-      }
-      value.value = e.detail.value;
-      emit("bindFamily", selectItem.value);
+    common_vendor.watch(props, reset);
+    const bindChange = e => { value.value = e.detail.value; };
+    const onSubmit = index => {
+      const current = props.allElderData[index];
+      if (!current) return;
+      value.value = [index];
+      emit("bindFamily", current);
       popup.value.close();
     };
     const handleClose = () => {
-      value.value = [];
+      reset();
       popup.value.close();
     };
     expose({
@@ -70,7 +61,7 @@ const _sfc_main = {
           return {
             a: common_vendor.t(item.elderName),
             b: index,
-            c: common_vendor.o(($event) => onSubmit($event), index)
+            c: common_vendor.o(($event) => onSubmit(index), index)
           };
         }),
         d: indicatorStyle,
