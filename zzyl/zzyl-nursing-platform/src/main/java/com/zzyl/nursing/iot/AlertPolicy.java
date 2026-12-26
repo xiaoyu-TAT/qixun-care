@@ -6,6 +6,8 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Set;
 
 public final class AlertPolicy
@@ -74,23 +76,20 @@ public final class AlertPolicy
         }
     }
 
-    // 缺测会打断连续周期。重复执行同一分钟的任务不多计一次。
-    static int count(String state, long minute)
+    static boolean hit(AlertRule rule, AlertRecord sample)
     {
-        if (state == null) return 1;
-        String[] fields = state.split(":");
-        if (fields.length != 2) return 1;
-        try
+        return inPeriod(rule, sample.getAlarmTime()) && matches(rule, sample.getDataValue());
+    }
+
+    static boolean continuous(AlertRule rule, List<AlertRecord> minutes, LocalDateTime first, int count)
+    {
+        if (minutes.size() != count) return false;
+        for (int i = 0; i < count; i++)
         {
-            long previous = Long.parseLong(fields[0]);
-            int count = Integer.parseInt(fields[1]);
-            if (previous == minute) return count;
-            if (previous + 1 == minute) return count + 1;
+            AlertRecord sample = minutes.get(i);
+            if (!sample.getAlarmTime().truncatedTo(ChronoUnit.MINUTES).equals(first.plusMinutes(i))
+                || !hit(rule, sample)) return false;
         }
-        catch (NumberFormatException ignored)
-        {
-            // 旧缓存无效时从本次上报重新计数。
-        }
-        return 1;
+        return true;
     }
 }

@@ -2,14 +2,13 @@ package com.zzyl.nursing.iot;
 
 import com.zzyl.nursing.iot.mapper.AlertMapper;
 import com.zzyl.nursing.iot.mapper.AlertRuleMapper;
-import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -17,24 +16,28 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class AlertEngine
 {
+    // 每分钟首判上一个完整分钟，同时重查此前四分钟，允许上报迟到。
+    private static final int WINDOW_MINUTES = 5;
     private final AlertRuleMapper rules;
     private final AlertMapper alerts;
-    private final StringRedisTemplate redis;
     private final AlertService service;
 
     public void evaluate(LocalDateTime period)
     {
         List<AlertRule> enabled = rules.list(null, null, null, 1);
         if (enabled.isEmpty()) return;
+        LocalDateTime end = period.truncatedTo(ChronoUnit.MINUTES).plusMinutes(1);
+        LocalDateTime start = end.minusMinutes(WINDOW_MINUTES);
         Map<String, List<AlertRule>> byProduct = enabled.stream().collect(Collectors.groupingBy(AlertRule::getProductKey));
-        for (AlertRecord sample : alerts.samples(period, period.plusMinutes(1)))
+        // 锁前只定位有上报的指标。正常值也可能在最后一次补判取锁前变成异常。
+        for (AlertRecord source : alerts.sources(start, end))
         {
-            for (AlertRule rule : byProduct.getOrDefault(sample.getProductKey(), List.of()))
+            for (AlertRule rule : byProduct.getOrDefault(source.getProductKey(), List.of()))
             {
-                if (!applicable(rule, sample)) continue;
+                if (!applicable(rule, source)) continue;
                 try
                 {
-                    check(rule, sample, period);
+                    service.evaluate(rule, source, start, end);
                 }
                 catch (RuntimeException e)
                 {
@@ -44,40 +47,12 @@ public class AlertEngine
         }
     }
 
-    private boolean applicable(AlertRule rule, AlertRecord sample)
+    private boolean applicable(AlertRule rule, AlertRecord source)
     {
-        return rule.getModuleId().equals(sample.getServiceId())
-            && rule.getFunctionId().equals(sample.getFunctionId())
-            && ("-1".equals(rule.getIotId()) || rule.getIotId().equals(sample.getIotId()))
-            && !rule.getUpdateTime().isAfter(sample.getAlarmTime())
-            && (rule.getAlertDataType() == 1 || sample.getElderId() != null);
-    }
-
-    private void check(AlertRule rule, AlertRecord sample, LocalDateTime period)
-    {
-        String key = rule.getId() + ":" + rule.getRevision() + ":" + sample.getDeviceId() + ":"
-            + sample.getBindingVersion() + ":" + (rule.getAlertDataType() == 0 ? sample.getElderId() : 0L);
-        String counter = "iot:alert_trigger_count:" + key;
-        String silent = "iot:alert_silent:" + key;
-        if (!AlertPolicy.inPeriod(rule, sample.getAlarmTime()) || !AlertPolicy.matches(rule, sample.getDataValue()))
-        {
-            redis.delete(counter);
-            return;
-        }
-
-        long minute = period.atZone(IotTime.ZONE).toEpochSecond() / 60;
-        int count = AlertPolicy.count(redis.opsForValue().get(counter), minute);
-        redis.opsForValue().set(counter, minute + ":" + count, Duration.ofMinutes(3));
-        if (count < rule.getDuration()) return;
-        String until = redis.opsForValue().get(silent);
-        if (until != null && minute < Long.parseLong(until)) return;
-        if (service.record(rule, sample, period))
-        {
-            // 保留本分钟已处理的标记，手动重跑不能把这一分钟当作下一个连续周期的起点。
-            redis.opsForValue().set(counter, minute + ":0", Duration.ofMinutes(3));
-            if (rule.getAlertSilentPeriod() > 0)
-                redis.opsForValue().set(silent, Long.toString(minute + rule.getAlertSilentPeriod()),
-                    Duration.ofMinutes(rule.getAlertSilentPeriod()));
-        }
+        return rule.getModuleId().equals(source.getServiceId())
+            && rule.getFunctionId().equals(source.getFunctionId())
+            && ("-1".equals(rule.getIotId()) || rule.getIotId().equals(source.getIotId()))
+            && (rule.getAlertDataType() == 1 || source.getPhysicalLocationType() == 2
+                || source.getPhysicalLocationType() == -1);
     }
 }

@@ -4,12 +4,27 @@ import com.zzyl.nursing.iot.AlertQuery;
 import com.zzyl.nursing.iot.AlertRecord;
 import java.time.LocalDateTime;
 import java.util.List;
+import lombok.Getter;
+import lombok.Setter;
 import org.apache.ibatis.annotations.Param;
 
 public interface AlertMapper
 {
-    List<AlertRecord> samples(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
-    LocalDateTime lastPeriod(AlertRecord record);
+    @Getter
+    @Setter
+    class Scope
+    {
+        private LocalDateTime since;
+        private LocalDateTime until;
+        private Long elderId;
+    }
+
+    List<AlertRecord> sources(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+    Scope lockSource(@Param("source") AlertRecord source, @Param("type") int type);
+    List<AlertRecord> minutes(@Param("source") AlertRecord source, @Param("start") LocalDateTime start,
+                              @Param("end") LocalDateTime end);
+    boolean overlaps(@Param("source") AlertRecord source, @Param("start") LocalDateTime start,
+                     @Param("end") LocalDateTime end, @Param("since") LocalDateTime since);
     void insert(AlertRecord record);
     void addRecipients(AlertRecord record);
     List<Long> recipients(@Param("id") Long id);

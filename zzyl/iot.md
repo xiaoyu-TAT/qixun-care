@@ -130,7 +130,13 @@ InnoDB 的 B+ 树按索引列顺序排列。联合索引 `uk_report` 的前三�
 4. 执行 `.local/iot-venv/bin/python bin/report_iot.py smoke --temperature 58`。本分钟内暂缓上报普通值，避免最后一次读数覆盖这次异常。下一分钟第 5 秒后检查弹窗、报警记录和床位高亮。
 5. 点击弹窗定位对应事件，填写处理结果并提交。多个接收人共享同一处理结果。处理后执行 `.local/iot-venv/bin/python bin/report_iot.py smoke` 恢复常规模拟值。语音提醒默认关闭，可在支持语音的浏览器中手动启用。
 
-[分钟任务](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/task/IotAlertTask.java)检查上一个完整自然分钟，每台设备、每个指标取最后一次上报。[规则判断](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/iot/AlertEngine.java)按规则版本、设备绑定版本和关联老人区分连续计数。持续两分钟要求两个相邻分钟各有符合条件的上报，缺报不能补作连续命中。沉默时间内同一规则不重复通知。任务只判断指定分钟，晚于该次判断才到达的上报会进入历史表，当前实现不自动回补旧分钟的报警。
+[分钟任务](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/task/IotAlertTask.java)每分钟第 5 秒按上海时间检查最近 **5 个完整自然分钟**。例如 00:02:05 这一轮从前一天 23:57:00 查到当天 00:02:00 之前，当前分钟和未来读数不参与。按时调度时，每分钟的读数在首次判断后还有 4 次补判机会。窗口外的分钟不再单独触发报警。已有任务的备注可能仍写着“上一完整分钟”，升级后沿用原调度配置即可。
+
+[规则判断](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/iot/AlertEngine.java)先找出窗口内有上报的设备、绑定版本、服务及指标。[报警服务](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/iot/AlertService.java)锁定规则和设备后，按上报时间取每分钟的末条读数。即使先前是正常值，取锁前已提交的更晚读数也会参与判断。最终异常时，报警保存这条读数的值、时间和位置。最终正常时不发新报警。最后一轮查询未发现的指标，或取得设备锁后才入库的读数，滑出窗口后只保留历史，不再单独补发。
+
+持续 2 分钟要求相邻两分钟都命中。持续周期没有额外的业务上限。需要更早的证据时，[查询](zzyl-nursing-platform/src/main/resources/mapper/nursing/AlertMapper.xml)只沿同一设备、绑定版本、服务及指标向前查，每批最多 60 分钟。缺报、正常值或超出生效时段会打断连续命中。用已发事件核对前后沉默期和已计入的分钟，重跑不会消耗新的连续次数。后到的修正不会撤回已发通知。
+
+老人异常要求在住老人、当前床位和本次入住记录相符。设备改绑后只看新绑定版本。重新入住时，从设备绑定、入住开始、实际办理和规则生效四个时刻中最晚的一个开始判断，补录入住也不会带入之前的读数。相同规则版本、设备绑定版本和老人每分钟最多一条报警。即使在同一分钟重新入住，前一次入住的沉默期也不会阻止后续分钟的报警。
 
 浏览器使用短时一次性票据连接 `/ws/alerts`，开发和部署分别通过 Vite 与 [Nginx](deploy/zzyl-vue.conf) 转发。看板收到刷新通知后按权限查询。个人弹窗定向推送给该条记录的接收人。断线期间可手动查询报警记录。当前部署使用单个后端实例。
 
@@ -165,3 +171,5 @@ mvn -pl zzyl-admin -am -Dtest=MemberWatchIT -Dsurefire.failIfNoSpecifiedTests=fa
 | 看不到智能床位 | 核对 `elder:floor:smart` 权限和设备所属楼层，切换到“智能床位” |
 | 有异常值但没有弹窗 | 在任务管理确认 `iotAlertTask.evaluate` 已启用，查该分钟最后一次读数、生效时段、沉默期、接收人和实时连接状态 |
 | 会员请求返回 403 | 核对有效合同、授权手机号、当前入住和手表绑定状态 |
+
+[![Powered by Alma](https://alma.now/badge.svg)](https://alma.now)
