@@ -38,7 +38,7 @@
             <p class="lead">{{ summary.overview }}</p>
             <p v-if="summary.source === 'FALLBACK'" class="notice">未获得有效的 AI 回复，已显示系统汇总。可稍后重试或联系管理员检查助手配置。</p>
             <p v-if="summary.source === 'UPDATED'" class="notice">等待期间记录已更新，已切换到最新汇总。如有需要，请重新整理。</p>
-            <div class="stats">
+            <div class="stats" :class="{ records }">
               <div v-for="key in stats" :key="key" :class="{ warn: isWarning(key) }">
                 <div>{{ labels[key] }}</div>
                 <strong>{{ counts[key] }}</strong><small>项</small>
@@ -213,6 +213,8 @@ th { background: var(--el-fill-color-light); color: var(--el-text-color-regular)
   .overview { padding: 14px; }
   .stats { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .stats > div { padding: 12px; }
+  .stats.records { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .stats.records > div { padding: 12px 7px; font-size: 13px; }
   .stats strong { font-size: 21px; }
   .controls, .tools :deep(.el-select) { width: 100%; justify-content: space-between; }
   .focus strong { display: block; }

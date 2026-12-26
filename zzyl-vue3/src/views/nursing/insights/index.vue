@@ -13,9 +13,9 @@
         <button v-for="tab in tabs" :key="tab.key" type="button" :aria-pressed="tab.key === selected"
           @click="selected = tab.key">{{ tab.label }}</button>
       </nav>
-      <BriefPanel v-if="selected === 'shift' || selected === 'records'" :key="selected"
+      <BriefPanel v-if="selected === 'shift' || selected === 'records'" :key="selected + manager + canGenerate"
         :records="selected === 'records'" :can-generate="canGenerate" />
-      <HealthTrends v-else-if="selected === 'health'" />
+      <HealthTrends v-else-if="selected === 'health'" :key="'health' + manager" />
       <OperationsOverview v-else-if="selected === 'operations' && canOperate" />
     </template>
   </main>
