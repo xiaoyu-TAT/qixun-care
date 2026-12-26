@@ -10,7 +10,7 @@
     </header>
     <el-empty v-if="!floors.length && !loading" description="暂无接入设备的楼层，请先在设备管理中绑定设备" />
     <template v-if="floor">
-      <sensor-values v-for="sensor in floor.deviceVos" :key="sensor.id" :device="sensor" />
+      <sensor-values v-for="sensor in floor.deviceVos" :key="sensor.id" :device="sensor" :now="now" />
       <el-empty v-if="!rooms.length && !loading" description="本层暂无绑定设备的房间或床位" />
       <div class="room-grid">
         <article v-for="room in rooms" :key="room.id" class="smart-room" :class="{ abnormal: hasAlert(room) }">
@@ -18,14 +18,14 @@
             <h3>{{ room.code }} 室 <small>{{ room.typeName }}</small></h3>
             <span>{{ room.bedVoList.filter(b => b.bedStatus).length }} / {{ room.bedVoList.length }} 床已入住</span>
           </header>
-          <sensor-values v-for="sensor in room.deviceVos" :key="sensor.id" :device="sensor" />
+          <sensor-values v-for="sensor in room.deviceVos" :key="sensor.id" :device="sensor" :now="now" />
           <section v-for="bed in room.bedVoList" :key="bed.id" class="smart-bed" :class="{ abnormal: bed.deviceVos.some(s => s.alerting) }">
             <header>
               <b>{{ bed.bedNumber }} 床</b>
               <span>{{ bed.ename || (bed.bedStatus ? '已入住' : '空闲') }}</span>
               <small v-if="!bed.deviceVos.length">未接入设备</small>
             </header>
-            <sensor-values v-for="sensor in bed.deviceVos" :key="sensor.id" :device="sensor" />
+            <sensor-values v-for="sensor in bed.deviceVos" :key="sensor.id" :device="sensor" :now="now" />
           </section>
         </article>
       </div>
@@ -43,6 +43,7 @@ const floors = ref([])
 const rooms = ref([])
 const active = ref()
 const updated = ref('')
+const now = ref(Date.now())
 const loading = ref(false)
 const floor = computed(() => floors.value.find(f => f.id === active.value))
 const monitoredBeds = computed(() => rooms.value.flatMap(r => r.bedVoList).filter(b => b.deviceVos.length).length)
@@ -61,7 +62,8 @@ async function load(show) {
     floors.value = data
     active.value = id
     rooms.value = result
-    updated.value = parseTime(new Date(), '{h}:{i}:{s}')
+    updateClock()
+    updated.value = parseTime(new Date(now.value), '{h}:{i}:{s}')
   } catch {
     if (current !== version) return
     floors.value = []
@@ -85,17 +87,27 @@ function updateAlerts() {
   load(false)
 }
 
+function updateClock() {
+  now.value = Date.now()
+}
+
 function start() {
   if (timer) return
+  updateClock()
   load(true)
   window.addEventListener('zzyl:smart-change', updateAlerts)
+  document.addEventListener('visibilitychange', updateClock)
   timer = setInterval(() => {
-    if (!document.hidden && !loading.value) load(false)
+    if (document.hidden) return
+    // 即使仍在等待刷新请求，已显示的各项读数也会随时间变旧。
+    updateClock()
+    if (!loading.value) load(false)
   }, 30000)
 }
 
 function stop() {
   window.removeEventListener('zzyl:smart-change', updateAlerts)
+  document.removeEventListener('visibilitychange', updateClock)
   clearInterval(timer)
   timer = null
   version++
