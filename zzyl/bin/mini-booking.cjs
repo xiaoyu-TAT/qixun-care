@@ -35,6 +35,7 @@ function open(path, request, user = {}) {
     e: (...args) => Object.assign({}, ...args), f: (items, fn) => items.map(fn),
     sr(ref, id, { k }) { state.refs[k] = ref; },
     onMounted(fn) { state.mount = fn; }, onLoad(fn) { state.load = fn; },
+    onUnload(fn) { state.unload = fn; },
     onShow(fn) { state.show = fn; }, onReachBottom(fn) { state.reach = fn; },
     onPullDownRefresh(fn) { state.refresh = fn; },
     nextTick$1(fn) { fn(); },

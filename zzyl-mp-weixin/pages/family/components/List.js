@@ -50,7 +50,7 @@ const _sfc_main = {
     });
     const handleToHealthyData = (item) => {
       common_vendor.index.navigateTo({
-        url: `/subPages/healthy/index?item=${encodeURIComponent(JSON.stringify(item))}`
+        url: "/subPages/healthy/index?link=" + encodeURIComponent(item.mid)
       });
     };
     return (_ctx, _cache) => {

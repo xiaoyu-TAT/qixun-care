@@ -1,6 +1,7 @@
 "use strict";
 const common_vendor = require("../../common/vendor.js");
 const pages_api_family = require("../../pages/api/family.js");
+const { watchTarget, findWatch } = require("../familyWatch.js");
 require("../../utils/request.js");
 require("../../utils/env.js");
 if (!Array) {
@@ -35,17 +36,40 @@ const _sfc_main = {
     const notice = common_vendor.ref("");
     const params = { functionId: "HeartRate" };
     let requestId = 0;
+    let target;
+    let token;
+    const session = () => common_vendor.index.getStorageSync("token");
     const alertsLoaded = common_vendor.ref(false);
     let next = 0;
     let loading = false;
     const toast = (title) => common_vendor.index.showToast({ title, icon: "none" });
+    const unavailable = "请返回家人列表，核对当前家人和手表绑定。";
+    const clear = message => {
+      chartData.value = null;
+      selected.value = currentData.value = "--";
+      unusualData.value = [];
+      alertsLoaded.value = false;
+      next = 0;
+      notice.value = message;
+    };
+    const current = id => {
+      if (id !== requestId) return false;
+      if (token === session()) return true;
+      clear("会员已变更，请返回家人列表重新选择。");
+      return false;
+    };
     common_vendor.onLoad((options) => {
       if (/^\d{4}-\d{2}-\d{2}$/.test(options.date)) currentDay.value = options.date;
-      params.iotId = options.iotId;
+      target = watchTarget(options);
       if (Object.prototype.hasOwnProperty.call(metrics, options.functionId)) params.functionId = options.functionId;
       metric.value = metrics[params.functionId];
     });
-    common_vendor.onMounted(() => handleType("day"));
+    common_vendor.onUnload(() => { requestId++; });
+    common_vendor.onShow(() => {
+      token = session();
+      chartData.value = null;
+      return handleType(type.value);
+    });
     const opts = common_vendor.ref({
       color: ["#FE6A3D", "#6F8FFF"],
       padding: [15, 10, 10, 0],
@@ -127,12 +151,15 @@ const _sfc_main = {
       range.value = daily ? dayLabel(currentDay.value) : categories[0] + "至" + categories[6];
       const query = daily ? pages_api_family.elderBloodPresh : pages_api_family.elderBloodPreshPing;
       try {
+        const person = await findWatch(target, () => current(id));
+        if (!current(id)) return;
+        if (person === undefined) return clear("请先登录后查看健康数据。");
+        if (!person) return clear(unavailable);
+        params.iotId = person.iotId;
         const res = await query({ ...params });
-        if (id !== requestId) return;
+        if (!current(id)) return;
         if (res.code !== 200) {
-          chartData.value = null;
-          notice.value = res.code === 401 ? "" : res.msg || "健康数据加载失败，请重新选择日期。";
-          return;
+          return clear(res.code === 403 ? unavailable : "健康数据加载失败，请重新选择日期。");
         }
         const values = categories.map(() => null);
         for (const item of res.data || []) {
@@ -150,22 +177,26 @@ const _sfc_main = {
         next = 1;
         nextPage();
       } catch {
-        if (id !== requestId) return;
-        chartData.value = null;
-        notice.value = "健康数据加载失败，请检查网络后重试。";
+        if (current(id)) clear("健康数据加载失败，请检查网络后重试。");
       } finally {
         if (id === requestId) pending.value = false;
       }
     };
     const nextPage = async () => {
-      if (loading || !next) return;
+      if (loading || !next || !current(requestId)) return;
       const id = requestId;
       loading = true;
       try {
+        if (next > 1) {
+          const person = await findWatch(target, () => current(id));
+          if (!current(id)) return;
+          if (!person || person.iotId !== params.iotId) return clear(unavailable);
+        }
         const res = await pages_api_family.getUnusualDataApi({ ...params, pageNum: next, pageSize: 10 });
-        if (id !== requestId) return;
+        if (!current(id)) return;
         if (res.code !== 200) {
-          if (res.code !== 401) toast(res.msg || "异常记录加载失败，请重新选择日期。");
+          if (res.code === 401 || res.code === 403) return clear(unavailable);
+          toast("异常记录加载失败，请重新选择日期。");
           return;
         }
         const rows = res.data.records;
@@ -173,7 +204,7 @@ const _sfc_main = {
         unusualData.value = unusualData.value.concat(rows);
         next = rows.length && unusualData.value.length < res.data.total ? next + 1 : 0;
       } catch {
-        if (id === requestId) toast("异常记录加载失败，请检查网络后重试。");
+        if (current(id)) toast("异常记录加载失败，请检查网络后重试。");
       } finally {
         if (id === requestId) loading = false;
       }
