@@ -9,7 +9,8 @@ from contextlib import ExitStack
 
 from migrations import ROOT, exercise_migrations
 
-SUITES = ("RedisTest", "MemberPersistenceIT", "MemberWatchIT", "AlertClaimMysqlIT", "CareWorkflowMysqlIT")
+SUITES = ("RedisTest", "MemberPersistenceIT", "MemberWatchIT", "AlertClaimMysqlIT",
+          "CareWorkflowMysqlIT", "BookingWorkflowMysqlIT")
 
 
 def check_reports(directory, suites):
