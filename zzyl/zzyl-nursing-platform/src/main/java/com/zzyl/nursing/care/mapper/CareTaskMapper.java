@@ -79,4 +79,23 @@ public interface CareTaskMapper
     void overdueReminders(@Param("id") Long id, @Param("now") LocalDateTime now);
     List<CareTask> list(@Param("query") CareQuery query, @Param("user") Long user,
                         @Param("manager") boolean manager, @Param("now") LocalDateTime now);
+
+    @Getter
+    @Setter
+    class Transfer
+    {
+        private Long id;
+        private int kind;
+        private String fromName;
+        private String toName;
+        private String operatorName;
+        private LocalDateTime createdAt;
+        private LocalDateTime confirmedAt;
+        private LocalDateTime cancelledAt;
+    }
+
+    int pending(@Param("task") CareTask task, @Param("user") Long user);
+    int confirmTransfer(@Param("id") Long id, @Param("user") Long user, @Param("now") LocalDateTime now);
+    List<Transfer> history(@Param("id") Long id, @Param("user") Long user, @Param("manager") boolean manager,
+                           @Param("now") LocalDateTime now);
 }

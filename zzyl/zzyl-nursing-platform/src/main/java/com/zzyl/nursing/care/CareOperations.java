@@ -35,7 +35,7 @@ public class CareOperations
         requireNurse(nurse);
         if (nurse.equals(task.getAssigneeId()) && !form.isSaveDuty())
             throw new ServiceException("该员工已负责此任务，请选择其他护理员。");
-        if (task.getPendingToId() != null) tasks.cancelTransfer(id, now);
+        if (task.getPendingToId() != null) changed(tasks.cancelTransfer(id, now));
         changed(tasks.assign(task, nurse));
         if (form.isSaveDuty())
             tasks.saveDuty(task.getCheckInId(), task.getShiftNo(), nurse, operator, now);
@@ -55,6 +55,44 @@ public class CareOperations
         if (task.getPendingToId() != null) changed(tasks.cancelTransfer(id, now));
         changed(tasks.execute(task, user, form.getAbnormal() ? 2 : 1, note, now));
         if (form.getAbnormal()) tasks.exceptionReminder(id, now);
+    }
+
+    public void handover(Long id, Long user, CareRequest.Target form, LocalDateTime now)
+    {
+        CareTask task = current(id, form.getVersion(), now);
+        requireOwner(task, user);
+        if (task.getPendingToId() != null)
+            throw new ServiceException("交班正在等待确认，如需更换人员请先撤回。");
+        if (user.equals(form.getUserId()))
+            throw new ServiceException("不能向本人交班，请选择其他护理员。");
+        requireNurse(form.getUserId());
+        changed(tasks.pending(task, form.getUserId()));
+        tasks.transfer(id, 1, user, form.getUserId(), user, now);
+    }
+
+    public void confirm(Long id, Long user, CareRequest form, LocalDateTime now)
+    {
+        CareTask task = current(id, form.getVersion(), now);
+        if (!user.equals(task.getPendingToId()))
+            throw new ServiceException("你不是本次交班的接收人，请返回本人的待接班列表。", 403);
+        requireNurse(user);
+        changed(tasks.confirmTransfer(id, user, now));
+        changed(tasks.assign(task, user));
+    }
+
+    public void withdraw(Long id, Long user, CareRequest form, LocalDateTime now)
+    {
+        CareTask task = current(id, form.getVersion(), now);
+        requireOwner(task, user);
+        if (task.getPendingToId() == null) throw conflict();
+        changed(tasks.cancelTransfer(id, now));
+        changed(tasks.pending(task, null));
+    }
+
+    @Transactional(readOnly = true)
+    public List<CareTaskMapper.Transfer> history(Long id, Long user, boolean manager, LocalDateTime now)
+    {
+        return tasks.history(id, user, manager, now);
     }
 
     // 先锁入住再锁任务，保持与生成、过期处理相同的顺序。

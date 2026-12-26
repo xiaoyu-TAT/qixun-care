@@ -76,6 +76,44 @@ public class CareController extends BaseController
         return success();
     }
 
+    @ApiOperation("发起护理交班")
+    @PreAuthorize(EXECUTE)
+    @Log(title = "发起护理交班", businessType = BusinessType.UPDATE, isSaveRequestData = false)
+    @PutMapping("/{id}/handover")
+    public AjaxResult handover(@PathVariable Long id, @Validated @RequestBody CareRequest.Target form)
+    {
+        operations.handover(id, getUserId(), form, now());
+        return success();
+    }
+
+    @ApiOperation("确认接班")
+    @PreAuthorize(EXECUTE)
+    @Log(title = "确认护理接班", businessType = BusinessType.UPDATE, isSaveRequestData = false)
+    @PutMapping("/{id}/confirm")
+    public AjaxResult confirm(@PathVariable Long id, @Validated @RequestBody CareRequest form)
+    {
+        operations.confirm(id, getUserId(), form, now());
+        return success();
+    }
+
+    @ApiOperation("原负责人撤回交班")
+    @PreAuthorize(EXECUTE)
+    @Log(title = "撤回护理交班", businessType = BusinessType.UPDATE, isSaveRequestData = false)
+    @PutMapping("/{id}/withdraw")
+    public AjaxResult withdraw(@PathVariable Long id, @Validated @RequestBody CareRequest form)
+    {
+        operations.withdraw(id, getUserId(), form, now());
+        return success();
+    }
+
+    @ApiOperation("查看任务分配与交班历史")
+    @PreAuthorize(LIST)
+    @GetMapping("/{id}/history")
+    public AjaxResult history(@PathVariable Long id)
+    {
+        return success(operations.history(id, getUserId(), manager(), now()));
+    }
+
     private static boolean manager()
     {
         return SecurityUtils.hasPermi("nursing:care:manage");

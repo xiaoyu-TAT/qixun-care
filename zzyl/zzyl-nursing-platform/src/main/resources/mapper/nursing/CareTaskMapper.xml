@@ -164,4 +164,24 @@
         </choose>
         order by case when t.status = 0 then 0 else 1 end, t.scheduled_at, t.id
     </select>
+
+    <update id="pending">
+        update care_task set pending_to_id = #{user}, version = version + 1
+        where id = #{task.id} and status = 0 and version = #{task.version} and assignee_id = #{task.assigneeId}
+    </update>
+    <update id="confirmTransfer">
+        update care_transfer set confirmed_at = #{now}
+        where task_id = #{id} and kind = 1 and to_user_id = #{user}
+          and confirmed_at is null and cancelled_at is null
+    </update>
+    <select id="history" resultType="com.zzyl.nursing.care.mapper.CareTaskMapper$Transfer">
+        select h.id, h.kind, f.nick_name as fromName, a.nick_name as toName, o.nick_name as operatorName,
+               h.created_at as createdAt, h.confirmed_at as confirmedAt, h.cancelled_at as cancelledAt
+        from care_transfer h join care_task t on h.task_id = t.id join check_in c on c.id = t.check_in_id
+        left join sys_user f on f.user_id = h.from_user_id
+        left join sys_user a on a.user_id = h.to_user_id
+        left join sys_user o on o.user_id = h.operator_id
+        where t.id = #{id} <include refid="visible"/>
+        order by h.id desc
+    </select>
 </mapper>
