@@ -9404,13 +9404,6 @@ const subPackages = [
         }
       },
       {
-        path: "appointment/components/PickerView",
-        style: {
-          navigationBarTitleText: "",
-          enablePullDownRefresh: false
-        }
-      },
-      {
         path: "appointment/list/index",
         style: {
           navigationStyle: "custom",

@@ -44,7 +44,7 @@
   <net-fail wx:else class="data-v-8d98c490" u-i="8d98c490-1" bind:__l="__l" u-p="{{o||''}}"></net-fail>
   <block wx:if="{{canOrder}}">
     <view class="footBox data-v-8d98c490"><view class="bt btnW data-v-8d98c490" bindtap="{{p}}">{{saving ? '正在核对…' : '核对订单'}}</view></view>
-    <picker-view wx:if="{{t}}" class="r data-v-8d98c490" u-r="pickerPopup" bindbindPicker="{{r}}" bindclosePicView="{{s}}" u-i="8d98c490-2" bind:__l="__l" u-p="{{t}}"></picker-view>
+    <service-time-picker wx:if="{{t}}" class="r data-v-8d98c490" u-r="pickerPopup" bindbindPicker="{{r}}" bindclosePicView="{{s}}" u-i="8d98c490-2" bind:__l="__l" u-p="{{t}}"></service-time-picker>
     <family-view wx:if="{{x}}" class="r data-v-8d98c490" u-r="familyPopup" bindbindFamily="{{w}}" u-i="8d98c490-3" bind:__l="__l" u-p="{{x}}"></family-view>
     <look-popup class="r data-v-8d98c490" u-r="popupLook" u-i="8d98c490-4" bind:__l="__l"></look-popup>
   </block>

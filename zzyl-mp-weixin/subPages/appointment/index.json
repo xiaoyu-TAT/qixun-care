@@ -5,7 +5,7 @@
   "backgroundColor": "#f4f3f7",
   "usingComponents": {
     "visit-app": "./components/VisitApp",
-    "picker-view": "./components/PickerView",
+    "visit-date-picker": "./components/PickerView",
     "family-view": "../../components/FamilyView/index",
     "time-select": "./components/TimeSelect"
   }

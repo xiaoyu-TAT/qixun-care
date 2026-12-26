@@ -17,7 +17,6 @@ if (!Math) {
   "./subPages/healthy/index.js";
   "./subPages/wuDataDetail/index.js";
   "./subPages/appointment/index.js";
-  "./subPages/appointment/components/PickerView.js";
   "./subPages/appointment/list/index.js";
   "./subPages/introduce/index.js";
   "./subPages/bill/index.js";

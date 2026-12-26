@@ -6,6 +6,6 @@
   "usingComponents": {
     "look-popup": "../../components/Binding/index",
     "family-view": "../../components/FamilyView/index",
-    "picker-view": "./components/PickerView"
+    "service-time-picker": "./components/PickerView"
   }
 }

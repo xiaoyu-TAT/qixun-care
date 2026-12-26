@@ -19,7 +19,6 @@
         "healthy/index",
         "wuDataDetail/index",
         "appointment/index",
-        "appointment/components/PickerView",
         "appointment/list/index",
         "appointment/components/des",
         "introduce/index",

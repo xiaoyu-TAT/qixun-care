@@ -15,7 +15,7 @@ if (!Math) {
   (VisitApp + TimeSelect + PickerView + FamilyView)();
 }
 const VisitApp = () => "./components/VisitApp.js";
-const PickerView = () => "./components/PickerView2.js";
+const PickerView = () => "./components/PickerView.js";
 const FamilyView = () => "../../components/FamilyView/index.js";
 const TimeSelect = () => "./components/TimeSelect.js";
 const _sfc_main = {
