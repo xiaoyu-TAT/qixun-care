@@ -500,3 +500,19 @@ test('上海午夜和跨年周周日按上海日期计算', async () => {
     Date.now = now
   }
 })
+
+test('移除原岗时提示仍参与替班的人员只在当班时接单', async t => {
+  const data = template()
+  data.rows[0].days[6] = 2
+  const { page } = mount(t, await rotation(), 'manage', () => ({ data }))
+  await setImmediate()
+  let message
+  page.proxy.$modal.confirm = async text => { message = text }
+  await page.remove(page.rows[1])
+  assert.match(message, /替班/)
+  assert.match(message, /待分配/)
+  assert.equal(page.rows.length, 1)
+  await page.remove(page.rows[0])
+  assert.match(message, /默认分工/)
+  assert.doesNotMatch(message, /仍在其他原岗替班/)
+})
