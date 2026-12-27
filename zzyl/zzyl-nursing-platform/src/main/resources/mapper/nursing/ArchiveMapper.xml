@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zzyl.nursing.archive.mapper.ArchiveMapper">
+    <!-- 仅取本次登记快照，避免用当前 elder 覆盖已退住的姓名或床位。 -->
+    <sql id="stay">
+        c.id as checkInId, c.elder_name as elderName, c.bed_number as bedNumber,
+        c.nursing_level_name as nursingLevelName, c.status, c.start_date as startDate, c.end_date as endDate,
+        case when char_length(c.id_card_no) = 18 then right(c.id_card_no, 4) end as cardTail
+    </sql>
+    <select id="search" resultType="com.zzyl.nursing.archive.mapper.ArchiveMapper$Stay">
+        select <include refid="stay"/> from check_in c
+        <where>
+            <if test="!includeHistory">and c.status = 0</if>
+            <if test="name != null and name != ''">and locate(#{name}, c.elder_name) > 0</if>
+        </where>
+        order by c.status, c.create_time desc, c.id desc
+    </select>
+    <select id="stays" resultType="com.zzyl.nursing.archive.mapper.ArchiveMapper$Stay">
+        select <include refid="stay"/>
+        from check_in anchor join check_in c on c.elder_id = anchor.elder_id
+        where anchor.id = #{id} order by c.create_time desc, c.id desc
+    </select>
+    <select id="status" resultType="int">
+        select status from check_in where id = #{id}
+    </select>
+    <select id="profile" resultType="com.zzyl.nursing.archive.mapper.ArchiveMapper$Profile">
+        select <include refid="stay"/>, c.create_time as createTime, f.fee_start_date as feeStartDate,
+               f.fee_end_date as feeEndDate, f.deposit, f.nursing_fee as nursingFee, f.bed_fee as bedFee
+        from check_in c left join check_in_config f on f.check_in_id = c.id where c.id = #{id}
+    </select>
+    <select id="contract" resultType="com.zzyl.nursing.archive.mapper.ArchiveMapper$Agreement">
+        select k.contract_name as contractName, k.sign_date as signDate, k.start_date as startDate,
+               k.end_date as endDate, k.status,
+               case when char_length(k.contract_number) > 4 then right(k.contract_number, 4) end as numberTail,
+               case when char_length(k.third_party_phone) = 11 then right(k.third_party_phone, 4) end as phoneTail
+        from contract k join check_in c on c.id = k.check_in_id and c.elder_id = k.elder_id
+        where c.id = #{id}
+    </select>
+
+    <!-- 按本次入住单独分页，只取相应变更所需的床位或期限。 -->
+    <select id="changes" resultType="com.zzyl.nursing.archive.mapper.ArchiveMapper$Change">
+        select h.revision, h.action_type as actionType, h.changed_at as changedAt,
+               case when h.action_type in ('MOVE', 'CHECKOUT') then h.old_bed_number end as oldBedNumber,
+               case when h.action_type = 'MOVE' then h.new_bed_number end as newBedNumber,
+               case when h.action_type = 'RENEW' then h.old_contract_until end as oldContractUntil,
+               case when h.action_type = 'RENEW' then h.new_contract_until end as newContractUntil
+        from stay_change h join check_in c on c.id = h.check_in_id
+        where c.id = #{id} order by h.revision desc
+    </select>
+
+    <!-- visible 内的相对引用由当前映射解析，转回护理模块的原资格校验。 -->
+    <sql id="eligible"><include refid="com.zzyl.nursing.care.mapper.CareTaskMapper.eligible"/></sql>
+    <sql id="visibleTask">
+        where c.id = #{id} and c.elder_id = t.elder_id
+        <include refid="com.zzyl.nursing.care.mapper.CareTaskMapper.visible"/>
+    </sql>
+    <select id="care" resultType="com.zzyl.nursing.archive.mapper.ArchiveMapper$Task">
+        select t.id, t.project_name as projectName, t.plan_name as planName, t.status,
+               t.scheduled_at as scheduledAt, t.executed_at as executedAt,
+               concat(left(a.nick_name, 1), '**') as assignee, concat(left(p.nick_name, 1), '**') as pendingTo
+        from care_task t join check_in c on c.id = t.check_in_id
+        left join sys_user a on a.user_id = t.assignee_id
+        left join sys_user p on p.user_id = t.pending_to_id
+        <include refid="visibleTask"/> order by t.scheduled_at desc, t.id desc
+    </select>
+    <select id="transfers" resultType="com.zzyl.nursing.archive.mapper.ArchiveMapper$Transfer">
+        select h.id, h.task_id as taskId, t.project_name as projectName, h.kind,
+               concat(left(f.nick_name, 1), '**') as fromName, concat(left(a.nick_name, 1), '**') as toName,
+               h.created_at as createdAt, h.confirmed_at as confirmedAt, h.cancelled_at as cancelledAt
+        from care_transfer h join care_task t on t.id = h.task_id join check_in c on c.id = t.check_in_id
+        left join sys_user f on f.user_id = h.from_user_id
+        left join sys_user a on a.user_id = h.to_user_id
+        <include refid="visibleTask"/> order by h.id desc
+    </select>
+
+    <!-- 存量普通报警只能按长者查看。即使主管有档案权限，也必须是该条报警的收件人。 -->
+    <select id="alerts" resultType="com.zzyl.nursing.archive.mapper.ArchiveMapper$Alert">
+        select x.id, x.alert_rule_name as ruleName, x.status, x.create_time as createTime,
+               x.claimed_at as claimedAt, x.processing_time as processingTime,
+               case when x.claimed_by = #{user} then 1 else 0 end as claimedByMe,
+               case when x.status = 2 and coalesce(x.owner_id, x.claimed_by) = #{user} then 1 else 0 end as ownedByMe,
+               case when x.status = 2 and x.handover_to = #{user} then 1 else 0 end as awaitingMe,
+               case when x.status = 2 and x.handover_to is not null then 1 else 0 end as handoverPending,
+               case when x.status = 2 and x.follow_due_at &lt;= current_timestamp then 1 else 0 end as overdue,
+               concat(left(x.processor_name, 1), '**') as processor,
+               case when x.processing_result is not null and trim(x.processing_result) != '' then 1 else 0 end as resultRecorded
+        from alert_data x join alert_recipient a on a.alert_id = x.id
+        join check_in c on c.id = #{id}
+        where a.user_id = #{user}
+        <choose>
+            <when test="personal">
+                and x.report_check_in_id is null and x.type = 0 and x.elder_id = c.elder_id
+            </when>
+            <otherwise>
+                and x.report_check_in_id = c.id and (x.elder_id = c.elder_id or (x.type = 1 and x.elder_id = 0))
+            </otherwise>
+        </choose>
+        order by x.id desc
+    </select>
+    <!-- 评估没有入住外键。仅返回按完整证件精确匹配的个人概览，不返回证件或报告。 -->
+    <select id="assessments" resultType="com.zzyl.nursing.archive.mapper.ArchiveMapper$Assessment">
+        select h.id, h.assessment_time as assessmentTime, h.health_score as healthScore,
+               h.risk_level as riskLevel, h.nursing_level_name as nursingLevelName
+        from check_in c join health_assessment h on h.id_card = c.id_card_no
+        where c.id = #{id} and c.id_card_no regexp '^[0-9]{17}[0-9Xx]$'
+        order by h.assessment_time desc, h.id desc
+    </select>
+    <!-- 订单列表在关联失效时隐藏长者身份。档案按人查，必须排除所有这类订单。 -->
+    <select id="orders" resultType="com.zzyl.nursing.archive.mapper.ArchiveMapper$Order">
+        select o.id, o.project_name as projectName, o.service_time as serviceTime, o.status, o.amount,
+               o.started_at as startedAt, o.aborted_at as abortedAt, o.completed_at as completedAt,
+               b.id as billId, b.amount as billAmount, b.confirmed_at as confirmedAt
+        from care_order o left join care_bill b on b.order_id = o.id and o.status = 1
+        where o.check_in_id = #{id} and <include refid="com.zzyl.nursing.booking.mapper.BookingOrderMapper.authorized"/>
+        order by o.service_time desc, o.id desc
+    </select>
+</mapper>

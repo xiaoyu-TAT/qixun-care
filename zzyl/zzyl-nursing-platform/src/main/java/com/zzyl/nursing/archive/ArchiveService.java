@@ -1,0 +1,126 @@
+package com.zzyl.nursing.archive;
+
+import com.github.pagehelper.PageHelper;
+import com.zzyl.common.constant.Constants;
+import com.zzyl.common.exception.ServiceException;
+import com.zzyl.common.utils.SecurityUtils;
+import com.zzyl.nursing.archive.mapper.ArchiveMapper;
+import com.zzyl.nursing.booking.BookingPage;
+import com.zzyl.nursing.insights.metrics.HealthMetrics;
+import com.zzyl.nursing.insights.metrics.MetricWindow;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class ArchiveService
+{
+    private final ArchiveMapper archive;
+    private final HealthMetrics health;
+
+    public List<ArchiveMapper.Stay> search(String name, BookingPage page)
+    {
+        boolean history = canReadHistory();
+        startPage(page);
+        return archive.search(name == null ? null : name.strip(), history);
+    }
+
+    public List<ArchiveMapper.Stay> stays(Long id, BookingPage page)
+    {
+        startPage(page);
+        return archive.stays(id);
+    }
+
+    public ArchiveMapper.Profile profile(Long id)
+    {
+        var profile = archive.profile(id);
+        if (profile == null) throw missing();
+        return profile;
+    }
+
+    public ArchiveMapper.Agreement contract(Long id)
+    {
+        return archive.contract(id);
+    }
+
+    public List<ArchiveMapper.Change> changes(Long id, BookingPage page)
+    {
+        requireVisible(id);
+        startPage(page);
+        return archive.changes(id);
+    }
+
+    public List<ArchiveMapper.Task> care(Long id, BookingPage page)
+    {
+        requireVisible(id);
+        Long user = SecurityUtils.getUserId();
+        boolean manager = SecurityUtils.hasPermi("nursing:care:manage");
+        startPage(page);
+        return archive.care(id, user, manager, MetricWindow.now());
+    }
+
+    public List<ArchiveMapper.Transfer> transfers(Long id, BookingPage page)
+    {
+        requireVisible(id);
+        Long user = SecurityUtils.getUserId();
+        boolean manager = SecurityUtils.hasPermi("nursing:care:manage");
+        startPage(page);
+        return archive.transfers(id, user, manager, MetricWindow.now());
+    }
+
+    public HealthMetrics.Report watch(Long id, int days)
+    {
+        return health.report(SecurityUtils.getUserId(), SecurityUtils.hasPermi("nursing:care:manage"),
+                             id, new MetricWindow(days, MetricWindow.now()));
+    }
+
+    public List<ArchiveMapper.Alert> alerts(Long id, boolean personal, BookingPage page)
+    {
+        requireVisible(id);
+        Long user = SecurityUtils.getUserId();
+        startPage(page);
+        return archive.alerts(id, user, personal);
+    }
+
+    public List<ArchiveMapper.Assessment> assessments(Long id, BookingPage page)
+    {
+        requireVisible(id);
+        startPage(page);
+        return archive.assessments(id);
+    }
+
+    public List<ArchiveMapper.Order> orders(Long id, BookingPage page)
+    {
+        requireVisible(id);
+        startPage(page);
+        return archive.orders(id, MetricWindow.now());
+    }
+
+    // 仅有入住列表权限时沿用原列表的在住范围。直接按编号读其他栏目也要核对。
+    private void requireVisible(Long id)
+    {
+        Integer status = archive.status(id);
+        if (status == null) throw missing();
+        if (status != 0 && !canReadHistory())
+            throw new ServiceException("你没有查看历次入住的权限，请联系管理员授权。", 403);
+    }
+
+    private static boolean canReadHistory()
+    {
+        var permissions = SecurityUtils.getLoginUser().getPermissions();
+        return permissions.contains(Constants.ALL_PERMISSION) || permissions.contains("nursing:checkIn:query");
+    }
+
+    private static ServiceException missing()
+    {
+        return new ServiceException("未找到该次入住，请重新查找长者。", 404);
+    }
+
+    private static void startPage(BookingPage page)
+    {
+        PageHelper.startPage(page.getPageNum(), page.getPageSize());
+    }
+}
