@@ -83,25 +83,38 @@ for (const [file, method] of [
   })
 }
 
-test('楼层或房间加载失败时不误报为空，重试后保留楼层选择', async t => {
+test('楼层列表失败后可刷新，单层房间失败不阻断另一个楼层', async t => {
   let fail = 'floors'
   const { vm } = await mount(t, 'floor', async config => {
     if (config.url.endsWith('/list')) {
       if (fail === 'floors') throw new Error('模拟楼层加载失败')
       return { data: [{ id: 1 }, { id: 2 }] }
     }
-    if (fail === 'rooms') throw new Error('模拟房间加载失败')
-    return { data: [] }
+    if (config.url.endsWith('/2') && fail === 'rooms') throw new Error('模拟房间加载失败')
+    return { data: config.url.endsWith('/1') ? [{ id: 101 }] : [] }
   })
-  assert.equal(vm.failed, true)
+  assert.equal(vm.floorsFailed, true)
+  assert.equal(vm.roomsReady, false)
   fail = 'rooms'
   await vm.loadFloors()
-  assert.equal(vm.failed, true)
+  assert.equal(vm.roomsReady, true)
   vm.active = 2
+  await vm.loadRooms()
+  assert.equal(vm.floorsFailed, false)
+  assert.equal(vm.roomsFailed, true)
+  assert.equal(vm.roomsReady, false)
+  assert.deepEqual(vm.rooms, [])
+  assert.equal(vm.floors.length, 2)
+  vm.active = 1
+  await vm.loadRooms()
+  assert.equal(vm.roomsReady, true)
+  assert.equal(vm.rooms[0].id, 101)
+  vm.active = 2
+  await vm.loadRooms()
   fail = null
-  await vm.loadFloors()
-  assert.equal(vm.failed, false)
+  await vm.loadRooms()
   assert.equal(vm.active, 2)
+  assert.equal(vm.roomsReady, true)
   assert.deepEqual(vm.rooms, [])
 })
 

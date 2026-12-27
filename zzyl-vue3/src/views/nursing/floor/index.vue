@@ -11,11 +11,11 @@
       <div v-if="!smart" class="actions">
         <el-button icon="Refresh" @click="loadFloors">刷新</el-button>
         <el-button v-hasPermi="['elder:floor:add']" type="primary" plain icon="Plus" @click="edit('floor')">新增楼层</el-button>
-        <el-button v-if="floor" v-hasPermi="['elder:room:add']" type="primary" icon="Plus" @click="edit('room')">新增房间</el-button>
+        <el-button v-if="roomsReady" v-hasPermi="['elder:room:add']" type="primary" icon="Plus" @click="edit('room')">新增房间</el-button>
       </div>
     </header>
     <smart-beds v-if="smart" />
-    <el-empty v-else-if="failed" description="床位加载失败，请刷新重试。" />
+    <el-empty v-else-if="floorsFailed" description="楼层加载失败，请刷新重试。" />
     <el-empty v-else-if="!floors.length && !loading" description="暂无楼层，请先新增楼层。" />
     <template v-else-if="floor">
       <section class="floor-overview">
@@ -23,13 +23,13 @@
           <el-tabs v-model="active" @tab-change="loadRooms">
             <el-tab-pane v-for="item in floors" :key="item.id" :label="item.name" :name="item.id" />
           </el-tabs>
-          <div class="floor-actions">
+          <div v-if="roomsReady" class="floor-actions">
             <el-button v-hasPermi="['elder:floor:edit']" link type="primary" icon="Edit" @click="edit('floor', floor)">修改楼层</el-button>
             <el-button v-hasPermi="['elder:floor:remove']" link type="danger" icon="Delete" :disabled="!!rooms.length"
               @click="remove('floor', floor)">删除楼层</el-button>
           </div>
         </div>
-        <dl class="counts">
+        <dl v-if="roomsReady" class="counts">
           <div><dt>房间</dt><dd>{{ rooms.length }}</dd></div>
           <div><dt>床位</dt><dd>{{ beds.length }}</dd></div>
           <div><dt>已入住</dt><dd>{{ occupied }}</dd></div>
@@ -45,8 +45,11 @@
           </div>
         </dl>
       </section>
-      <el-empty v-if="!rooms.length && !loading" description="本层暂无房间。新增房间前，请确认有已启用的房型。" />
-      <div class="room-grid">
+      <el-empty v-if="roomsFailed" description="本层房间加载失败，请重试或切换楼层。">
+        <el-button type="primary" @click="loadRooms">重新加载</el-button>
+      </el-empty>
+      <el-empty v-else-if="roomsReady && !rooms.length" description="本层暂无房间。新增房间前，请确认有已启用的房型。" />
+      <div v-if="roomsReady" class="room-grid">
         <article v-for="room in rooms" :key="room.id" class="room">
           <header>
             <h3>{{ room.code }} <small>{{ room.typeName }}</small></h3>
@@ -134,7 +137,8 @@ const active = ref()
 const rooms = ref([])
 const types = ref([])
 const loading = ref(false)
-const failed = ref(false)
+const floorsFailed = ref(false)
+const roomsFailed = ref(false)
 const open = ref(false)
 const saving = ref(false)
 const kind = ref('floor')
@@ -146,6 +150,7 @@ const canViewPhoto = computed(() => checkPermi(['elder:roomType:list', 'elder:ro
 const labels = { floor: '楼层', room: '房间', bed: '床位' }
 const sortKey = computed(() => kind.value === 'floor' ? 'code' : 'sort')
 const floor = computed(() => floors.value.find(item => item.id === active.value))
+const roomsReady = computed(() => !!floor.value && !loading.value && !floorsFailed.value && !roomsFailed.value)
 const beds = computed(() => rooms.value.flatMap(room => room.bedVoList))
 const occupied = computed(() => beds.value.filter(b => b.bedStatus === 1).length)
 const available = computed(() => rooms.value.filter(r => r.typeStatus).reduce((total, r) => total + r.bedVoList.length - used(r), 0))
@@ -157,7 +162,8 @@ let sequence = 0
 async function loadFloors() {
   const request = ++sequence
   loading.value = true
-  failed.value = false
+  floorsFailed.value = false
+  roomsFailed.value = false
   try {
     const { data } = await listFloor()
     if (request !== sequence) return
@@ -166,7 +172,7 @@ async function loadFloors() {
     await loadRooms()
   } catch {
     if (request === sequence) {
-      failed.value = true
+      floorsFailed.value = true
       loading.value = false
     }
   }
@@ -175,14 +181,14 @@ async function loadFloors() {
 async function loadRooms() {
   const request = ++sequence
   loading.value = true
-  failed.value = false
+  roomsFailed.value = false
   rooms.value = []
   try {
     if (!active.value) return
     const { data } = await getRoomBedList(active.value)
     if (request === sequence) rooms.value = data
   } catch {
-    if (request === sequence) failed.value = true
+    if (request === sequence) roomsFailed.value = true
   } finally {
     if (request === sequence) loading.value = false
   }

@@ -2,7 +2,7 @@
   <div class="app-container monitor-panels">
     <el-row :gutter="10">
       <el-col :span="8" :xs="24">
-        <el-card style="height: max(360px, calc(100vh - var(--qx-header-height) - 100px))">
+        <el-card class="cache-panel">
           <template #header>
             <Collection style="width: 1em; height: 1em; vertical-align: middle;" /> <span style="vertical-align: middle;">缓存列表</span>
             <el-button
@@ -16,7 +16,7 @@
           <el-table
             v-loading="loading"
             :data="cacheNames"
-            :height="tableHeight"
+            height="100%"
             highlight-current-row
             @row-click="getCacheKeys"
             style="width: 100%"
@@ -61,7 +61,7 @@
       </el-col>
 
       <el-col :span="8" :xs="24">
-        <el-card style="height: max(360px, calc(100vh - var(--qx-header-height) - 100px))">
+        <el-card class="cache-panel">
           <template #header>
             <Key style="width: 1em; height: 1em; vertical-align: middle;" /> <span style="vertical-align: middle;">键名列表</span>
             <el-button
@@ -75,7 +75,7 @@
           <el-table
             v-loading="subLoading"
             :data="cacheKeys"
-            :height="tableHeight"
+            height="100%"
             highlight-current-row
             @row-click="handleCacheValue"
             style="width: 100%"
@@ -112,7 +112,7 @@
       </el-col>
 
       <el-col :span="8" :xs="24">
-        <el-card :bordered="false" style="height: max(360px, calc(100vh - var(--qx-header-height) - 100px))">
+        <el-card :bordered="false" class="cache-panel">
           <template #header>
             <Document style="width: 1em; height: 1em; vertical-align: middle;" /> <span style="vertical-align: middle;">缓存内容</span>
             <el-button
@@ -165,7 +165,6 @@ const cacheForm = ref({})
 const loading = ref(true)
 const subLoading = ref(false)
 const nowCacheName = ref("")
-const tableHeight = ref(window.innerHeight - 200)
 
 /** 查询缓存名称列表 */
 function getCacheNames() {
@@ -244,3 +243,19 @@ function handleClearCacheAll() {
 
 getCacheNames()
 </script>
+
+<style scoped>
+.cache-panel {
+  display: flex;
+  flex-direction: column;
+  height: max(360px, calc(100vh - var(--qx-header-height) - 100px));
+}
+.cache-panel :deep(.el-card__body) {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+}
+@media (max-width: 767px) {
+  .cache-panel { height: clamp(360px, 60vh, 580px); }
+}
+</style>
