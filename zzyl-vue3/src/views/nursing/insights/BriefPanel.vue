@@ -14,7 +14,7 @@
       </div>
     </header>
     <div v-loading="loading" class="result">
-      <el-empty v-if="failed" description="暂时无法查看汇总，请刷新后重新选择长者。">
+      <el-empty v-if="failed" description="汇总加载失败，请重新加载后选择长者。">
         <el-button type="primary" @click="load()">重新加载</el-button>
       </el-empty>
       <template v-else-if="report">
@@ -32,12 +32,12 @@
                 </el-tag>
               </div>
               <el-button v-if="canGenerate" type="primary" :loading="generating" @click="generate">
-                {{ generating ? '正在整理' : 'AI 整理重点' }}
+                AI 整理重点
               </el-button>
             </div>
-            <p class="lead">{{ summary.overview }}</p>
-            <p v-if="summary.source === 'FALLBACK'" class="notice">未获得有效的 AI 回复，已显示系统汇总。可稍后重试或联系管理员检查助手配置。</p>
-            <p v-if="summary.source === 'UPDATED'" class="notice">等待期间记录已更新，已切换到最新汇总。如有需要，请重新整理。</p>
+            <p class="subtle" v-if="canGenerate">仅向 AI 发送分类和数量。请核对原始任务，整理摘要不会交班或更改执行状态。</p>
+            <p v-if="summary.source === 'FALLBACK'" class="notice">AI 整理失败，已显示系统汇总。请稍后重试，或联系管理员检查助手配置。</p>
+            <p v-if="summary.source === 'UPDATED'" class="notice">记录已更新，当前显示最新汇总。如需 AI 整理，请重试。</p>
             <div class="stats" :class="{ records }">
               <div v-for="key in stats" :key="key" :class="{ warn: isWarning(key) }">
                 <div>{{ labels[key] }}</div>
@@ -45,15 +45,21 @@
               </div>
             </div>
             <ol v-if="focus.length" class="focus">
-              <li v-for="key in focus" :key="key"><strong>{{ labels[key] }} {{ counts[key] }} 项</strong>{{ action[key] }}</li>
+              <li v-for="key in focus" :key="key">
+                <strong :class="{ warning: isWarning(key) }">{{ labels[key] }} {{ counts[key] }} 项</strong>
+                <span>{{ action[key] }}</span>
+              </li>
             </ol>
-            <p class="subtle" v-if="canGenerate">点击整理仅发送分类和数量。请核对原始任务，摘要不会自动交班或更改执行状态。</p>
+            <details v-if="!records" class="breakdown">
+              <summary>执行情况汇总</summary>
+              <p>{{ summary.overview }}</p>
+            </details>
           </div>
           <div class="evidence-heading">
-            <h2>核对依据</h2>
+            <h2>任务明细</h2>
             <span>共 {{ total }} 项{{ total > snapshot.sources.length ? '，展示前 ' + snapshot.sources.length + ' 项' : '' }} · 截至 {{ dateTime(snapshot.window.now) }}</span>
           </div>
-          <p class="subtle">优先列出{{ records ? '异常记录' : '超时任务和异常记录' }}。同一项可能同时标记多种状态。</p>
+          <p class="subtle">优先列出{{ records ? '异常记录' : '超时任务和异常记录' }}。同一任务可能有多个状态。</p>
           <table>
             <thead><tr><th>长者与床位</th><th>护理项目</th><th>计划时间</th><th>执行时间</th><th>状态</th></tr></thead>
             <tbody>
@@ -64,7 +70,7 @@
                 <td data-label="执行时间">{{ dateTime(row.executedAt) }}</td>
                 <td data-label="状态"><div class="badges">
                   <el-tag :type="row.overdue || row.status === 2 ? 'danger' : row.status === 1 ? 'success' : 'info'">
-                    {{ row.overdue ? '已超时' : ['待执行', '已完成', '异常'][row.status] }}
+                    {{ row.overdue ? '已超时' : ['待执行', '已完成', '执行异常'][row.status] }}
                   </el-tag>
                   <el-tag v-if="row.transferring" type="warning">待接班</el-tag>
                   <el-tag v-if="row.unassigned" type="warning">未分配</el-tag>
@@ -97,7 +103,7 @@ const summary = computed(() => report.value?.summary)
 const counts = computed(() => snapshot.value?.counts)
 const total = computed(() => counts.value ? counts.value.waiting + counts.value.done : 0)
 const labels = {
-  waiting: '待执行', done: '已执行', abnormal: '异常', overdue: '已超时', late: '延后执行',
+  waiting: '待执行', done: '已执行', abnormal: '执行异常', overdue: '已超时', late: '延后执行',
   unassigned: '未分配', transferring: '待接班', carried: '此前遗留', upcoming: '尚未到时'
 }
 const action = {
@@ -109,7 +115,7 @@ const action = {
   upcoming: '请按计划时间安排执行。',
   waiting: '请在护理工作台核对执行进度。',
   late: '请对照计划时间和实际执行记录。',
-  done: '可在下方核对执行时间和结果。'
+  done: '核对执行时间和结果。'
 }
 const stats = props.records ? ['done', 'abnormal', 'late'] : ['waiting', 'overdue', 'transferring', 'abnormal']
 const focus = computed(() => (summary.value?.focus || []).filter(key => counts.value[key] > 0 && action[key]))
@@ -179,45 +185,49 @@ onBeforeUnmount(stop)
 </script>
 
 <style scoped>
-.panel { font-size: 14px; color: var(--el-text-color-primary); }
+.panel { font-size: 14px; color: var(--qx-ink); }
 .tools, .controls, .summary-heading, .title, .evidence-heading, .badges { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .tools, .summary-heading, .evidence-heading { justify-content: space-between; }
 .tools :deep(.el-select) { width: min(100%, 280px); }
 .result { min-height: 140px; }
-.period, .evidence-heading span, .subtle { font-size: 13px; color: var(--el-text-color-regular); line-height: 1.6; }
+.period, .evidence-heading span, .subtle { font-size: 13px; color: var(--qx-muted); line-height: 1.6; }
 .period { margin: 18px 0 12px; }
-.overview { border: 1px solid var(--el-border-color-light); border-radius: 10px; padding: 20px; background: var(--el-bg-color); }
-h2 { font-size: 17px; margin: 0; }
-.lead { margin: 14px 0; font-size: 15px; line-height: 1.8; }
+.overview { border-radius: 14px; padding: 18px 20px; background: var(--qx-soft); }
+h2 { font-size: 17px; font-weight: 600; margin: 0; }
 .notice { background: var(--el-color-warning-light-9); border-left: 3px solid var(--el-color-warning); padding: 10px; line-height: 1.6; }
-.stats { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 12px; }
-.stats > div { background: var(--el-fill-color-light); border-radius: 8px; padding: 14px 16px; color: var(--el-text-color-regular); }
-.stats strong { display: inline-block; color: var(--el-text-color-primary); font-size: 25px; margin: 6px 6px 0 0; }
-.stats .warn strong { color: var(--el-color-danger); }
-.focus { padding-left: 22px; line-height: 1.9; margin: 14px 0 0; }
-.focus strong { padding-right: 10px; }
-.overview .subtle { margin-bottom: 0; }
+.stats { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin-top: 18px; }
+.stats > div { padding: 0 20px; color: var(--qx-muted); border-left: 1px solid var(--qx-border); }
+.stats > div:first-child { padding-left: 0; border-left: 0; }
+.stats strong { display: inline-block; color: var(--qx-ink); font-size: 26px; margin: 6px 6px 0 0; }
+.stats .warn strong, .warning { color: var(--el-color-danger); }
+.focus { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 24px; list-style: none; padding: 14px 0 0; line-height: 1.6; margin: 16px 0 0; border-top: 1px solid var(--qx-border); }
+.focus li { display: flex; gap: 4px 12px; flex-wrap: wrap; }
+.focus span { color: var(--qx-muted); }
+.overview .subtle { margin: 8px 0 0; }
+.breakdown { color: var(--qx-muted); line-height: 1.6; font-size: 13px; margin-top: 12px; }
+.breakdown summary { cursor: pointer; color: var(--qx-accent); }
+.breakdown p { margin-bottom: 0; }
 .evidence-heading { margin: 24px 0 8px; }
 table { border-collapse: collapse; width: 100%; text-align: left; line-height: 1.55; }
 td, th { padding: 12px; border-bottom: 1px solid var(--el-border-color-lighter); overflow-wrap: anywhere; }
-th { background: var(--el-fill-color-light); color: var(--el-text-color-regular); }
+th { background: var(--el-fill-color-light); color: var(--qx-muted); }
 .badges { gap: 5px; }
-@media (max-width: 900px) {
+@container (max-width: 900px) {
+  .focus { grid-template-columns: minmax(0, 1fr); }
   thead { display: none; }
   table, tbody, tr { display: block; }
-  tr { padding: 8px 12px; margin-bottom: 10px; border: 1px solid var(--el-border-color-light); border-radius: 8px; }
+  tr { padding: 8px 12px; margin-bottom: 10px; border: 1px solid var(--qx-border); border-radius: 8px; }
   td { display: grid; grid-template-columns: 82px 1fr; border: 0; padding: 5px 0; }
-  td::before { content: attr(data-label); color: var(--el-text-color-regular); }
+  td::before { content: attr(data-label); color: var(--qx-muted); }
 }
-@media (max-width: 600px) {
+@container (max-width: 600px) {
   .overview { padding: 14px; }
   .stats { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .stats > div { padding: 12px; }
+  .stats > div { padding: 6px 0; border: 0; }
   .stats.records { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .stats.records > div { padding: 12px 7px; font-size: 13px; }
+  .stats.records > div { font-size: 13px; }
   .stats strong { font-size: 21px; }
   .controls, .tools :deep(.el-select) { width: 100%; justify-content: space-between; }
-  .focus strong { display: block; }
-  .focus li + li { margin-top: 6px; }
+  .focus strong { width: 100%; }
 }
 </style>

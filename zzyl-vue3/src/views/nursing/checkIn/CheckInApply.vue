@@ -13,8 +13,8 @@
         <div class="summary">
           <strong>{{ form.elder.name }}</strong>
           <span>{{ bedLabel }} · {{ level.name }}</span>
-          <span>护理费 {{ currency(level.fee) }} / 月</span>
-          <span>床位费 {{ currency(room.price) }} / 月</span>
+          <span>护理费 <b>{{ currency(level.fee) }}</b> / 月</span>
+          <span>床位费 <b>{{ currency(room.price) }}</b> / 月</span>
         </div>
         <ContractForm v-model="form.contract" />
       </template>
@@ -151,23 +151,31 @@ async function next() {
 </script>
 
 <style scoped>
-.steps { margin: 4px 0 24px; }
-.steps :deep(.el-step__title) { font-size: 14px; }
-.step-body { height: clamp(220px, 87vh - 215px, 574px); padding: 6px 16px 0; overflow-y: auto; }
+.steps { margin: 0 0 18px; padding: 14px 0 8px; background: var(--qx-canvas); border-radius: 12px; }
+.steps :deep(.el-step__title) { font-size: 14px; line-height: 2; }
+.steps :deep(.is-process) { color: var(--qx-accent); border-color: currentColor; }
+.steps :deep(.el-step__head.is-process .el-step__icon) { background: var(--el-color-primary); border-color: var(--el-color-primary); color: white; }
+.step-body { height: clamp(220px, 87vh - 224px, 574px); padding: 4px 12px 0; overflow-y: auto; }
 .step-body :deep(.form-grid) { display: grid; gap: 0 20px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .step-body :deep(.dual) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .step-body :deep(.full) { grid-column: 1 / -1; }
-.step-body :deep(.note), .step-body :deep(.option-head) { color: #60757f; line-height: 1.6; margin: 2px 0 16px; }
+.step-body :deep(.note), .step-body :deep(.option-head) { color: var(--qx-muted); font-size: 13px; line-height: 1.6; margin: 0 0 16px; }
+.step-body :deep(.section-title) { margin: 4px 0 14px; border-top: 1px solid var(--qx-border); padding-top: 16px; font-size: 15px; color: var(--qx-ink); }
 .summary {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
-  background: #eef9f6; color: #126153; border-radius: 6px; padding: 14px; margin-bottom: 22px;
+  background: var(--qx-tint); color: var(--qx-ink); border-radius: 12px;
+  padding: 16px; margin-bottom: 22px; line-height: 1.6; overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
 }
 .step-body :deep(.el-date-editor), .step-body :deep(.el-cascader), .step-body :deep(.el-input-number) {
   width: 100%; min-width: 0;
 }
-@media (max-width: 760px) {
+@media (max-width: 920px) {
+  .step-body :deep(.stay-dates) { grid-column: 1 / -1; }
+}
+@media (max-width: 680px) {
   .step-body :deep(.form-grid) { grid-template-columns: 1fr; }
   .step-body { padding: 2px; }
-  .steps :deep(.el-step__title) { font-size: 12px; }
+  .steps :deep(.el-step__title) { font-size: 12px; white-space: nowrap; }
+  .summary { display: grid; }
 }
 </style>

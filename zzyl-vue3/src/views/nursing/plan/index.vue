@@ -1,20 +1,20 @@
 <template>
   <div class="app-container">
-    <el-form :model="queryParams" ref="queryRef" :inline="true" v-show="showSearch" label-width="68px">
-      <el-form-item label="排序号" prop="sortNo">
-        <el-input-number v-model="queryParams.sortNo" :min="0" :max="2147483647" :precision="0"
-          :controls="false" placeholder="请输入排序号" @keyup.enter="handleQuery" />
-      </el-form-item>
-      <el-form-item label="名称" prop="planName">
+    <el-form :model="queryParams" ref="queryRef" :inline="true" v-show="showSearch">
+      <el-form-item label="计划名称" prop="planName">
         <el-input
           v-model="queryParams.planName"
-          placeholder="请输入名称"
+          placeholder="请输入计划名称"
           clearable
           @keyup.enter="handleQuery"
         />
       </el-form-item>
+      <el-form-item label="排序号" prop="sortNo">
+        <el-input-number v-model="queryParams.sortNo" :min="0" :max="2147483647" :precision="0"
+          :controls="false" placeholder="请输入排序号" @keyup.enter="handleQuery" />
+      </el-form-item>
       <el-form-item label="状态" prop="status">
-        <el-select v-model="queryParams.status" style="width: 150px" placeholder="请选择状态" clearable>
+        <el-select v-model="queryParams.status" style="width: 150px" placeholder="全部状态" clearable>
           <el-option
             v-for="dict in statusOptions"
             :key="dict.value"
@@ -33,11 +33,10 @@
       <el-col :span="1.5">
         <el-button
           type="primary"
-          plain
           icon="Plus"
           @click="showEditor()"
           v-hasPermi="['nursing:plan:add']"
-        >新增</el-button>
+        >添加护理计划</el-button>
       </el-col>
       <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </el-row>
@@ -47,8 +46,8 @@
         <ListEmpty :loading="loading" :failed="failed" description="暂无符合条件的护理计划" @retry="getList" />
       </template>
       <el-table-column label="序号" align="center" type="index" :index="rowNumber" width="68" />
-      <el-table-column label="排序号" align="center" prop="sortNo" />
-      <el-table-column label="名称" align="center" prop="planName" min-width="160" show-overflow-tooltip />
+      <el-table-column label="计划名称" prop="planName" min-width="160" show-overflow-tooltip />
+      <el-table-column label="排序号" align="center" prop="sortNo" width="100" />
       <el-table-column label="状态" align="center" prop="status" width="85">
         <template #default="scope">
           <dict-tag :options="statusOptions" :value="scope.row.status"/>
@@ -79,7 +78,7 @@
 
     <el-dialog v-model="detailOpen" title="护理计划详情" width="min(760px, 94vw)" append-to-body destroy-on-close>
       <el-descriptions v-if="detail" :column="2" border>
-        <el-descriptions-item label="名称">{{ detail.planName }}</el-descriptions-item>
+        <el-descriptions-item label="计划名称">{{ detail.planName }}</el-descriptions-item>
         <el-descriptions-item label="状态"><dict-tag :value="detail.status" :options="statusOptions" /></el-descriptions-item>
         <el-descriptions-item label="备注" :span="2">{{ detail.remark || '—' }}</el-descriptions-item>
       </el-descriptions>
@@ -100,24 +99,22 @@
     <!-- 添加或修改护理计划对话框 -->
     <el-dialog :title="title" v-model="open" width="min(910px, 94vw)" top="6vh" append-to-body
       destroy-on-close :close-on-click-modal="false" :show-close="!saving" :close-on-press-escape="!saving">
-      <el-form ref="editRef" :model="form" :rules="rules" label-width="80px">
-        <el-form-item label="排序号" prop="sortNo">
-          <el-input-number v-model="form.sortNo" controls-position="right" :min="0" :max="2147483647" :precision="0" />
-        </el-form-item>
-        <el-form-item label="名称" prop="planName">
-          <el-input v-model.trim="form.planName" maxlength="255" placeholder="请输入名称" />
-        </el-form-item>
-        <el-form-item label="状态" prop="status">
-          <el-radio-group v-model="form.status">
-            <el-radio
-              v-for="dict in statusOptions"
-              :key="dict.value"
-              :value="dict.value"
-            >{{dict.label}}</el-radio>
-          </el-radio-group>
-        </el-form-item>
+      <el-form ref="editRef" :model="form" :rules="rules" label-position="top" class="plan-form">
+        <div class="plan-fields">
+          <el-form-item label="计划名称" prop="planName">
+            <el-input v-model.trim="form.planName" maxlength="255" placeholder="请输入计划名称" />
+          </el-form-item>
+          <el-form-item label="排序号" prop="sortNo">
+            <el-input-number v-model="form.sortNo" controls-position="right" :min="0" :max="2147483647" :precision="0" />
+          </el-form-item>
+          <el-form-item label="状态" prop="status">
+            <el-radio-group v-model="form.status">
+              <el-radio v-for="dict in statusOptions" :key="dict.value" :value="dict.value">{{ dict.label }}</el-radio>
+            </el-radio-group>
+          </el-form-item>
+        </div>
         <el-form-item label="备注" prop="remark">
-          <el-input v-model="form.remark" type="textarea" maxlength="255" show-word-limit placeholder="请输入内容" />
+          <el-input v-model="form.remark" type="textarea" maxlength="255" show-word-limit />
         </el-form-item>
         <div class="schedule-header">
           <strong>护理项目</strong>
@@ -125,17 +122,17 @@
             @click="addProjectRow">添加项目</el-button>
         </div>
         <p class="schedule-empty" v-if="!form.projectPlans.length">
-          {{ projects.length ? '可添加护理项目，并设置执行时间、周期和频次。' : '暂无可选项目，请先在护理项目中新增服务。' }}
+          {{ projects.length ? '尚未添加护理项目' : '暂无可选项目，请先在护理项目中添加服务。' }}
         </p>
         <template v-else>
-          <p class="schedule-help">预览按上海时间展示今天起三天的完整时点。实际排期还受入住、合同和项目生效时间限制。</p>
-          <el-form-item v-if="form.projectPlans.some(item => item.executeCycle !== 0)" label="参考日">
+          <p class="schedule-help">预览从今天起 3 天的排期（上海时间）。实际排期还受入住、合同和项目生效时间限制。</p>
+          <el-form-item v-if="form.projectPlans.some(item => item.executeCycle !== 0)" label="入住参考日">
             <el-date-picker v-model="referenceDay" type="date" value-format="YYYY-MM-DD" placeholder="默认今天" />
-            <span class="reference-hint">模拟入住开始日，仅用于周、月单次未指定日期的预览。</span>
+            <span class="reference-hint">仅用于每周或每月执行一次、未指定日期的预览。</span>
           </el-form-item>
         </template>
         <div v-for="(item, i) in form.projectPlans" :key="item.id ?? item.rowKey" class="schedule-item">
-          <el-form-item :label="'第' + (i + 1) + '项 · 护理项目'" :prop="'projectPlans.' + i + '.projectId'"
+          <el-form-item :label="'护理项目 ' + (i + 1)" :prop="'projectPlans.' + i + '.projectId'"
             :rules="{ required: true, message: '请选择护理项目', trigger: 'change' }">
             <el-select v-model="item.projectId" filterable placeholder="请选择项目">
               <el-option v-for="project in projects" :key="project.value" :value="project.value"
@@ -147,7 +144,7 @@
             :rules="{ required: true, whitespace: true, message: '请填写执行时间', trigger: 'blur' }">
             <el-time-picker v-if="useTimePicker(item)" v-model="item.executeTime" format="HH:mm:ss"
               value-format="HH:mm:ss" placeholder="请选择时间" style="width: 100%" />
-            <el-input v-else v-model="item.executeTime" maxlength="50" placeholder="按下方示例填写" />
+            <el-input v-else v-model="item.executeTime" maxlength="50" placeholder="请输入执行时间" />
           </el-form-item>
           <el-form-item label="执行周期">
             <el-select v-model="item.executeCycle">
@@ -159,20 +156,20 @@
             <el-input-number v-model="item.executeFrequency" :min="1" :max="Math.max(7, item.originalFrequency || 0)" :precision="0" controls-position="right" />
           </el-form-item>
           <p v-if="!useTimePicker(item)" class="schedule-help">
-            {{ timeHint(item) }} 启用前请确保时点总数与频次一致。
+            {{ timeHint(item) }} 启用前，执行时间的个数须与频次一致。
           </p>
-          <SchedulePreview v-if="open" class="schedule-preview" :item="item" :reference-day="referenceDay" />
           <el-form-item label="项目备注" class="schedule-note">
             <el-input v-model.trim="item.remark" maxlength="255" placeholder="补充执行要求（选填）" />
           </el-form-item>
+          <SchedulePreview v-if="open" class="schedule-preview" :item="item" :reference-day="referenceDay" />
           <el-button class="remove-item" link type="danger" icon="Delete" :aria-label="'移除第' + (i + 1) + '个项目'"
             @click="form.projectPlans.splice(i, 1)">移除</el-button>
         </div>
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" :loading="saving" @click="submitForm">确 定</el-button>
-          <el-button :disabled="saving" @click="open = false">取 消</el-button>
+          <el-button :disabled="saving" @click="open = false">取消</el-button>
+          <el-button type="primary" :loading="saving" @click="submitForm">保存</el-button>
         </div>
       </template>
     </el-dialog>
@@ -240,69 +237,52 @@ function addProjectRow() {
 </script>
 
 <style scoped>
+.plan-form { max-height: 68vh; overflow-y: auto; padding: 0 8px; }
+.plan-fields, .schedule-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px 174px;
+  column-gap: 16px;
+}
+.plan-form .el-form-item { min-width: 0; }
+.plan-form :deep(.el-input-number) { width: 100%; }
 .schedule-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 0;
-  border-top: 1px solid var(--el-border-color-lighter);
+  padding: 14px 0;
+  border-top: 1px solid var(--qx-border);
+  color: var(--qx-ink);
+  font-size: 16px;
 }
 .schedule-empty {
-  color: var(--el-text-color-secondary);
+  margin: 0;
+  padding: 28px 10px;
+  border: 1px dashed var(--el-border-color);
+  border-radius: 12px;
   text-align: center;
+  color: var(--qx-muted);
 }
 .schedule-item {
-  display: grid;
-  grid-template-columns: minmax(160px, 1.4fr) minmax(146px, 1fr) 118px 124px 74px;
-  align-items: center;
-  gap: 0 12px;
+  grid-template-columns: minmax(160px, 1.3fr) minmax(150px, 1fr) 116px 118px auto;
+  border: 1px solid var(--qx-border);
+  border-radius: 14px;
+  padding: 16px;
+  align-items: start;
 }
-.schedule-item .el-form-item {
-  display: block;
-  min-width: 0;
+.schedule-item + .schedule-item { margin-top: 16px; }
+.schedule-help, .schedule-note, .schedule-preview { grid-column: 1 / -1; }
+.schedule-help, .reference-hint { color: var(--qx-muted); font-size: 13px; line-height: 1.6; }
+.schedule-help { margin: 0 0 16px; }
+.reference-hint { margin: 6px 0 6px 10px; }
+.remove-item { grid-column: 5; grid-row: 1; margin-top: 32px; }
+@media (max-width: 820px) {
+  .plan-fields, .schedule-item { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .plan-fields > :first-child { grid-column: 1 / -1; }
+  .remove-item { grid-column: 1 / -1; grid-row: auto; justify-self: end; margin-top: 14px; }
+  .reference-hint { width: 100%; margin-left: 0; }
 }
-.schedule-help {
-  grid-column: 1 / -1;
-  color: var(--el-text-color-regular);
-  font-size: 13px;
-  margin: 2px 0 14px;
-  line-height: 1.6;
-}
-.schedule-item .schedule-note {
-  grid-column: 1 / -1;
-  display: flex;
-}
-.schedule-preview {
-  grid-column: 1 / -1;
-  margin-bottom: 14px;
-}
-.reference-hint {
-  color: var(--el-text-color-regular);
-  margin-inline-start: 8px;
-  font-size: 13px;
-}
-.schedule-item .remove-item {
-  grid-column: 5;
-  grid-row: 1;
-}
-.schedule-item :deep(.el-form-item__label) {
-  width: auto !important;
-  justify-content: flex-start;
-}
-.schedule-item :deep(.el-input-number) {
-  width: 100%;
-}
-@media (max-width: 810px) {
-  .schedule-item .remove-item {
-    grid-column: auto;
-    grid-row: auto;
-    justify-self: start;
-    margin-bottom: 15px;
-  }
-  .schedule-item {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    border-top: 1px solid var(--el-border-color-lighter);
-    padding: 10px 0;
-  }
+@media (max-width: 540px) {
+  .plan-fields, .schedule-item { grid-template-columns: minmax(0, 1fr); }
+  .plan-form { padding: 0 2px; }
 }
 </style>

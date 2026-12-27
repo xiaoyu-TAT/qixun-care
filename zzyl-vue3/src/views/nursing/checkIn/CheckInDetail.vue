@@ -100,13 +100,13 @@ defineExpose({
   background: var(--el-fill-color-light);
   color: var(--el-text-color-regular);
   font-size: 13px;
-  border-radius: 5px;
+  border-radius: 12px;
 }
-.detail :deep(section) { margin-bottom: 20px; }
-.detail :deep(h3) { padding-left: 10px; margin: 0 0 14px; border-left: 3px solid var(--el-color-primary); color: #233e44; }
+.detail :deep(section) { margin-bottom: 24px; }
+.detail :deep(h3) { padding-bottom: 10px; margin: 0 0 16px; border-bottom: 1px solid var(--qx-border); color: var(--qx-ink); font-size: 16px; }
 .detail :deep(dl) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 18px; margin: 0; }
-.detail :deep(dt) { color: #677882; font-size: 13px; }
-.detail :deep(dd) { margin: 5px 0 0; color: #21353e; overflow-wrap: anywhere; }
+.detail :deep(dt) { color: var(--qx-muted); font-size: 13px; }
+.detail :deep(dd) { margin: 5px 0 0; color: var(--qx-ink); line-height: 1.55; overflow-wrap: anywhere; }
 .detail :deep(.wide) { grid-column: 1 / -1; }
 .detail :deep(.document-preview) { border-radius: 0; }
 .detail :deep(.document-preview .el-image__inner:hover) { transform: none; }

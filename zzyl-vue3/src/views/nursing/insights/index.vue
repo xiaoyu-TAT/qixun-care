@@ -3,11 +3,11 @@
     <header>
       <div>
         <h1>照护分析</h1>
-        <p>{{ manager ? '主管视图' : '本人分工范围' }} · 按北京时间统计</p>
+        <p>{{ manager ? '主管视图' : '本人分工范围' }} · 北京时间</p>
       </div>
-      <router-link v-if="canView" to="/nursing/arrange">返回护理工作台</router-link>
+      <router-link v-if="canView" to="/nursing/arrange">护理工作台 <el-icon><ArrowRight /></el-icon></router-link>
     </header>
-    <el-empty v-if="!canView" description="查看分析还需要护理工作台权限，请联系管理员授权。" />
+    <el-empty v-if="!canView" description="查看照护分析需要护理工作台权限，请联系管理员授权。" />
     <template v-else>
       <nav aria-label="照护分析栏目">
         <button v-for="tab in tabs" :key="tab.key" type="button" :aria-pressed="tab.key === selected"
@@ -45,18 +45,19 @@ watch(canOperate, allowed => {
 </script>
 
 <style scoped>
-.insights { max-width: 1460px; margin: 0 auto; color: var(--el-text-color-primary); }
+.insights { container-type: inline-size; color: var(--qx-ink); font-variant-numeric: tabular-nums; }
 header { display: flex; gap: 12px; justify-content: space-between; align-items: center; flex-wrap: wrap; }
 h1 { margin: 0; font-size: 22px; font-weight: 600; }
-p { margin: 7px 0 0; font-size: 13px; color: var(--el-text-color-regular); }
-a { color: var(--el-color-primary); font-size: 14px; }
+p { margin: 7px 0 0; font-size: 13px; color: var(--qx-muted); }
+a { display: inline-flex; gap: 4px; align-items: center; color: var(--qx-accent); font-size: 14px; }
 a:hover { text-decoration: underline; }
-nav { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 20px 0; border-bottom: 1px solid var(--el-border-color-light); }
-nav button { cursor: pointer; font-size: 15px; padding: 10px 3px 12px; background: none; border: 0; color: var(--el-text-color-regular); border-bottom: 3px solid transparent; }
-nav button[aria-pressed="true"] { color: var(--el-color-primary); font-weight: 600; border-color: currentColor; }
-@media (max-width: 560px) {
-  .insights { padding: 16px 12px; }
-  nav { margin: 16px 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 6px; }
-  nav button { font-size: 14px; }
+nav { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 20px 0; border-bottom: 1px solid var(--qx-border); }
+nav button { cursor: pointer; font-size: 15px; padding: 10px 3px 12px; background: none; border: 0; color: var(--qx-muted); border-bottom: 3px solid transparent; }
+nav button:hover { color: var(--qx-accent); }
+nav button[aria-pressed="true"] { color: var(--qx-accent); font-weight: 600; border-color: currentColor; }
+@container (max-width: 560px) {
+  nav { margin: 16px 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; border: 0; }
+  nav button { font-size: 14px; border: 0; border-radius: 8px; }
+  nav button[aria-pressed="true"] { background: var(--qx-tint); }
 }
 </style>

@@ -58,7 +58,7 @@
           <p v-if="room">新的床位费为 <strong>{{ currency(room.price) }} / 月</strong></p>
           <p v-else-if="!loading && !tree.length">暂无空闲床位，请稍后刷新。</p>
         </template>
-        <p v-if="mode === 'checkout' && !review && !loading">请点击“刷新核对”重新加载未结事项。</p>
+        <p v-if="mode === 'checkout' && !review && !loading">请重新核对未结事项。</p>
         <template v-if="mode === 'checkout' && review">
           <el-alert v-if="blocked" type="warning" :closable="false" title="请先处理未结订单和报警，再重新核对。" />
           <section v-for="group in groups" :key="group.key">
@@ -230,8 +230,8 @@ onBeforeUnmount(() => { request++ })
 <style scoped>
 .stay { max-height: 68vh; min-height: 160px; overflow-y: auto; padding-right: 8px; line-height: 1.65; }
 .summary, .actions, .dates { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
-.summary { background: var(--el-fill-color-light); border-radius: 6px; padding: 14px; overflow-wrap: anywhere; }
-.summary strong { color: var(--el-color-primary-dark-2); }
+.summary { background: var(--qx-canvas); border-radius: 12px; padding: 16px; overflow-wrap: anywhere; }
+.summary strong { color: var(--qx-accent); }
 .actions { margin: 18px 0; gap: 8px; }
 .actions .el-button { margin: 0; }
 .stay h4 { margin: 14px 0 6px; }

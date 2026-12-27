@@ -1,5 +1,6 @@
 <template>
   <el-menu
+    ref="menu"
     :default-active="activeMenu"
     mode="horizontal"
     @select="handleSelect"
@@ -10,7 +11,7 @@
         <svg-icon
         v-if="item.meta && item.meta.icon && item.meta.icon !== '#'"
         :icon-class="item.meta.icon"/>
-        {{ item.meta.title }}
+        <span :title="item.meta.title">{{ item.meta.title }}</span>
       </el-menu-item>
     </template>
 
@@ -40,7 +41,8 @@ import useSettingsStore from '@/store/modules/settings'
 import usePermissionStore from '@/store/modules/permission'
 
 // 顶部栏初始数
-const visibleNumber = ref(null)
+const menu = ref(null)
+const visibleNumber = ref(0)
 // 当前激活菜单的 index
 const currentIndex = ref(null)
 // 隐藏侧边栏路由
@@ -112,11 +114,6 @@ const activeMenu = computed(() => {
   return activePath
 })
 
-function setVisibleNumber() {
-  const width = document.body.getBoundingClientRect().width / 3
-  visibleNumber.value = parseInt(width / 85)
-}
-
 function handleSelect(key, keyPath) {
   currentIndex.value = key
   const route = routers.value.find(item => item.path === key)
@@ -157,61 +154,33 @@ function activeRoutes(key) {
   return routes
 }
 
+// 顶部可用宽度还受侧栏、账号长度和控件大小影响。
+let observer
 onMounted(() => {
-  window.addEventListener('resize', setVisibleNumber)
+  observer = new ResizeObserver(([entry]) => {
+    const slots = Math.floor(entry.contentRect.width / 110)
+    visibleNumber.value = Math.max(0, slots - (slots < topMenus.value.length ? 1 : 0))
+  })
+  observer.observe(menu.value.$el)
 })
-
-onBeforeUnmount(() => {
-  window.removeEventListener('resize', setVisibleNumber)
-})
-
-onMounted(() => {
-  setVisibleNumber()
-})
+onBeforeUnmount(() => observer?.disconnect())
 </script>
 
 <style lang="scss">
-.topmenu-container.el-menu--horizontal > .el-menu-item {
-  float: left;
-  height: 50px !important;
-  line-height: 50px !important;
-  color: #999093 !important;
-  padding: 0 5px !important;
-  margin: 0 10px !important;
+.topmenu-container.el-menu--horizontal {
+  height: 100%;
+  border-bottom: none;
+  --el-menu-active-color: var(--qx-accent);
+  > .el-menu-item {
+    max-width: 110px;
+    span { overflow: hidden; text-overflow: ellipsis; }
+  }
+  --el-menu-horizontal-height: var(--qx-navbar-height);
+  > .el-menu-item, > .el-sub-menu .el-sub-menu__title {
+    padding: 0 10px;
+    color: var(--qx-muted);
+    gap: 6px;
+  }
+  > .el-sub-menu .el-sub-menu__title { padding-right: 32px; }
 }
-
-.topmenu-container.el-menu--horizontal > .el-menu-item.is-active, .el-menu--horizontal > .el-sub-menu.is-active .el-submenu__title {
-  border-bottom: 2px solid #{'var(--theme)'} !important;
-  color: #303133;
-}
-
-/* sub-menu item */
-.topmenu-container.el-menu--horizontal > .el-sub-menu .el-sub-menu__title {
-  float: left;
-  height: 50px !important;
-  line-height: 50px !important;
-  color: #999093 !important;
-  padding: 0 5px !important;
-  margin: 0 10px !important;
-}
-
-/* 背景色隐藏 */
-.topmenu-container.el-menu--horizontal>.el-menu-item:not(.is-disabled):focus, .topmenu-container.el-menu--horizontal>.el-menu-item:not(.is-disabled):hover, .topmenu-container.el-menu--horizontal>.el-submenu .el-submenu__title:hover {
-  background-color: #ffffff;
-}
-
-/* 图标右间距 */
-.topmenu-container .svg-icon {
-  margin-right: 4px;
-}
-
-/* topmenu more arrow */
-.topmenu-container .el-sub-menu .el-sub-menu__icon-arrow {
-  position: static;
-  vertical-align: middle;
-  margin-left: 8px;
-  margin-top: 0px;
-}
-
-
 </style>

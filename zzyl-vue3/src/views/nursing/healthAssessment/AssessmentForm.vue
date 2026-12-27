@@ -2,8 +2,8 @@
   <el-dialog :model-value="true" title="发起健康评估" width="min(570px, 95vw)" top="6vh" append-to-body
     :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy" @closed="emit('close')">
     <el-form ref="formRef" :model="form" :disabled="busy" label-position="top" @submit.prevent>
-      <el-form-item label="老人姓名" prop="elderName" :rules="required('老人姓名')">
-        <el-input v-model.trim="form.elderName" placeholder="请输入老人姓名" maxlength="50" autocomplete="off" />
+      <el-form-item label="长者姓名" prop="elderName" :rules="required('长者姓名')">
+        <el-input v-model.trim="form.elderName" placeholder="请输入长者姓名" maxlength="50" autocomplete="off" />
       </el-form-item>
       <el-form-item label="身份证号" prop="idCard" :rules="cardRules">
         <el-input v-model.trim="form.idCard" placeholder="请输入 18 位身份证号" maxlength="18" autocomplete="off"
@@ -16,8 +16,8 @@
         <el-upload ref="upload" drag accept=".pdf,application/pdf" class="report-file"
           :auto-upload="false" :show-file-list="false" :on-change="choose">
           <el-icon size="24" color="var(--el-color-primary)"><UploadFilled /></el-icon>
-          <div>{{ file ? file.name : '点击选择或拖入脱敏 PDF' }}</div>
-          <span>{{ file ? '点击更换报告' : '单个文件不超过 10 MB，须含可提取的文字' }}</span>
+          <div>{{ file ? file.name : '选择或拖入脱敏 PDF' }}</div>
+          <span>{{ file ? '更换报告' : '单个文件不超过 10 MB，须含可提取的文字' }}</span>
         </el-upload>
       </el-form-item>
       <p>请使用脱敏资料，勿录入真实身份信息。系统会保存报告，并将提取的文字发送至百度千帆。评估结果须由专业人员复核。</p>
@@ -101,7 +101,7 @@ async function submit() {
 
 <style scoped>
 .report-file { width: 100%; min-width: 0; }
-.report-file :deep(.el-upload-dragger) { padding: 14px 10px; line-height: 1.6; overflow-wrap: anywhere; }
+.report-file :deep(.el-upload-dragger) { padding: 18px 12px; background: var(--qx-canvas); border-radius: 12px; line-height: 1.6; overflow-wrap: anywhere; }
 .report-file span, p { color: var(--el-text-color-regular); font-size: 13px; }
 p { line-height: 1.6; margin: 0; }
 .el-checkbox { height: auto; margin: 12px 0; }

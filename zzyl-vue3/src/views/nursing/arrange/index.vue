@@ -1,98 +1,103 @@
 <template>
-  <main class="app-container board">
+  <main class="app-container qx-workspace board">
     <header class="toolbar">
       <div>
         <h1>护理工作台</h1>
-        <p>按上海时间排期 · {{ manager ? '全员任务' : '本人负责和待接班的任务' }}</p>
+        <p>{{ manager ? '全员任务' : '本人负责及待接班任务' }} · 北京时间</p>
       </div>
       <div class="buttons">
-        <router-link v-if="canSeeAlerts" class="alerts" to="/iot/alertData">报警记录</router-link>
+        <router-link v-if="canSeeAlerts" class="alerts" to="/iot/alertData">报警记录 <el-icon><ArrowRight /></el-icon></router-link>
         <el-button icon="Refresh" :loading="loading" @click="reload()">刷新</el-button>
-        <el-button v-if="manager" type="primary" plain icon="Calendar" :disabled="generating" @click="openRotation">值班与轮班</el-button>
-        <el-button v-if="manager" type="primary" :loading="generating" @click="generate">补排今日任务</el-button>
+        <el-button v-if="manager" icon="Calendar" :disabled="generating" @click="openRotation">值班与轮班</el-button>
+        <el-button v-if="manager" type="primary" icon="Plus" :loading="generating" @click="generate">补排今日任务</el-button>
       </div>
     </header>
-    <section v-if="manager" class="summary" aria-label="排期结果">
-      <p v-if="scheduleFailed" class="issue">自动排期结果加载失败，请刷新重试。</p>
+    <section v-if="manager && (scheduleFailed || automatic !== undefined || summary)" class="summary" aria-label="排期结果">
+      <p v-if="scheduleFailed" class="issue">未能加载自动排期结果，请刷新。</p>
       <template v-else-if="automatic">
         <ScheduleResult v-if="automatic.result" :label="'自动排期 · ' + automatic.scannedAt" :result="automatic.result" />
         <p v-else class="issue">{{ automatic.scannedAt }} 自动排期未能读取入住清单，请稍后补排并联系管理员。</p>
         <p v-if="automatic.lastFailure && automatic.lastFailure.scannedAt !== automatic.scannedAt" class="hint">
-          当日最近一次自动排期失败于 {{ automatic.lastFailure.scannedAt }}，
+          上次自动排期失败于 {{ automatic.lastFailure.scannedAt }}，
           {{ automatic.lastFailure.failedStayIds.length ? '入住编号 ' + automatic.lastFailure.failedStayIds.join('、') : '未能读取入住清单' }}。
-          请核对后续补排结果。
+          请核对补排结果。
         </p>
       </template>
-      <p v-else-if="automatic === null" class="hint">当前服务启动后尚无自动排期结果，请稍后刷新。</p>
+      <p v-else-if="automatic === null" class="hint">暂无自动排期结果，请稍后刷新。</p>
       <ScheduleResult v-if="summary" label="手动补排" :result="summary" closable @close="summary = null" />
     </section>
 
-    <nav aria-label="护理任务范围" class="tabs" :class="{ supervisor: manager }">
-      <button v-for="tab in tabs" :key="tab.key" :aria-pressed="view === tab.key" @click="changeTab(tab.key)">
-        {{ tab.label }}
-      </button>
-    </nav>
-    <div class="search-info">
-      <span>{{ scopeText }} · 共 {{ total }} 项</span>
-      <button class="toggle" :aria-expanded="filtersOpen" @click="filtersOpen = !filtersOpen">
-        {{ filtersOpen ? '收起筛选' : '筛选' }}
-      </button>
-    </div>
-    <form :class="['filters', { expanded: filtersOpen }]" @submit.prevent="search">
-      <el-date-picker v-model="filters.day" type="date" value-format="YYYY-MM-DD" placeholder="全部日期" aria-label="计划日期" />
-      <el-select v-model="filters.shift" clearable placeholder="全部班次" aria-label="班次">
-        <el-option v-for="(shift, i) in shifts" :key="shift" :label="shift" :value="i" />
-      </el-select>
-      <el-select v-if="view === 'all' || view === 'mine'" v-model="filters.status" clearable placeholder="执行状态" aria-label="状态">
-        <el-option v-for="(status, i) in statuses" :key="status" :label="status" :value="i" />
-      </el-select>
-      <el-input v-model.trim="filters.elderName" maxlength="50" placeholder="长者姓名" clearable />
-      <el-input v-if="manager" v-model.trim="filters.assigneeName" maxlength="50" placeholder="护理员姓名" clearable />
-      <div class="buttons">
-        <el-button type="primary" native-type="submit">查询</el-button>
-        <el-button @click="changeTab(view)">重置</el-button>
+    <section class="task-list">
+      <nav aria-label="护理任务范围" class="tabs" :class="{ supervisor: manager }">
+        <button v-for="tab in tabs" :key="tab.key" :aria-pressed="view === tab.key" @click="changeTab(tab.key)">
+          {{ tab.label }}<span v-if="view === tab.key && !loading && !failed" class="count">{{ total }}</span>
+        </button>
+      </nav>
+      <div class="search-info">
+        <span>{{ scopeText }}</span>
+        <button class="toggle" :aria-expanded="filtersOpen" @click="filtersOpen = !filtersOpen">
+          {{ filtersOpen ? '收起筛选' : '筛选' }}
+        </button>
       </div>
-    </form>
-    <p v-if="view === 'incoming'" class="hint">确认后由你负责该任务。接班前请核对长者、项目和时点。</p>
-    <p v-if="view === 'reminders'" class="hint">这里列出仍未完成的超时任务和已记录的执行异常。</p>
-    <section v-loading="loading" class="tasks" aria-label="护理任务列表">
-      <el-empty v-if="!rows.length && !loading" :description="failed ? '加载失败，请重新查询。' : '当前范围内暂无护理任务'">
-        <el-button v-if="failed" @click="load()">重新加载</el-button>
-        <el-button v-else-if="applied.day" type="primary" plain @click="allDays">查看全部日期</el-button>
-      </el-empty>
-      <article v-for="row in rows" :key="row.id" :class="{ overdue: row.overdue, abnormal: row.status === 2 }">
-        <div class="time">
-          <strong>{{ clock(row.scheduledAt) }}</strong>
-          <small>{{ date(row.scheduledAt) }}</small>
+      <form :class="['filters', { expanded: filtersOpen }]" @submit.prevent="search">
+        <el-date-picker v-model="filters.day" type="date" value-format="YYYY-MM-DD" placeholder="全部日期" aria-label="计划日期" />
+        <el-select v-model="filters.shift" clearable placeholder="全部班次" aria-label="班次">
+          <el-option v-for="(shift, i) in shifts" :key="shift" :label="shift" :value="i" />
+        </el-select>
+        <el-select v-if="view === 'all' || view === 'mine'" v-model="filters.status" clearable placeholder="执行状态" aria-label="状态">
+          <el-option v-for="(status, i) in statuses" :key="status" :label="status" :value="i" />
+        </el-select>
+        <el-input v-model.trim="filters.elderName" maxlength="50" placeholder="长者姓名" aria-label="长者姓名" clearable />
+        <el-input v-if="manager" v-model.trim="filters.assigneeName" maxlength="50" placeholder="护理员姓名" aria-label="护理员姓名" clearable />
+        <div class="buttons">
+          <el-button type="primary" icon="Search" native-type="submit">查询</el-button>
+          <el-button @click="changeTab(view)">重置</el-button>
         </div>
-        <div class="service">
-          <strong>{{ row.projectName }}</strong>
-          <small>{{ row.elderName }}<span class="bed"> · {{ row.bedNumber }} 床</span></small>
+      </form>
+      <p v-if="view === 'incoming'" class="hint">接班前请核对长者、护理项目和计划时间。确认后由你负责。</p>
+      <p v-if="view === 'reminders'" class="hint">仅列出未完成的超时任务和已记录的执行异常。</p>
+      <section v-loading="loading" class="tasks" aria-label="护理任务列表">
+        <el-empty v-if="!rows.length && !loading" :description="failed ? '护理任务加载失败' : '没有符合条件的护理任务'">
+          <el-button v-if="failed" @click="load()">重新加载</el-button>
+          <el-button v-else-if="applied.day" type="primary" plain @click="allDays">查看全部日期</el-button>
+        </el-empty>
+        <div v-if="rows.length" class="headings" aria-hidden="true">
+          <span>计划时间</span><span>护理项目 / 长者</span><span>执行状态</span><span>负责人 / 班次</span><span>操作</span>
         </div>
-        <div class="state">
-          <el-tag disable-transitions :type="row.overdue ? 'danger' : statusTypes[row.status]" effect="light">
-            {{ row.overdue ? '已超时' : statuses[row.status] }}
-          </el-tag>
-          <small v-if="row.status === 0">时限 {{ relativeTime(row, row.dueAt) }}</small>
-          <small v-else-if="row.executedAt">记录于 {{ relativeTime(row, row.executedAt) }}</small>
-        </div>
-        <div class="owner">
-          <span>{{ row.mine ? '本人负责' : row.assigneeName || '未分配' }}</span>
-          <small v-if="row.pendingToId" class="pending">{{ row.incoming ? '待我接班' : '待 ' + row.pendingName + ' 确认' }}</small>
-          <small v-else>{{ shifts[row.shiftNo] }}</small>
-        </div>
-        <div class="actions">
-          <el-button v-for="action in actions(row)" :key="action"
-            :type="['execute', 'confirm', 'assign'].includes(action) ? 'primary' : 'default'"
-            @click="openTask(row, action)">
-            {{ action === 'assign' && row.assigneeId ? '转派' : labels[action] }}
-          </el-button>
-          <el-button plain @click="openTask(row, 'detail')">查看详情</el-button>
-        </div>
-      </article>
+        <article v-for="row in rows" :key="row.id" :class="{ overdue: row.overdue, abnormal: row.status === 2 }">
+          <div class="time">
+            <strong><time :datetime="row.scheduledAt">{{ clock(row.scheduledAt) }}</time></strong>
+            <small>{{ date(row.scheduledAt) }}</small>
+          </div>
+          <div class="service">
+            <strong>{{ row.projectName }}</strong>
+            <small>{{ row.elderName }}<span class="bed"> · {{ row.bedNumber }} 床</span></small>
+          </div>
+          <div class="state">
+            <el-tag disable-transitions :type="row.overdue ? 'danger' : statusTypes[row.status]" effect="light">
+              {{ row.overdue ? '已超时' : statuses[row.status] }}
+            </el-tag>
+            <small v-if="row.status === 0">时限 {{ relativeTime(row, row.dueAt) }}</small>
+            <small v-else-if="row.executedAt">记录于 {{ relativeTime(row, row.executedAt) }}</small>
+          </div>
+          <div class="owner">
+            <span v-if="!row.assigneeId" :class="{ unassigned: row.status === 0 }">未分配</span>
+            <span v-else>{{ row.mine ? '本人负责' : row.assigneeName || '姓名未知' }}</span>
+            <small v-if="row.pendingToId" class="pending">{{ row.incoming ? '待我接班' : '待 ' + row.pendingName + ' 确认' }}</small>
+            <small v-else>{{ shifts[row.shiftNo] }}</small>
+          </div>
+          <div class="actions">
+            <el-button v-for="(action, index) in actions(row)" :key="action" type="primary"
+              :link="index > 0" :plain="action === 'assign' && index === 0" @click="openTask(row, action)">
+              {{ action === 'assign' && row.assigneeId ? '转派' : labels[action] }}
+            </el-button>
+            <el-button link @click="openTask(row, 'detail')">详情</el-button>
+          </div>
+        </article>
+      </section>
+      <el-pagination v-if="total > 10" layout="prev, pager, next" :pager-count="5" :total="total"
+        :page-size="10" :current-page="pageNum" @current-change="load" />
     </section>
-    <el-pagination v-if="total > 10" layout="prev, pager, next" :pager-count="5" :total="total"
-      :page-size="10" :current-page="pageNum" @current-change="load" />
     <RotationDialog v-if="manager && rotationOpen" :initial-day="applied.day" @close="rotationOpen = false" />
     <CareDialog v-if="selected" :row="selected.row" :mode="selected.mode"
       @close="closeTask" @saved="closeTask" />
@@ -300,70 +305,118 @@ onBeforeUnmount(stop)
 </script>
 
 <style scoped>
-.board { color: var(--el-text-color-primary); font-size: 14px; }
-.toolbar, .search-info, .buttons, .actions, .tabs, .filters {
+.board {
+  container-type: inline-size;
+  --task-columns: 112px minmax(140px, 1.5fr) minmax(116px, 1fr) minmax(122px, 1.1fr) minmax(238px, 1.3fr);
+  color: var(--qx-ink);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.toolbar, .buttons, .actions, .tabs, .search-info, .alerts {
   display: flex;
-  gap: 10px;
   align-items: center;
   flex-wrap: wrap;
+  gap: 10px;
 }
 .toolbar, .search-info { justify-content: space-between; }
-h1 { margin: 0; font-size: 23px; }
-.toolbar p, .search-info, .hint, small { color: var(--el-text-color-regular); }
+.toolbar { margin-bottom: 18px; }
+h1 { margin: 0; font-weight: 650; font-size: 23px; }
+.toolbar p, .search-info, .hint, small { color: var(--qx-muted); font-size: 13px; }
 .toolbar p { margin: 6px 0 0; }
 .buttons :deep(.el-button + .el-button), .actions :deep(.el-button + .el-button) { margin-left: 0; }
-.alerts { color: var(--el-color-primary); line-height: 34px; margin-right: 8px; }
-.summary { margin-top: 16px; overflow-wrap: anywhere; }
+.alerts { gap: 4px; margin-right: 8px; color: var(--qx-accent); line-height: 34px; }
+.alerts:hover { text-decoration: underline; }
+.summary { margin-bottom: 14px; overflow-wrap: anywhere; }
+.issue, .hint { margin: 8px 0; line-height: 1.6; }
 .issue { color: var(--el-color-danger); }
-.tabs { margin-top: 16px; gap: 0 24px; border-bottom: 1px solid var(--el-border-color-light); }
-.tabs button, .toggle { padding: 0; border: 0; background: none; cursor: pointer; line-height: 44px; color: inherit; }
-.tabs button { font-weight: 500; border-bottom: 3px solid transparent; }
-.tabs button[aria-pressed="true"] { border-bottom-color: var(--el-color-primary); color: var(--el-color-primary); }
-.search-info { margin: 14px 0; font-size: 13px; overflow-wrap: anywhere; }
-.toggle { color: var(--el-color-primary); display: none; }
-.filters :deep(.el-date-editor), .filters :deep(.el-select), .filters > :deep(.el-input) { width: 144px; }
-.tasks { margin-top: 16px; min-height: 90px; }
-article {
+.task-list {
+  background: var(--qx-surface);
+  box-shadow: var(--qx-shadow);
+  border: 1px solid var(--qx-border);
+  border-radius: 16px;
+  padding: 0 20px;
+}
+.tabs { gap: 0 clamp(18px, 2.5vw, 36px); border-bottom: 1px solid var(--qx-border); }
+.tabs button, .toggle {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  min-height: 42px;
+}
+.tabs button { color: var(--qx-muted); min-height: 56px; border-bottom: 3px solid transparent; }
+.tabs button:hover, .toggle { color: var(--qx-accent); }
+.tabs button[aria-pressed="true"] { border-color: currentColor; color: var(--qx-accent); font-weight: 600; }
+.count { font-size: 12px; line-height: 20px; min-width: 22px; padding: 0 6px; border-radius: 10px; background: var(--qx-tint); }
+.search-info { display: none; overflow-wrap: anywhere; }
+.filters { display: flex; gap: 10px; align-items: center; padding: 16px 0; }
+.filters > :deep(.el-select), .filters > :deep(.el-input) { flex: 1; min-width: 0; width: 100%; }
+.filters > :deep(.el-date-editor) { flex: 1.25; min-width: 0; width: 100%; }
+.task-list > .hint { margin: 0 0 12px; }
+.tasks { min-height: 100px; }
+.headings, article {
   display: grid;
   align-items: center;
-  grid-template-columns: 100px minmax(130px, 1.5fr) 114px minmax(104px, 1fr) minmax(212px, 1.25fr);
-  gap: 16px;
-  border: 1px solid var(--el-border-color-light);
-  border-left: 4px solid var(--el-color-primary-light-5);
-  border-radius: 9px;
-  margin-bottom: 10px;
-  padding: 14px 16px;
+  grid-template-columns: var(--task-columns);
+  gap: 14px;
+  padding: 15px 14px;
   overflow-wrap: anywhere;
 }
-article.overdue, article.abnormal { border-left-color: var(--el-color-danger); }
-strong { font-size: 16px; }
-.time strong { font-size: 19px; font-variant-numeric: tabular-nums; }
-small { display: block; font-size: 13px; margin-top: 5px; }
-.pending { color: var(--el-color-warning-dark-2); }
-.actions { justify-content: flex-end; gap: 8px; }
-.el-pagination { justify-content: center; margin: 18px 0; }
-@media (max-width: 1000px) {
-  article { grid-template-columns: 1fr 1fr; gap: 12px; }
+.headings { background: var(--el-fill-color-light); border-radius: 9px; color: var(--qx-muted); font-size: 13px; padding-block: 11px; }
+.headings span:last-child { text-align: right; }
+article { position: relative; }
+article + article { border-top: 1px solid var(--qx-border); }
+article:hover { background: var(--el-fill-color-extra-light); }
+article.overdue::before, article.abnormal::before {
+  content: '';
+  position: absolute;
+  inset: 14px auto 14px 0;
+  width: 3px;
+  background: var(--el-color-danger);
+  border-radius: 4px;
+}
+strong { font-size: 15px; font-weight: 600; }
+.time strong { font-size: 20px; }
+small { display: block; margin-top: 5px; line-height: 1.4; }
+.overdue .time strong, .overdue .state small { color: var(--el-color-danger); }
+.pending, .unassigned { color: var(--el-color-warning-dark-2); font-weight: 600; }
+.unassigned { display: inline-flex; align-items: center; gap: 7px; }
+.unassigned::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--el-color-warning); }
+.actions { justify-content: flex-end; column-gap: 14px; }
+.actions :deep(.el-button:not(.is-link)) { padding-inline: 12px; }
+.el-pagination { justify-content: center; padding: 16px 0; }
+@container (max-width: 940px) {
+  .filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .headings, article { grid-template-columns: 96px minmax(100px, 1fr) 110px 116px minmax(140px, 1fr); gap: 12px; padding-inline: 10px; }
+  .actions { gap: 6px 10px; }
+}
+@container (max-width: 720px) {
+  .toolbar { margin-bottom: 12px; }
+  .toolbar .buttons { gap: 8px; }
+  .toolbar .buttons :deep(.el-button) { margin: 0; }
+  .task-list { padding: 0 12px; }
+  .headings { display: none; }
+  .tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 4px; padding: 7px 0; }
+  .tabs.supervisor { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tabs button { min-height: 42px; font-size: 14px; border: 0; border-radius: 8px; }
+  .tabs button[aria-pressed="true"] { background: var(--qx-tint); }
+  .count { padding: 0; min-width: 0; }
+  .search-info { display: flex; }
+  .search-info > span { flex: 1; }
+  .filters { display: none; }
+  .filters.expanded { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 0 12px; }
+  .filters .buttons { grid-column: 1/-1; }
+  article { grid-template-columns: minmax(0, 1fr) minmax(104px, 38%); padding: 14px 6px 10px 12px; gap: 10px; border-top: 1px solid var(--qx-border); }
   .state, .owner { text-align: right; }
   .state { grid-area: 1 / 2; }
-  .actions { grid-column: 1/-1; border-top: 1px solid var(--el-border-color-lighter); padding-top: 10px; }
-}
-@media (max-width: 680px) {
-  .board { padding: 14px; }
-  h1 { font-size: 21px; }
-  .toggle { display: inline; }
-  .search-info { margin: 2px 0; }
-  .filters { display: none; }
-  .filters.expanded { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .filters .buttons { grid-column: 1/-1; }
-  .filters :deep(.el-date-editor), .filters :deep(.el-select), .filters > :deep(.el-input) { width: 100%; min-width: 0; }
-  .tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 6px; margin-top: 8px; }
-  .tabs.supervisor { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .tabs button { font-size: 14px; }
-  article { grid-template-columns: minmax(0, 1fr) minmax(96px, 36%); }
-  .bed { display: inline-block; max-width: 100%; white-space: pre-wrap; }
-  .tasks { margin-top: 8px; }
-  .board :deep(.el-button) { min-height: 44px; padding: 0 10px; }
-  .board :deep(.el-input__wrapper), .board :deep(.el-select__wrapper) { min-height: 42px; }
+  .actions { grid-column: 1/-1; justify-content: flex-start; gap: 6px 14px; }
+  .actions :deep(.el-button), .buttons :deep(.el-button), .filters :deep(.el-input__wrapper), .filters :deep(.el-select__wrapper) { min-height: 40px; padding-inline: 9px; }
+  .actions :deep(.is-link) { padding: 0; }
 }
 </style>

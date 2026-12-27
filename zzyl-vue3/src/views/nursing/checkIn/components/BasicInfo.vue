@@ -3,7 +3,7 @@
     <h3>基本信息</h3>
     <dl>
       <div class="resident">
-        <dt>老人姓名</dt>
+        <dt>长者姓名</dt>
         <dd>{{ elder.name }}</dd>
         <dd v-if="elder.image" class="portrait">
           <image-preview :src="elder.image" :alt="elder.name + '的照片'" :width="72" :height="72" />
@@ -25,13 +25,13 @@
     </dl>
   </section>
   <div v-else class="form-grid dual basic">
-    <p class="full note">请使用脱敏资料，勿录入真实身份信息。照片支持 PNG、JPG 和 JPEG 格式，每张不超过 2 MB。</p>
-    <el-form-item label="老人姓名" prop="elder.name" :rules="required('老人姓名')">
-      <el-input :model-value="elder.name" placeholder="请输入老人姓名" maxlength="50"
+    <p class="full note">请使用脱敏资料，勿录入真实身份信息。</p>
+    <el-form-item label="长者姓名" prop="elder.name" :rules="required('长者姓名')">
+      <el-input :model-value="elder.name" placeholder="请输入长者姓名" maxlength="50"
         @update:model-value="set('name', $event.trim())" />
     </el-form-item>
     <el-form-item label="身份证号" prop="elder.idCardNo" :rules="cardRule">
-      <el-input :model-value="elder.idCardNo" placeholder="请输入18位身份证号" maxlength="18" autocomplete="off"
+      <el-input :model-value="elder.idCardNo" placeholder="18 位身份证号" maxlength="18" autocomplete="off"
         @update:model-value="elder = changeIdCard(elder, $event, manualBirthday)" />
     </el-form-item>
     <el-form-item label="出生日期" prop="elder.birthday" :rules="required('出生日期')">
@@ -50,14 +50,20 @@
       <el-input :model-value="elder.phone" placeholder="请输入联系电话" maxlength="20"
         @update:model-value="set('phone', $event.trim())" />
     </el-form-item>
-    <el-form-item label="家庭住址" prop="elder.address" :rules="required('家庭住址')">
-      <el-input :model-value="elder.address" type="textarea" :rows="4" placeholder="请输入家庭住址" maxlength="255"
+    <el-form-item class="full" label="家庭住址" prop="elder.address" :rules="required('家庭住址')">
+      <el-input :model-value="elder.address" type="textarea" :rows="2" placeholder="详细地址" maxlength="255"
         show-word-limit @update:model-value="set('address', $event.trim())" />
     </el-form-item>
-    <el-form-item v-for="photo in photos" :key="photo.field" :label="photo.title">
-      <image-upload :model-value="elder[photo.field]" :limit="1" :file-size="2" :is-show-tip="false" :data="{ category: photo.category }"
-        @update:model-value="set(photo.field, $event)" />
-    </el-form-item>
+    <div class="full">
+      <h3 class="section-title">照片与证件</h3>
+      <p class="note">支持 PNG、JPG 和 JPEG 格式，每张不超过 2 MB。</p>
+      <div class="photos">
+        <el-form-item v-for="photo in photos" :key="photo.field" :label="photo.title">
+          <image-upload :model-value="elder[photo.field]" :limit="1" :file-size="2" :is-show-tip="false" :data="{ category: photo.category }"
+            @update:model-value="set(photo.field, $event)" />
+        </el-form-item>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -69,7 +75,7 @@ defineProps({ readonly: Boolean, age: Number })
 const elder = defineModel({ type: Object, required: true })
 const manualBirthday = defineModel('manualBirthday', { type: Boolean })
 const identityPhotos = computed(() => photos.filter(p => p.category === 'identity' && elder.value[p.field]))
-const cardRule = [...required('身份证号'), { pattern: idCardPattern, message: '请输入18位身份证号', trigger: 'blur' }]
+const cardRule = [...required('身份证号'), { pattern: idCardPattern, message: '请输入 18 位身份证号', trigger: 'blur' }]
 
 function set(key, value) {
   elder.value = { ...elder.value, [key]: value }
@@ -85,6 +91,7 @@ function selectBirthday(value) {
 .resident { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr; }
 .resident dt, .resident dd { grid-column: 2; }
 .resident .portrait { grid-column: 1; grid-row: 1 / 3; margin: 0 14px 0 0; line-height: 0; }
+.photos { display: grid; gap: 0 20px; grid-template-columns: repeat(auto-fit, minmax(116px, 1fr)); }
 .basic :deep(.el-upload--picture-card), .basic :deep(.el-upload-list__item) {
   width: 96px;
   height: 96px;

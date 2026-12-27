@@ -1,6 +1,6 @@
 <template>
   <div class="app-container">
-    <el-form :model="queryParams" ref="queryRef" :inline="true" v-show="showSearch" label-width="68px">
+    <el-form :model="queryParams" ref="queryRef" :inline="true" v-show="showSearch">
       <el-form-item label="房型名称" prop="name">
         <el-input
           v-model.trim="queryParams.name"
@@ -10,7 +10,7 @@
         />
       </el-form-item>
       <el-form-item label="状态" prop="status">
-        <el-select v-model="queryParams.status" style="width: 150px" placeholder="请选择状态" clearable>
+        <el-select v-model="queryParams.status" style="width: 150px" placeholder="全部状态" clearable>
           <el-option
             v-for="dict in statusOptions"
             :key="dict.value"
@@ -29,11 +29,10 @@
       <el-col :span="1.5">
         <el-button
           type="primary"
-          plain
           icon="Plus"
           @click="showEditor()"
           v-hasPermi="['elder:roomType:add']"
-        >新增</el-button>
+        >添加房型</el-button>
       </el-col>
       <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </el-row>
@@ -49,15 +48,15 @@
           <span v-else>—</span>
         </template>
       </el-table-column>
-      <el-table-column label="房型名称" align="center" prop="name" min-width="104" show-overflow-tooltip />
-      <el-table-column label="床位数" align="center" prop="bedCount" width="68" />
-      <el-table-column label="床位费（元/月）" align="center" prop="price" width="126">
+      <el-table-column label="房型名称" prop="name" min-width="104" show-overflow-tooltip />
+      <el-table-column label="床位数" align="center" prop="bedCount" width="78" />
+      <el-table-column label="床位费（元/月）" align="right" prop="price" width="140">
         <template #default="{ row }">{{ row.price == null ? '—' : row.price.toFixed(2) }}</template>
       </el-table-column>
       <el-table-column label="房型介绍" prop="introduction" min-width="166" class-name="small-padding" show-overflow-tooltip>
         <template #default="{ row }"><div class="description">{{ row.introduction || '—' }}</div></template>
       </el-table-column>
-      <el-table-column label="状态" align="center" prop="status" width="68">
+      <el-table-column label="状态" align="center" prop="status" width="82">
         <template #default="scope">
           <dict-tag :options="statusOptions" :value="scope.row.status"/>
         </template>
@@ -104,7 +103,7 @@
           <image-upload v-model="form.photo" :limit="1" :data="{ category: 'room-type' }" />
         </el-form-item>
         <el-form-item label="房型介绍" prop="introduction">
-          <el-input v-model="form.introduction" type="textarea" maxlength="500" show-word-limit placeholder="请输入内容" />
+          <el-input v-model="form.introduction" type="textarea" maxlength="500" show-word-limit />
         </el-form-item>
         <el-form-item label="状态" prop="status">
           <el-radio-group v-model="form.status">
@@ -118,8 +117,8 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" :loading="saving" @click="submitForm">确 定</el-button>
-          <el-button :disabled="saving" @click="open = false">取 消</el-button>
+          <el-button :disabled="saving" @click="open = false">取消</el-button>
+          <el-button type="primary" :loading="saving" @click="submitForm">保存</el-button>
         </div>
       </template>
     </el-dialog>

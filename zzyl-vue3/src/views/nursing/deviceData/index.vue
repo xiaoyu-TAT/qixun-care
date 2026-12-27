@@ -20,13 +20,16 @@
       <span>设备上报明细</span>
       <right-toolbar v-model:showSearch="showSearch" @queryTable="refresh" />
     </el-row>
-    <el-table v-loading="loading" :data="rows" row-key="id" empty-text="暂无符合筛选条件的上报记录">
+    <el-table v-loading="loading" :data="rows" row-key="id">
+      <template #empty>
+        <ListEmpty :loading="loading" :failed="failed" description="暂无符合条件的上报记录" @retry="refresh" />
+      </template>
       <el-table-column label="上报时间" width="170">
         <template #default="{ row }">{{ parseTime(row.alarmTime) }}</template>
       </el-table-column>
       <el-table-column prop="deviceName" label="设备名称" min-width="143" show-overflow-tooltip />
       <el-table-column prop="productName" label="所属产品" min-width="132" show-overflow-tooltip />
-      <el-table-column label="接入位置 / 老人" min-width="138" show-overflow-tooltip>
+      <el-table-column label="接入位置 / 长者" min-width="138" show-overflow-tooltip>
         <template #default="{ row }">{{ row.accessLocation.replaceAll(',', ' / ') }}</template>
       </el-table-column>
       <el-table-column prop="functionId" label="指标标识符" min-width="164" show-overflow-tooltip />
@@ -49,13 +52,14 @@ import { onDeactivated, ref } from 'vue'
 import { listDeviceData } from '@/api/nursing/deviceData'
 import { displayValue } from '../iot/readings'
 import { useMonitorList } from '../iot/useMonitorList'
+import ListEmpty from '../ListEmpty.vue'
 import HistoryDialog from './HistoryDialog.vue'
 
 const record = ref(null)
 const showSearch = ref(true)
 const range = ref([])
 const dayBounds = [new Date(2000, 0, 1, 0, 0, 0), new Date(2000, 0, 1, 23, 59, 59)]
-const { query, loading, rows, total, refresh, search, reset } = useMonitorList(params => listDeviceData({
+const { query, loading, failed, rows, total, refresh, search, reset } = useMonitorList(params => listDeviceData({
   ...params, startTime: range.value?.[0], endTime: range.value?.[1]
 }), { deviceName: '', functionId: '' })
 

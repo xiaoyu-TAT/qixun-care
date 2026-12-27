@@ -1,16 +1,16 @@
 <template>
   <div class="app-container">
-    <el-form :model="queryParams" ref="queryRef" :inline="true" v-show="showSearch" label-width="68px">
-      <el-form-item label="名称" prop="name">
+    <el-form :model="queryParams" ref="queryRef" :inline="true" v-show="showSearch">
+      <el-form-item label="项目名称" prop="name">
         <el-input
           v-model.trim="queryParams.name"
-          placeholder="请输入名称"
+          placeholder="请输入项目名称"
           clearable
           @keyup.enter="handleQuery"
         />
       </el-form-item>
       <el-form-item label="状态" prop="status">
-        <el-select v-model="queryParams.status" style="width: 150px" placeholder="请选择状态" clearable>
+        <el-select v-model="queryParams.status" style="width: 150px" placeholder="全部状态" clearable>
           <el-option
             v-for="dict in statusOptions"
             :key="dict.value"
@@ -29,11 +29,10 @@
       <el-col :span="1.5">
         <el-button
           type="primary"
-          plain
           icon="Plus"
           @click="showEditor()"
           v-hasPermi="['nursing:project:add']"
-        >新增</el-button>
+        >添加护理项目</el-button>
       </el-col>
       <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </el-row>
@@ -49,16 +48,16 @@
           <span v-else>—</span>
         </template>
       </el-table-column>
-      <el-table-column label="名称" align="center" prop="name" min-width="110" show-overflow-tooltip />
-      <el-table-column label="排序号" align="center" prop="orderNo" width="68" />
+      <el-table-column label="项目名称" prop="name" min-width="110" show-overflow-tooltip />
+      <el-table-column label="排序号" align="center" prop="orderNo" width="78" />
       <el-table-column label="单位" align="center" prop="unit" width="54" show-overflow-tooltip />
-      <el-table-column label="价格（元）" align="center" prop="price" width="94">
+      <el-table-column label="价格（元）" align="right" prop="price" width="106">
         <template #default="{ row }">{{ row.price == null ? '—' : row.price.toFixed(2) }}</template>
       </el-table-column>
       <el-table-column label="护理要求" prop="nursingRequirement" min-width="186" class-name="small-padding" show-overflow-tooltip>
         <template #default="{ row }"><div class="description">{{ row.nursingRequirement || '—' }}</div></template>
       </el-table-column>
-      <el-table-column label="状态" align="center" prop="status" width="68">
+      <el-table-column label="状态" align="center" prop="status" width="82">
         <template #default="scope">
           <dict-tag :options="statusOptions" :value="scope.row.status"/>
         </template>
@@ -91,14 +90,14 @@
     <!-- 添加或修改护理项目对话框 -->
     <el-dialog :title="title" v-model="open" width="min(540px, 94vw)" top="6vh" append-to-body destroy-on-close :close-on-click-modal="false" :show-close="!saving" :close-on-press-escape="!saving">
       <el-form ref="editRef" :model="form" :rules="rules" label-width="80px">
-        <el-form-item label="名称" prop="name">
-          <el-input v-model.trim="form.name" maxlength="100" placeholder="请输入名称" />
+        <el-form-item label="项目名称" prop="name">
+          <el-input v-model.trim="form.name" maxlength="100" placeholder="请输入项目名称" />
         </el-form-item>
         <el-form-item label="排序号" prop="orderNo">
           <el-input-number v-model="form.orderNo" :min="0" :max="2147483647" :precision="0" controls-position="right" />
         </el-form-item>
         <el-form-item label="单位" prop="unit">
-          <el-input v-model.trim="form.unit" maxlength="50" placeholder="请输入单位" />
+          <el-input v-model.trim="form.unit" maxlength="50" placeholder="例如 次、小时" />
         </el-form-item>
         <el-form-item label="价格" prop="price">
           <el-input-number v-model="form.price" :min="0" :max="99999999.99" :precision="2" controls-position="right" />
@@ -108,7 +107,7 @@
           <image-upload v-model="form.image" :limit="1" :data="{ category: 'nursing-project' }" />
         </el-form-item>
         <el-form-item label="护理要求" prop="nursingRequirement">
-          <el-input v-model="form.nursingRequirement" type="textarea" maxlength="255" show-word-limit placeholder="请输入内容" />
+          <el-input v-model="form.nursingRequirement" type="textarea" maxlength="255" show-word-limit />
         </el-form-item>
         <el-form-item label="状态" prop="status">
           <el-radio-group v-model="form.status">
@@ -120,13 +119,13 @@
           </el-radio-group>
         </el-form-item>
         <el-form-item label="备注" prop="remark">
-          <el-input v-model="form.remark" type="textarea" maxlength="255" show-word-limit placeholder="请输入内容" />
+          <el-input v-model="form.remark" type="textarea" maxlength="255" show-word-limit />
         </el-form-item>
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" :loading="saving" @click="submitForm">确 定</el-button>
-          <el-button :disabled="saving" @click="open = false">取 消</el-button>
+          <el-button :disabled="saving" @click="open = false">取消</el-button>
+          <el-button type="primary" :loading="saving" @click="submitForm">保存</el-button>
         </div>
       </template>
     </el-dialog>

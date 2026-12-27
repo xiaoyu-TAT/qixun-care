@@ -6,7 +6,7 @@
         <el-tag :type="status === 'ONLINE' ? 'success' : 'info'">{{ statuses[status] || status || '暂未获取' }}</el-tag>
       </el-descriptions-item>
       <el-descriptions-item label="设备标识码">{{ device.nodeId }}</el-descriptions-item>
-      <el-descriptions-item label="接入位置 / 老人">{{ device.remark.replaceAll(',', ' / ') }}</el-descriptions-item>
+      <el-descriptions-item label="接入位置 / 长者">{{ device.remark.replaceAll(',', ' / ') }}</el-descriptions-item>
       <el-descriptions-item label="设备 ID" :span="2">{{ device.iotId }}</el-descriptions-item>
       <el-descriptions-item label="接入方式">{{ device.offlineSample ? '本地历史数据' : device.managed ? '本系统注册' : '绑定已有设备' }}</el-descriptions-item>
       <el-descriptions-item label="添加时间">{{ parseTime(device.createTime) }}</el-descriptions-item>

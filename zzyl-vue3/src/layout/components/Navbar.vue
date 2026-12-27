@@ -5,27 +5,27 @@
     <top-nav v-if="settingsStore.topNav" id="topmenu-container" class="topmenu-container" />
 
     <div class="right-menu">
+      <header-search id="header-search" class="right-menu-item" />
       <template v-if="appStore.device !== 'mobile'">
-        <header-search id="header-search" class="right-menu-item" />
-
         <screenfull id="screenfull" class="right-menu-item hover-effect" />
 
-        <el-tooltip content="主题模式" effect="dark" placement="bottom">
-          <div class="right-menu-item hover-effect theme-switch-wrapper" @click="toggleTheme">
+        <el-tooltip :content="settingsStore.isDark ? '切换到浅色模式' : '切换到深色模式'" effect="dark" placement="bottom">
+          <button type="button" :aria-label="settingsStore.isDark ? '切换到浅色模式' : '切换到深色模式'" class="right-menu-item hover-effect theme-switch-wrapper" @click="toggleTheme">
             <svg-icon v-if="settingsStore.isDark" icon-class="sunny" />
             <svg-icon v-if="!settingsStore.isDark" icon-class="moon" />
-          </div>
+          </button>
         </el-tooltip>
 
-        <el-tooltip content="布局大小" effect="dark" placement="bottom">
+        <el-tooltip content="控件大小" effect="dark" placement="bottom">
           <size-select id="size-select" class="right-menu-item hover-effect" />
         </el-tooltip>
       </template>
 
-      <el-dropdown @command="handleCommand" class="avatar-container right-menu-item hover-effect" trigger="hover">
+      <el-dropdown @command="handleCommand" class="avatar-container right-menu-item hover-effect" trigger="click">
         <div class="avatar-wrapper">
-          <img :src="userStore.avatar" class="user-avatar" />
-          <span class="user-nickname"> {{ userStore.nickName }} </span>
+          <img :src="userStore.avatar" class="user-avatar" alt="" />
+          <span class="user-nickname"> {{ userStore.nickName || userStore.name }} </span>
+          <el-icon><ArrowDown /></el-icon>
         </div>
         <template #dropdown>
           <el-dropdown-menu>
@@ -38,9 +38,9 @@
           </el-dropdown-menu>
         </template>
       </el-dropdown>
-      <div class="right-menu-item hover-effect setting" @click="setLayout" v-if="settingsStore.showSettings">
-        <svg-icon icon-class="more-up" />
-      </div>
+      <button type="button" aria-label="界面设置" title="界面设置" class="right-menu-item hover-effect setting" @click="setLayout" v-if="settingsStore.showSettings">
+        <el-icon><Setting /></el-icon>
+      </button>
     </div>
   </div>
 </template>
@@ -79,8 +79,8 @@ function handleCommand(command) {
 }
 
 function logout() {
-  ElMessageBox.confirm('确定注销并退出系统吗？', '提示', {
-    confirmButtonText: '确定',
+  ElMessageBox.confirm('退出后需要重新登录。', '退出登录？', {
+    confirmButtonText: '退出登录',
     cancelButtonText: '取消',
     type: 'warning'
   }).then(() => {
@@ -100,115 +100,52 @@ function toggleTheme() {
 }
 </script>
 
-<style lang='scss' scoped>
+<style lang="scss" scoped>
 .navbar {
-  height: 50px;
-  overflow: hidden;
-  position: relative;
-  background: var(--navbar-bg);
-  box-shadow: 0 1px 4px rgba(0, 21, 41, 0.08);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: var(--qx-navbar-height);
+  padding: 0 var(--qx-gutter) 0 calc(var(--qx-gutter) - 6px);
+  background: var(--qx-surface);
+  border-bottom: 1px solid var(--qx-border);
+  color: var(--qx-ink);
 
-  .hamburger-container {
-    line-height: 46px;
-    height: 100%;
-    float: left;
+  .breadcrumb-container, .topmenu-container { flex: 1; min-width: 0; }
+  .right-menu { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+  .right-menu-item, .hamburger-container {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    min-width: 34px;
+    height: 34px;
+    border: 0;
+    background: transparent;
+    color: var(--qx-muted);
+    border-radius: 8px;
+    font-size: 18px;
+  }
+  .hover-effect, .hamburger-container {
     cursor: pointer;
-    transition: background 0.3s;
-    -webkit-tap-highlight-color: transparent;
-
-    &:hover {
-      background: rgba(0, 0, 0, 0.025);
-    }
+    &:hover { background: var(--qx-soft); color: var(--qx-accent); }
   }
-
-  .breadcrumb-container {
-    float: left;
+  .avatar-container { padding: 0 6px; margin-left: 6px; }
+  .avatar-wrapper { display: flex; align-items: center; gap: 8px; }
+  .user-avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
+  .user-nickname {
+    max-width: 110px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 550;
+    font-size: 14px;
+    color: var(--qx-ink);
   }
-
-  .topmenu-container {
-    position: absolute;
-    left: 50px;
-  }
-
-  .errLog-container {
-    display: inline-block;
-    vertical-align: top;
-  }
-
-  .right-menu {
-    float: right;
-    height: 100%;
-    line-height: 50px;
-    display: flex;
-
-    &:focus {
-      outline: none;
-    }
-
-    .right-menu-item {
-      display: inline-block;
-      padding: 0 8px;
-      height: 100%;
-      font-size: 18px;
-      color: #5a5e66;
-      vertical-align: text-bottom;
-
-      &.hover-effect {
-        cursor: pointer;
-        transition: background 0.3s;
-
-        &:hover {
-          background: rgba(0, 0, 0, 0.025);
-        }
-      }
-
-      &.theme-switch-wrapper {
-        display: flex;
-        align-items: center;
-
-        svg {
-          transition: transform 0.3s;
-          
-          &:hover {
-            transform: scale(1.15);
-          }
-        }
-      }
-    }
-
-    .avatar-container {
-      margin-right: 0px;
-      padding-right: 0px;
-
-      .avatar-wrapper {
-        margin-top: 10px;
-        right: 5px;
-        position: relative;
-
-        .user-avatar {
-          cursor: pointer;
-          width: 30px;
-          height: 30px;
-          border-radius: 50%;
-        }
-
-        .user-nickname{
-          position: relative;
-          left: 5px;
-          bottom: 10px;
-          font-size: 14px;
-          font-weight: bold;
-        }
-
-        i {
-          cursor: pointer;
-          position: absolute;
-          right: -20px;
-          top: 25px;
-          font-size: 12px;
-        }
-      }
-    }
-  }
+  .avatar-wrapper .el-icon { font-size: 12px; }
+}
+@media (max-width: 750px) {
+  .navbar { gap: 4px; }
+  .navbar .avatar-container { margin: 0; padding: 0; }
+  .navbar .user-nickname, .navbar .avatar-wrapper .el-icon { display: none; }
 }
 </style>

@@ -20,16 +20,18 @@
   </section>
   <div v-else v-loading="loading">
     <div class="option-head">
-      <span>{{ levels.length ? '费用按等级和房型自动带入' : '请先启用护理等级' }}{{ tree.length ? '' : ' · 暂无可选空床' }}</span>
+      <span v-if="loading">正在加载护理等级和床位…</span>
+      <span v-else-if="!levels.length || !tree.length">{{ !levels.length ? '请先启用护理等级。' : '' }}{{ !tree.length ? '暂无可选空床。' : '' }}</span>
+      <span v-else>护理费和床位费根据护理等级和房型自动填写。</span>
       <el-button link type="primary" icon="Refresh" @click="emit('refresh')">刷新选项</el-button>
     </div>
     <div class="form-grid dual">
-      <el-form-item label="入住期限" prop="config.stay" :rules="required('入住期限')">
+      <el-form-item class="stay-dates" label="入住期限" prop="config.stay" :rules="required('入住期限')">
         <el-date-picker :model-value="config.stay"
           @update:model-value="setStay" type="datetimerange" value-format="YYYY-MM-DD HH:mm:ss" :default-time="bounds"
           start-placeholder="入住开始时间" end-placeholder="入住结束时间" range-separator="至" />
       </el-form-item>
-      <el-form-item label="费用期限" prop="config.period" :rules="required('费用期限')">
+      <el-form-item class="stay-dates" label="费用期限" prop="config.period" :rules="required('费用期限')">
         <el-date-picker :model-value="config.period"
           @update:model-value="set('period', $event)" type="datetimerange" value-format="YYYY-MM-DD HH:mm:ss" :default-time="bounds"
           start-placeholder="费用开始时间" end-placeholder="费用结束时间" range-separator="至" />
@@ -45,6 +47,7 @@
           @update:model-value="selectBed" :options="tree" placeholder="请选择楼层 / 房间 / 床位" clearable filterable />
       </el-form-item>
     </div>
+    <h3 class="section-title">费用明细</h3>
     <div class="form-grid">
       <el-form-item v-for="fee in fees" :key="fee.field" :label="fee.title + (fee.field === 'deposit' ? '（元）' : '（元/月）')"
         :prop="'config.amounts.' + fee.field" :rules="fee.locked ? [] : required(fee.title)">
@@ -85,5 +88,5 @@ function selectBed(values) {
 
 <style scoped>
 .option-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
-.fee { color: var(--el-color-primary); font-size: 17px; font-weight: 600; }
+.fee { color: var(--qx-accent); font-size: 17px; font-weight: 600; }
 </style>

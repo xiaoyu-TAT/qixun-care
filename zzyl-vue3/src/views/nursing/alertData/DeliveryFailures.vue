@@ -1,7 +1,7 @@
 <template>
   <el-dialog :model-value="true" title="补发报警提醒" width="min(620px, 96vw)" append-to-body
     @closed="$emit('closed')">
-    <p class="hint">以下提醒多次发送后仍未收到浏览器回执。重新排队后由下一轮调度补发，紧急情况请直接联系值班人员。</p>
+    <p class="hint">多次发送后仍未收到浏览器回执。申请补发后需等待下一轮发送。紧急情况请直接联系值班人员。</p>
     <section v-loading="loading" class="notices">
       <el-result v-if="failed" icon="warning" title="暂时无法获取提醒">
         <template #extra><el-button @click="load">重试</el-button></template>
@@ -14,7 +14,7 @@
           <small>{{ parseTime(row.nextRetryAt) }} 已重试 {{ row.attempts }} 次</small>
         </div>
         <el-button plain type="primary" :loading="busy === row.id" :disabled="!!busy || loading"
-          @click="retry(row)">重新排队</el-button>
+          @click="retry(row)">申请补发</el-button>
       </div>
     </section>
     <template #footer>
@@ -58,7 +58,7 @@ async function retry(row) {
   busy.value = row.id
   try {
     await retryNotice(row.id)
-    ElMessage.success('已加入补发队列，请稍后查看。')
+    ElMessage.success('已申请补发，请稍后查看。')
   } catch {
     // 请求层已提示失败原因，重新核对这条提醒是否仍可补发。
   } finally {
@@ -77,5 +77,5 @@ onMounted(load)
 .item > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
 .item strong { color: var(--el-text-color-primary); }
 .item small { flex-basis: 100%; line-height: 1.6; }
-.item small, .footer span { color: var(--el-text-color-secondary); font-size: 12px; }
+.item small, .footer span { color: var(--qx-muted); font-size: 12px; }
 </style>

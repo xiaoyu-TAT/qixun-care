@@ -1,8 +1,11 @@
 <template>
   <div class="app-container visits">
     <div class="filters">
-      <el-date-picker v-model="query.date" type="date" :clearable="false" value-format="YYYY-MM-DD"
-        aria-label="到访日期" @change="reload" />
+      <div class="visit-date">
+        到访日期
+        <el-date-picker v-model="query.date" type="date" :clearable="false" value-format="YYYY-MM-DD"
+          aria-label="到访日期" @change="reload" />
+      </div>
       <el-select v-model="query.type" clearable placeholder="全部类型" aria-label="到访类型" @change="search">
         <el-option v-for="(type, i) in types" :key="i" :label="type" :value="i" />
       </el-select>
@@ -11,20 +14,20 @@
         <el-option v-for="(state, i) in states" :key="i" :label="state" :value="i" />
       </el-select>
       <el-button icon="Refresh" @click="reload">刷新</el-button>
-      <el-button v-hasPermi="['nursing:reservation:edit']" type="primary" icon="Plus" @click="openSlot()">
+      <el-button v-hasPermi="['nursing:reservation:edit']" class="add-slot" type="primary" icon="Plus" @click="openSlot()">
         新增时段
       </el-button>
     </div>
 
     <el-tabs v-model="tab">
       <el-tab-pane label="预约名单" name="visits">
-        <p class="hint">每个时段为 30 分钟。访客抵达后，请在该时段内核对身份并确认到访。</p>
+        <p class="hint">每个时段 30 分钟。请在预约时段内核对访客身份并确认到访。</p>
         <el-table v-loading="loading" :data="rows" row-key="id">
           <template #empty>
             <ListEmpty :loading="loading" :failed="failed" description="该日期暂无符合条件的预约" @retry="refresh" />
           </template>
-          <el-table-column label="到访时间" width="110">
-            <template #default="{ row }">{{ row.time.slice(11, 16) }}</template>
+          <el-table-column label="预约时间" width="110">
+            <template #default="{ row }"><time>{{ row.time.slice(11, 16) }}</time></template>
           </el-table-column>
           <el-table-column label="类型" width="96">
             <template #default="{ row }">{{ types[row.type] }}</template>
@@ -51,23 +54,25 @@
           :total="total" @pagination="refresh" />
       </el-tab-pane>
       <el-tab-pane label="时段与余量" name="slots">
-        <p class="hint">仅开放的未来时段可预约。暂停后保留已有预约，名额不能调低至已约人数以下。</p>
+        <p class="hint">仅可预约已开放且尚未开始的时段。暂停后保留已有预约，名额不能少于已约人数。</p>
         <div v-loading="slotLoading">
           <div v-if="!visibleSlots.length" class="slot-empty">
             <ListEmpty :loading="slotLoading" :failed="slotFailed" description="该日期暂无匹配时段" @retry="loadSlots" />
           </div>
           <div v-else class="slot-grid">
-            <div v-for="slot in visibleSlots" :key="slot.time + slot.type" class="slot">
+            <div v-for="slot in visibleSlots" :key="slot.time + slot.type" class="slot" :class="{ paused: !slot.enabled }">
               <div class="slot-head">
-                <strong>{{ slot.time.slice(11, 16) }} · {{ types[slot.type] }}</strong>
+                <time>{{ slot.time.slice(11, 16) }}</time>
+                <span>{{ types[slot.type] }}</span>
                 <el-tag size="small" :type="slot.enabled ? 'success' : 'info'">{{ slot.enabled ? '开放' : '暂停' }}</el-tag>
               </div>
-              <p>已约 {{ slot.booked }} / {{ slot.capacity }} 人</p>
-              <el-progress :percentage="Math.round(100 * slot.booked / slot.capacity)" :show-text="false" />
-              <div class="slot-foot">
-                <span>{{ slot.enabled ? '剩余 ' + (slot.capacity - slot.booked) + ' 个名额' : '已停止预约' }}</span>
-                <el-button v-hasPermi="['nursing:reservation:edit']" link type="primary" @click="openSlot(slot)">调整</el-button>
+              <div class="slot-usage">
+                <span>已约 {{ slot.booked }} / {{ slot.capacity }} 人</span>
+                <strong v-if="slot.enabled">{{ slot.capacity === slot.booked ? '已约满' : '剩余 ' + (slot.capacity - slot.booked) + ' 人' }}</strong>
               </div>
+              <el-progress :percentage="Math.round(100 * slot.booked / slot.capacity)" :show-text="false" aria-label="预约占比" />
+              <el-button v-hasPermi="['nursing:reservation:edit']" class="edit-slot" link type="primary"
+                @click="openSlot(slot)">调整时段</el-button>
             </div>
           </div>
         </div>
@@ -86,8 +91,9 @@
         <el-form-item label="开始时间">
           <el-time-select v-model="form.start" start="08:00" step="00:30" end="18:00" :clearable="false" :disabled="editing" />
         </el-form-item>
-        <el-form-item label="名额">
+        <el-form-item label="预约名额">
           <el-input-number v-model="form.capacity" :min="Math.max(form.booked || 0, 1)" :max="999" :precision="0" />
+          <span v-if="editing" class="booked">已约 {{ form.booked }} 人</span>
         </el-form-item>
         <el-form-item label="开放预约">
           <el-switch v-model="form.enabled" :active-value="1" :inactive-value="0" />
@@ -193,16 +199,30 @@ onActivated(() => {
 </script>
 
 <style scoped>
-.filters, .slot-head, .slot-foot { display: flex; align-items: center; gap: 10px; }
-.filters { flex-wrap: wrap; margin-bottom: 10px; }
+.visits { color: var(--qx-ink); font-size: 14px; font-variant-numeric: tabular-nums; }
+.filters, .visit-date, .slot-head, .slot-usage { display: flex; align-items: center; gap: 10px; }
+.filters { flex-wrap: wrap; margin-bottom: 14px; }
 .filters .el-select { width: 130px; }
-.filters .el-button { margin: 0; }
-.hint, .slot-foot, .slot p { color: var(--el-text-color-secondary); font-size: 14px; line-height: 1.6; }
-.hint { margin: 2px 0 16px; }
-.slot-empty { display: grid; min-height: 120px; place-items: center; color: var(--el-text-color-secondary); }
-.slot-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
-.slot { padding: 18px; border: 1px solid var(--el-border-color-lighter); border-radius: 8px; }
-.slot-head, .slot-foot { justify-content: space-between; }
-.slot-foot { margin-top: 14px; }
-.slot strong { font-size: 16px; }
+.visit-date :deep(.el-input) { width: 160px; }
+.filters .add-slot { margin-left: auto; }
+.hint, .slot-usage, .booked { color: var(--qx-muted); font-size: 13px; line-height: 1.65; }
+.hint { margin: 0 0 16px; }
+time { font-weight: 600; color: var(--qx-ink); }
+.slot-empty { display: grid; min-height: 120px; place-items: center; }
+.slot-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 246px), 1fr)); }
+.slot { padding: 18px; border: 1px solid var(--qx-border); border-radius: 14px; }
+.slot-head time { font-size: 20px; }
+.slot-head .el-tag { margin-left: auto; }
+.slot-usage { justify-content: space-between; margin: 16px 0 8px; }
+.slot-usage strong { font-weight: 500; color: var(--qx-ink); }
+.paused { background: var(--qx-canvas); }
+.paused :deep(.el-progress-bar__inner) { background-color: var(--el-text-color-secondary); }
+.edit-slot { display: flex; margin: 14px 0 0 auto; }
+.booked { margin-left: 8px; }
+@media (max-width: 660px) {
+  .visit-date { width: 100%; }
+  .visit-date :deep(.el-input) { flex: 1; }
+  .filters .el-select { flex: 1 0 110px; }
+  .filters .add-slot { margin-left: 0; }
+}
 </style>

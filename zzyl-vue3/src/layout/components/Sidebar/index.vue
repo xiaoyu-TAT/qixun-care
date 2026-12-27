@@ -1,5 +1,5 @@
 <template>
-  <div :class="{ 'has-logo': showLogo }" class="sidebar-container">
+  <div class="sidebar-container" :class="[sideTheme, { 'has-logo': showLogo }]" role="navigation" aria-label="主菜单">
     <logo v-if="showLogo" :collapse="isCollapse" />
     <el-scrollbar wrap-class="scrollbar-wrapper">
       <el-menu
@@ -16,6 +16,7 @@
         <sidebar-item
           v-for="(route, index) in sidebarRouters"
           :key="route.path + index"
+          :class="{ 'system-section': route.path === '/system' }"
           :item="route"
           :base-path="route.path"
         />
@@ -68,37 +69,8 @@ const activeMenu = computed(() => {
 })
 </script>
 
-<style lang="scss" scoped>
+<style scoped>
 .sidebar-container {
-  background-color: v-bind(getMenuBackground);
-  
-  .scrollbar-wrapper {
-    background-color: v-bind(getMenuBackground);
-  }
-
-  .el-menu {
-    border: none;
-    height: 100%;
-    width: 100% !important;
-    
-    .el-menu-item, .el-sub-menu__title {
-      &:hover {
-        background-color: var(--menu-hover, rgba(0, 0, 0, 0.06)) !important;
-      }
-    }
-
-    .el-menu-item {
-      color: v-bind(getMenuTextColor);
-      
-      &.is-active {
-        color: var(--menu-active-text, #409eff);
-        background-color: var(--menu-hover, rgba(0, 0, 0, 0.06)) !important;
-      }
-    }
-
-    .el-sub-menu__title {
-      color: v-bind(getMenuTextColor);
-    }
-  }
+  background: v-bind(getMenuBackground);
 }
 </style>

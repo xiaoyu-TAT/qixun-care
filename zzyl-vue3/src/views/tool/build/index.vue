@@ -1,10 +1,14 @@
 <template>
-  <div class="container">
+  <div class="form-builder" :data-pane="pane">
+    <nav class="pane-tabs" aria-label="表单构建">
+      <button v-for="tab in panes" :key="tab.key" type="button" :aria-pressed="pane === tab.key"
+        @click="pane = tab.key">{{ tab.label }}</button>
+    </nav>
     <div class="left-board">
       <div class="logo-wrapper">
-        <div class="logo">
+        <h1 class="logo">
           <img :src="logo" alt=""> 栖巡表单构建
-        </div>
+        </h1>
       </div>
       <el-scrollbar class="left-scrollbar">
         <div class="components-list">
@@ -58,9 +62,9 @@
     </div>
     <div class="center-board">
       <div class="action-bar">
-        <el-button icon="Tickets" type="primary" text @click="loadAdmission">入住基本信息模板</el-button>
+        <el-button icon="Tickets" type="primary" text @click="loadAdmission">入住模板</el-button>
         <el-button icon="Download" type="primary" text @click="download">
-          导出vue文件
+          导出 Vue 文件
         </el-button>
         <el-button class="copy-btn-main" icon="DocumentCopy" type="primary" text @click="copy">
           复制代码
@@ -82,7 +86,7 @@
               </template>
             </draggable>
             <div v-show="!drawingList.length" class="empty-info">
-              从左侧拖入或点选组件进行表单设计
+              请选择要添加到表单的组件
             </div>
           </el-form>
         </el-row>
@@ -115,6 +119,12 @@ import RightPanel from './RightPanel'
 import CodeTypeDialog from './CodeTypeDialog'
 import { onMounted, watch } from 'vue'
 
+const panes = [
+  { key: 'components', label: '组件' },
+  { key: 'canvas', label: '画布' },
+  { key: 'properties', label: '属性' }
+]
+const pane = ref('canvas')
 const drawingList = ref(drawingDefalut)
 const { proxy } = getCurrentInstance()
 const dialogVisible = ref(false)
@@ -173,6 +183,7 @@ function addComponent(item) {
   const clone = cloneComponent(item)
   drawingList.value.push(clone)
   activeFormItem(clone)
+  pane.value = 'canvas'
 }
 
 function cloneComponent(origin) {
@@ -309,24 +320,26 @@ onMounted(() => {
   const clipboard = new ClipboardJS('#copyNode', {
     text: trigger => {
       const codeStr = generateCode()
-      ElNotification({ title: '成功', message: '代码已复制到剪切板，可粘贴。', type: 'success' })
+      ElNotification({ title: '成功', message: '代码已复制到剪贴板。', type: 'success' })
       return codeStr
     }
   })
   clipboard.on('error', e => {
-    proxy.$modal.msgError('代码复制失败')
+    proxy.$modal.msgError('复制失败，请检查浏览器的剪贴板权限。')
   })
 })
 </script>
 
 <style lang='scss'>
-$lighterBlue: #409EFF;
+$lighterBlue: var(--qx-accent);
 
-.container {
+.form-builder {
+  container: builder / inline-size;
+  .pane-tabs { display: none; }
   position: relative;
   width: 100%;
   background-color: var(--el-bg-color-overlay);
-  height: calc(100vh - 50px - 40px);
+  height: calc(100vh - var(--qx-header-height));
   overflow: hidden;
 
   .left-board {
@@ -334,7 +347,7 @@ $lighterBlue: #409EFF;
     position: absolute;
     left: 0;
     top: 0;
-    height: calc(100vh - 50px - 40px);
+    height: calc(100vh - var(--qx-header-height));
 
     .logo-wrapper {
       position: relative;
@@ -343,11 +356,12 @@ $lighterBlue: #409EFF;
       box-sizing: border-box;
 
       .logo {
+        margin: 0;
         position: absolute;
         left: 12px;
         top: 6px;
         line-height: 30px;
-        color: var(--el-color-primary);
+        color: var(--qx-accent);
         font-weight: 600;
         font-size: 17px;
         white-space: nowrap;
@@ -371,6 +385,7 @@ $lighterBlue: #409EFF;
     }
 
     .left-scrollbar {
+      height: calc(100% - 42px);
       .el-scrollbar__wrap {
         box-sizing: border-box;
         overflow-x: hidden !important;
@@ -417,11 +432,11 @@ $lighterBlue: #409EFF;
                 }
 
                 &:hover {
-                  border: 1px dashed #787be8;
-                  color: #787be8;
+                  border: 1px dashed var(--qx-accent);
+                  color: var(--qx-accent);
 
                   .svg-icon {
-                    color: #787be8;
+                    color: var(--qx-accent);
                   }
                 }
               }
@@ -435,7 +450,7 @@ $lighterBlue: #409EFF;
   }
 
   .center-board {
-    height: calc(100vh - 50px - 40px);
+    height: calc(100vh - var(--qx-header-height));
     width: auto;
     margin: 0 350px 0 260px;
     box-sizing: border-box;
@@ -445,7 +460,6 @@ $lighterBlue: #409EFF;
       height: 42px;
       padding: 0 15px;
       box-sizing: border-box;
-      ;
       border: 1px solid var(--el-border-color-extra-light);
       border-top: none;
       border-left: none;
@@ -459,7 +473,7 @@ $lighterBlue: #409EFF;
     }
 
     .center-scrollbar {
-      height: calc(100vh - 50px - 40px - 42px);
+      height: calc(100vh - var(--qx-header-height) - 42px);
       overflow: hidden;
       border-left: 1px solid var(--el-border-color-extra-light);
       border-right: 1px solid var(--el-border-color-extra-light);
@@ -475,7 +489,7 @@ $lighterBlue: #409EFF;
 
         &>.el-form {
           // 69 = 12+15+42
-          height: calc(100vh - 50px - 40px - 69px);
+          height: calc(100vh - var(--qx-header-height) - 69px);
           flex: 1;
 
           .drawing-board {
@@ -661,6 +675,51 @@ $lighterBlue: #409EFF;
         }
       }
     }
+  }
+}
+
+// 三栏放不下时只切换面板的可见性，保留画布、选中项和未填完的属性。
+@container builder (max-width: 1120px) {
+  .form-builder {
+    .pane-tabs {
+      display: flex;
+      height: 44px;
+      justify-content: center;
+      gap: 10px;
+      background: var(--qx-soft);
+      padding: 6px;
+      button {
+        padding: 0 20px;
+        border: none;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--qx-muted);
+        cursor: pointer;
+      }
+      [aria-pressed="true"] { background: var(--qx-surface); color: var(--qx-accent); font-weight: 600; }
+    }
+    > .left-board, > .center-board, > .right-board {
+      width: 100%;
+      position: relative;
+      margin: 0;
+      height: calc(100% - 44px);
+    }
+    &:not([data-pane="components"]) .left-board,
+    &:not([data-pane="canvas"]) .center-board,
+    &:not([data-pane="properties"]) .right-board { display: none; }
+    .center-board {
+      display: flex;
+      flex-direction: column;
+      .action-bar {
+        height: auto;
+        justify-content: flex-start;
+        flex-wrap: wrap;
+        padding: 6px;
+        .el-button { margin: 0; padding: 6px 8px; }
+      }
+      .center-scrollbar { flex: 1; min-height: 0; }
+    }
+    .right-board .field-box { height: calc(100vh - var(--qx-header-height) - 88px); }
   }
 }
 </style>

@@ -1,20 +1,24 @@
 <template>
   <div class="header-search">
-    <svg-icon class-name="search-icon" icon-class="search" @click.stop="click" />
+    <button type="button" class="open-search" aria-label="搜索菜单" @click.stop="click">
+      <el-icon :size="17"><Search /></el-icon><span>搜索菜单</span>
+    </button>
     <el-dialog
       v-model="show"
-      width="600"
+      width="min(560px, 92vw)"
+      title="搜索菜单"
+      @opened="headerSearchSelectRef?.focus()"
       @close="close"
-      :show-close="false"
       append-to-body
     >
       <el-input
         v-model="search"
         ref="headerSearchSelectRef"
         size="large"
+        aria-label="菜单名称或路径"
         @input="querySearch"
         prefix-icon="Search"
-        placeholder="菜单搜索，支持标题、URL模糊查询"
+        placeholder="输入菜单名称或路径"
         clearable
         @keyup.enter="selectActiveResult"
         @keydown.up.prevent="navigateResult('up')"
@@ -22,22 +26,16 @@
       >
       </el-input>
 
-      <div class="result-wrap">
+      <div ref="results" class="result-wrap">
         <el-scrollbar>
-          <div class="search-item" tabindex="1" v-for="(item, index) in options" :key="item.path" :style="activeStyle(index)" @mouseenter="activeIndex = index" @mouseleave="activeIndex = -1">
-            <div class="left">
-              <svg-icon class="menu-icon" :icon-class="item.icon" />
-            </div>
-            <div class="search-info" @click="change(item)">
-              <div class="menu-title">
-                {{ item.title.join(" / ") }}
-              </div>
-              <div class="menu-path">
-                {{ item.path }}
-              </div>
-            </div>
-            <svg-icon icon-class="enter" v-show="index === activeIndex"/>
-          </div>
+          <p v-if="!options.length" class="no-match">未找到菜单，请换个关键词。</p>
+          <button v-for="(item, index) in options" :key="item.path" type="button"
+            class="search-item" :class="{ current: index === activeIndex }"
+            @mouseenter="activeIndex = index" @mouseleave="activeIndex = -1" @click="change(item)">
+            <svg-icon :icon-class="item.icon || 'menu'" />
+            <span>{{ item.title.join(' / ') }}</span>
+            <el-icon v-show="index === activeIndex"><Right /></el-icon>
+          </button>
         </el-scrollbar>
       </div>
     </el-dialog>
@@ -48,24 +46,22 @@
 import Fuse from 'fuse.js'
 import { getNormalPath } from '@/utils/ruoyi'
 import { isHttp } from '@/utils/validate'
-import useSettingsStore from '@/store/modules/settings'
 import usePermissionStore from '@/store/modules/permission'
 
 const search = ref('')
 const options = ref([])
+const results = ref(null)
 const searchPool = ref([])
 const activeIndex = ref(-1)
 const show = ref(false)
 const fuse = ref(undefined)
 const headerSearchSelectRef = ref(null)
 const router = useRouter()
-const theme = computed(() => useSettingsStore().theme)
 const routes = computed(() => usePermissionStore().defaultRoutes)
 
 function click() {
   show.value = !show.value
   if (show.value) {
-    headerSearchSelectRef.value && headerSearchSelectRef.value.focus()
     options.value = searchPool.value
   }
 }
@@ -165,14 +161,6 @@ function querySearch(query) {
   }
 }
 
-function activeStyle(index) {
-  if (index !== activeIndex.value) return {}
-  return {
-    "background-color": theme.value,
-    "color": "#fff"
-  }
-}
-
 function navigateResult(direction) {
   if (direction === "up") {
     activeIndex.value = activeIndex.value <= 0 ? options.value.length - 1 : activeIndex.value - 1
@@ -180,6 +168,10 @@ function navigateResult(direction) {
     activeIndex.value = activeIndex.value >= options.value.length - 1 ? 0 : activeIndex.value + 1
   }
 }
+
+watch(activeIndex, index => {
+  if (index >= 0) nextTick(() => results.value?.querySelector('.current')?.scrollIntoView({ block: 'nearest' }))
+})
 
 function selectActiveResult() {
   if (options.value.length > 0 && activeIndex.value >= 0) {
@@ -196,57 +188,42 @@ watch(searchPool, (list) => {
 })
 </script>
 
-<style lang='scss' scoped>
-.header-search {
-  .search-icon {
-    cursor: pointer;
-    font-size: 18px;
-    vertical-align: middle;
-  }
+<style scoped>
+.open-search, .search-item {
+  display: flex;
+  align-items: center;
+  color: var(--qx-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  border: 0;
+  border-radius: 8px;
 }
-
-.result-wrap {	
-  height: 280px;
-  margin: 6px 0;
-
-  .search-item {
-    display: flex;
-    height: 48px;
-    align-items: center;
-    padding-right: 10px;
-
-    .left {
-      width: 60px;
-      text-align: center;
-
-      .menu-icon {
-        width: 18px;
-        height: 18px;
-      }
-    }
-
-    .search-info {
-      padding-left: 5px;
-      margin-top: 10px;
-      width: 100%;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-start;
-      flex: 1;
-
-      .menu-title,
-      .menu-path {
-        height: 20px;
-      }
-      .menu-path {
-        color: #ccc;
-        font-size: 10px;
-      }
-    }
-  }
-
-  .search-item:hover {
-    cursor: pointer;
-  }
+.open-search {
+  gap: 8px;
+  padding: 0 14px;
+  background: var(--qx-soft);
+  height: 34px;
+  margin-right: 8px;
+}
+.open-search:hover, .search-item.current, .search-item:focus-visible {
+  color: var(--qx-accent);
+  background: var(--qx-tint);
+}
+.search-item {
+  width: 100%;
+  background: none;
+  gap: 12px;
+  min-height: 44px;
+  text-align: left;
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+}
+.search-item span { flex: 1; }
+.result-wrap { height: min(320px, 54vh); margin-top: 12px; }
+.no-match { color: var(--qx-muted); text-align: center; margin: 44px 0; }
+@media (max-width: 1120px) {
+  .open-search { background: transparent; margin: 0; padding: 8px; }
+  .open-search span { display: none; }
 }
 </style>

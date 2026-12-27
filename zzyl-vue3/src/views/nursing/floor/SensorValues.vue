@@ -64,14 +64,14 @@ function formatReportTime(value) {
 </script>
 
 <style scoped>
-.sensor { margin: 8px; padding: 10px; border-radius: 6px; }
+.sensor { margin: 8px; padding: 10px; border-radius: 10px; }
 .sensor.alerting { background: var(--el-color-danger-light-9); }
 .sensor.alerting strong { color: var(--el-color-danger); }
 .sensor header { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14px; }
 .sensor header strong { font-weight: 500; overflow-wrap: anywhere; }
-.sensor header > span:last-child { color: var(--el-text-color-secondary); margin-left: auto; font-size: 12px; }
+.sensor header > span:last-child { color: var(--qx-muted); margin-left: auto; font-size: 12px; }
 dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 124px), 1fr)); gap: 10px; margin: 12px 0 0; }
-dl div { background: var(--el-fill-color-lighter); padding: 12px; border-radius: 8px; }
+dl div { background: var(--qx-canvas); padding: 12px; border-radius: 10px; }
 dt { color: var(--el-text-color-regular); font-size: 13px; }
 dd { margin: 6px 0 0; color: var(--el-text-color-primary); font-size: 18px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 dd small { display: block; margin-top: 4px; color: var(--el-text-color-regular); font-size: 12px; font-weight: 400; }

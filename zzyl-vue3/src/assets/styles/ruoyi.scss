@@ -61,7 +61,7 @@
 }
 
 .el-form .el-form-item__label {
-  font-weight: 700;
+  font-weight: 500;
 }
 .el-dialog:not(.is-fullscreen) {
   margin-top: 6vh !important;
@@ -78,9 +78,9 @@
   .el-table__header-wrapper, .el-table__fixed-header-wrapper {
     th {
       word-break: break-word;
-      background-color: #f8f8f9 !important;
-      color: #515a6e;
-      height: 40px !important;
+      background-color: var(--el-table-header-bg-color);
+      color: var(--el-table-header-text-color);
+      height: 44px;
       font-size: 13px;
     }
   }
@@ -94,8 +94,8 @@
 /** 表单布局 **/
 .form-header {
   font-size:15px;
-  color:#6379bb;
-  border-bottom:1px solid #ddd;
+  color: var(--qx-accent);
+  border-bottom: 1px solid var(--qx-border);
   margin:8px 10px 25px 10px;
   padding-bottom:5px
 }
@@ -151,7 +151,7 @@
 /** 表格更多操作下拉样式 */
 .el-table .el-dropdown-link {
   cursor: pointer;
-  color: #409EFF;
+  color: var(--qx-accent);
   margin-left: 10px;
 }
 
@@ -177,8 +177,8 @@
 }
 
 .list-group-item {
-  border-bottom: 1px solid #e7eaec;
-  border-top: 1px solid #e7eaec;
+  border-bottom: 1px solid var(--qx-border);
+  border-top: 1px solid var(--qx-border);
   margin-bottom: -1px;
   padding: 11px 0px;
   font-size: 13px;
@@ -189,7 +189,8 @@
 }
 
 .el-card__header {
-  padding: 14px 15px 7px !important;
+  padding: 16px 18px;
+  font-weight: 600;
   min-height: 40px;
 }
 

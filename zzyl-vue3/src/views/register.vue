@@ -7,7 +7,7 @@
           type="text"
           size="large"
           auto-complete="off"
-          placeholder="请输入账号"
+          placeholder="2 至 20 个字符"
         >
           <template #prefix><svg-icon icon-class="user" class="el-input__icon input-icon" /></template>
         </el-input>
@@ -16,9 +16,10 @@
         <el-input
           v-model="registerForm.password"
           type="password"
+          show-password
           size="large"
           auto-complete="off"
-          placeholder="请输入密码"
+          placeholder="5 至 20 个字符"
           @keyup.enter="handleRegister"
         >
           <template #prefix><svg-icon icon-class="password" class="el-input__icon input-icon" /></template>
@@ -28,9 +29,9 @@
         <el-input
           v-model="registerForm.confirmPassword"
           type="password"
+          show-password
           size="large"
           auto-complete="off"
-          placeholder="请再次输入密码"
           @keyup.enter="handleRegister"
         >
           <template #prefix><svg-icon icon-class="password" class="el-input__icon input-icon" /></template>
@@ -41,19 +42,19 @@
           size="large"
           v-model="registerForm.code"
           auto-complete="off"
-          placeholder="请输入验证码"
           @keyup.enter="handleRegister"
         >
           <template #prefix><svg-icon icon-class="validCode" class="el-input__icon input-icon" /></template>
         </el-input>
-        <button type="button" class="login-code" aria-label="刷新验证码" title="点击刷新验证码" @click="getCode">
-          <img :src="codeUrl" alt="验证码" />
+        <button type="button" class="login-code" aria-label="刷新验证码" title="刷新验证码" @click="getCode">
+          <img v-if="codeUrl" :src="codeUrl" alt="验证码" />
+          <span v-else>刷新验证码</span>
         </button>
       </el-form-item>
       <el-button :loading="loading" type="primary" size="large" @click.prevent="handleRegister">
-        {{ loading ? '注册中…' : '注册' }}
+        注册
       </el-button>
-      <router-link class="link-type" to="/login">使用已有账户登录</router-link>
+      <router-link class="link-type" to="/login">返回登录</router-link>
     </el-form>
   </AuthLayout>
 </template>
@@ -76,7 +77,7 @@ const registerForm = ref({
 
 const equalToPassword = (rule, value, callback) => {
   if (registerForm.value.password !== value) {
-    callback(new Error("两次输入的密码不一致"))
+    callback(new Error("两次密码不一致，请重新输入"))
   } else {
     callback()
   }
@@ -84,16 +85,16 @@ const equalToPassword = (rule, value, callback) => {
 
 const registerRules = {
   username: [
-    { required: true, trigger: "blur", message: "请输入您的账号" },
-    { min: 2, max: 20, message: "用户账号长度必须介于 2 和 20 之间", trigger: "blur" }
+    { required: true, trigger: "blur", message: "请输入账号" },
+    { min: 2, max: 20, message: "账号需填写 2 至 20 个字符", trigger: "blur" }
   ],
   password: [
-    { required: true, trigger: "blur", message: "请输入您的密码" },
-    { min: 5, max: 20, message: "用户密码长度必须介于 5 和 20 之间", trigger: "blur" },
-    { pattern: /^[^<>"'|\\]+$/, message: "不能包含非法字符：< > \" ' \\\ |", trigger: "blur" }
+    { required: true, trigger: "blur", message: "请输入密码" },
+    { min: 5, max: 20, message: "密码需填写 5 至 20 个字符", trigger: "blur" },
+    { pattern: /^[^<>"'|\\]+$/, message: "请移除尖括号、引号、反斜杠和竖线", trigger: "blur" }
   ],
   confirmPassword: [
-    { required: true, trigger: "blur", message: "请再次输入您的密码" },
+    { required: true, trigger: "blur", message: "请再次输入密码" },
     { required: true, validator: equalToPassword, trigger: "blur" }
   ],
   code: [{ required: true, trigger: "change", message: "请输入验证码" }]
@@ -107,10 +108,9 @@ function handleRegister() {
   proxy.$refs.registerRef.validate(valid => {
     if (valid) {
       loading.value = true
-      register(registerForm.value).then(res => {
-        const username = registerForm.value.username
-        ElMessageBox.alert("<font color='red'>恭喜你，您的账号 " + username + " 注册成功！</font>", "系统提示", {
-          dangerouslyUseHTMLString: true,
+      register(registerForm.value).then(() => {
+        ElMessageBox.alert("登录账号为 " + registerForm.value.username, "注册成功", {
+          confirmButtonText: "去登录",
           type: "success",
         }).then(() => {
           router.push("/login")

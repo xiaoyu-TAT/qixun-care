@@ -1,29 +1,12 @@
 <template>
-  <el-drawer v-model="showSettings" :withHeader="false" direction="rtl" size="300px">
-    <div class="setting-drawer-title">
-      <h3 class="drawer-title">主题风格设置</h3>
-    </div>
-    <div class="setting-drawer-block-checbox">
-      <div class="setting-drawer-block-checbox-item" @click="handleTheme('theme-dark')">
-        <img src="@/assets/images/dark.svg" alt="dark" />
-        <div v-if="sideTheme === 'theme-dark'" class="setting-drawer-block-checbox-selectIcon" style="display: block;">
-          <i aria-label="图标: check" class="anticon anticon-check">
-            <svg viewBox="64 64 896 896" data-icon="check" width="1em" height="1em" :fill="theme" aria-hidden="true" focusable="false" class>
-              <path d="M912 190h-69.9c-9.8 0-19.1 4.5-25.1 12.2L404.7 724.5 207 474a32 32 0 0 0-25.1-12.2H112c-6.7 0-10.4 7.7-6.3 12.9l273.9 347c12.8 16.2 37.4 16.2 50.3 0l488.4-618.9c4.1-5.1.4-12.8-6.3-12.8z" />
-            </svg>
-          </i>
-        </div>
-      </div>
-      <div class="setting-drawer-block-checbox-item" @click="handleTheme('theme-light')">
-        <img src="@/assets/images/light.svg" alt="light" />
-        <div v-if="sideTheme === 'theme-light'" class="setting-drawer-block-checbox-selectIcon" style="display: block;">
-          <i aria-label="图标: check" class="anticon anticon-check">
-            <svg viewBox="64 64 896 896" data-icon="check" width="1em" height="1em" :fill="theme" aria-hidden="true" focusable="false" class>
-              <path d="M912 190h-69.9c-9.8 0-19.1 4.5-25.1 12.2L404.7 724.5 207 474a32 32 0 0 0-25.1-12.2H112c-6.7 0-10.4 7.7-6.3 12.9l273.9 347c12.8 16.2 37.4 16.2 50.3 0l488.4-618.9c4.1-5.1.4-12.8-6.3-12.8z" />
-            </svg>
-          </i>
-        </div>
-      </div>
+  <el-drawer v-model="showSettings" title="界面设置" direction="rtl" size="min(340px, 100vw)">
+    <h3 class="drawer-title">侧栏外观</h3>
+    <div class="theme-options">
+      <button v-for="item in themes" :key="item.key" type="button" :aria-pressed="sideTheme === item.key"
+        @click="handleTheme(item.key)">
+        <img :src="item.image" alt="" width="54" />
+        {{ item.label }}
+      </button>
     </div>
     <div class="drawer-item">
       <span>主题颜色</span>
@@ -33,57 +16,63 @@
     </div>
     <el-divider />
 
-    <h3 class="drawer-title">系统布局配置</h3>
+    <h3 class="drawer-title">界面布局</h3>
 
     <div class="drawer-item">
-      <span>开启 TopNav</span>
+      <span>使用顶部导航</span>
       <span class="comp-style">
-        <el-switch v-model="settingsStore.topNav" @change="topNavChange" class="drawer-switch" />
+        <el-switch aria-label="使用顶部导航" v-model="settingsStore.topNav" @change="topNavChange" class="drawer-switch" />
       </span>
     </div>
 
     <div class="drawer-item">
-      <span>开启 Tags-Views</span>
+      <span>显示页面标签栏</span>
       <span class="comp-style">
-        <el-switch v-model="settingsStore.tagsView" class="drawer-switch" />
+        <el-switch aria-label="显示页面标签栏" v-model="settingsStore.tagsView" class="drawer-switch" />
       </span>
     </div>
 
     <div class="drawer-item">
-      <span>固定 Header</span>
+      <span>固定顶部栏</span>
       <span class="comp-style">
-        <el-switch v-model="settingsStore.fixedHeader" class="drawer-switch" />
+        <el-switch aria-label="固定顶部栏" v-model="settingsStore.fixedHeader" class="drawer-switch" />
       </span>
     </div>
 
     <div class="drawer-item">
-      <span>显示 Logo</span>
+      <span>显示平台标识</span>
       <span class="comp-style">
-        <el-switch v-model="settingsStore.sidebarLogo" class="drawer-switch" />
+        <el-switch aria-label="显示平台标识" v-model="settingsStore.sidebarLogo" class="drawer-switch" />
       </span>
     </div>
 
     <div class="drawer-item">
-      <span>动态标题</span>
+      <span>浏览器标题显示页面名称</span>
       <span class="comp-style">
-        <el-switch v-model="settingsStore.dynamicTitle" @change="dynamicTitleChange" class="drawer-switch" />
+        <el-switch aria-label="浏览器标题显示页面名称" v-model="settingsStore.dynamicTitle" @change="dynamicTitleChange" class="drawer-switch" />
       </span>
     </div>
 
     <el-divider />
 
-    <el-button type="primary" plain icon="DocumentAdd" @click="saveSetting">保存配置</el-button>
-    <el-button plain icon="Refresh" @click="resetSetting">重置配置</el-button>
+    <el-button type="primary" @click="saveSetting">保存设置</el-button>
+    <el-button @click="resetSetting">恢复默认</el-button>
   </el-drawer>
 
 </template>
 
 <script setup>
 import useAppStore from '@/store/modules/app'
+import dark from '@/assets/images/dark.svg'
+import light from '@/assets/images/light.svg'
 import useSettingsStore from '@/store/modules/settings'
 import usePermissionStore from '@/store/modules/permission'
 import { handleThemeStyle } from '@/utils/theme'
 
+const themes = [
+  { key: 'theme-light', label: '浅色', image: light },
+  { key: 'theme-dark', label: '深色', image: dark }
+]
 const { proxy } = getCurrentInstance()
 const appStore = useAppStore()
 const settingsStore = useSettingsStore()
@@ -118,7 +107,7 @@ function handleTheme(val) {
 }
 
 function saveSetting() {
-  proxy.$modal.loading("正在保存到本地，请稍候...")
+  proxy.$modal.loading("正在保存设置…")
   let layoutSetting = {
     "topNav": storeSettings.value.topNav,
     "tagsView": storeSettings.value.tagsView,
@@ -129,11 +118,12 @@ function saveSetting() {
     "theme": storeSettings.value.theme
   }
   localStorage.setItem("layout-setting", JSON.stringify(layoutSetting))
-  setTimeout(proxy.$modal.closeLoading(), 1000)
+  proxy.$modal.closeLoading()
+  proxy.$modal.msgSuccess("已在此浏览器保存设置")
 }
 
 function resetSetting() {
-  proxy.$modal.loading("正在清除设置缓存并刷新，请稍候...")
+  proxy.$modal.loading("正在恢复默认设置…")
   localStorage.removeItem("layout-setting")
   setTimeout("window.location.reload()", 1000)
 }
@@ -147,59 +137,22 @@ defineExpose({
 })
 </script>
 
-<style lang='scss' scoped>
-.setting-drawer-title {
-  margin-bottom: 12px;
-  color: var(--el-text-color-primary, rgba(0, 0, 0, 0.85));
-  line-height: 22px;
-  font-weight: bold;
-
-  .drawer-title {
-    font-size: 14px;
-  }
-}
-
-.setting-drawer-block-checbox {
+<style scoped>
+.drawer-title { margin: 0 0 12px; font-size: 16px; font-weight: 600; }
+.theme-options { display: flex; gap: 12px; margin-bottom: 14px; }
+.theme-options button {
+  flex: 1;
   display: flex;
-  justify-content: flex-start;
+  gap: 12px;
   align-items: center;
-  margin-top: 10px;
-  margin-bottom: 20px;
-
-  .setting-drawer-block-checbox-item {
-    position: relative;
-    margin-right: 16px;
-    border-radius: 2px;
-    cursor: pointer;
-
-    img {
-      width: 48px;
-      height: 48px;
-    }
-
-    .setting-drawer-block-checbox-selectIcon {
-      position: absolute;
-      top: 0;
-      right: 0;
-      width: 100%;
-      height: 100%;
-      padding-top: 15px;
-      padding-left: 24px;
-      color: #1890ff;
-      font-weight: 700;
-      font-size: 14px;
-    }
-  }
+  justify-content: center;
+  border-radius: 10px;
+  border: 1px solid var(--qx-border);
+  color: var(--qx-ink);
+  background: var(--qx-surface);
+  padding: 12px 8px;
+  cursor: pointer;
 }
-
-.drawer-item {
-  color: var(--el-text-color-regular, rgba(0, 0, 0, 0.65));
-  padding: 12px 0;
-  font-size: 14px;
-
-  .comp-style {
-    float: right;
-    margin: -3px 8px 0px 0px;
-  }
-}
+.theme-options [aria-pressed="true"] { border-color: var(--qx-accent); background: var(--qx-tint); }
+.drawer-item { display: flex; justify-content: space-between; align-items: center; font-size: 14px; padding: 6px 0; }
 </style>

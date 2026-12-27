@@ -21,14 +21,17 @@
     </el-form>
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button v-hasPermi="['nursing:device:add']" type="primary" plain icon="Plus" @click="edit()">注册设备</el-button>
+        <el-button v-hasPermi="['nursing:device:add']" type="primary" icon="Plus" @click="edit()">注册设备</el-button>
       </el-col>
       <el-col :span="1.5">
-        <el-button v-hasPermi="['nursing:device:sync']" type="success" plain icon="Refresh" :loading="syncing" @click="sync">同步产品</el-button>
+        <el-button v-hasPermi="['nursing:device:sync']" icon="Refresh" :loading="syncing" @click="sync">同步产品</el-button>
       </el-col>
       <right-toolbar v-model:showSearch="showSearch" @queryTable="reload" />
     </el-row>
-    <el-table v-loading="loading" :data="rows" row-key="id" empty-text="没有符合条件的设备">
+    <el-table v-loading="loading" :data="rows" row-key="id">
+      <template #empty>
+        <ListEmpty :loading="loading" :failed="failed" description="暂无符合条件的设备" @retry="refresh" />
+      </template>
       <el-table-column type="index" label="序号" align="center" width="55" :index="i => (query.pageNum - 1) * query.pageSize + i + 1" />
       <el-table-column label="设备名称" prop="deviceName" min-width="146" show-overflow-tooltip />
       <el-table-column label="设备标识码" prop="nodeId" min-width="132" show-overflow-tooltip />
@@ -36,7 +39,7 @@
       <el-table-column label="设备类型" align="center" width="94">
         <template #default="{ row }"><dict-tag :options="iot_location_type" :value="row.locationType" /></template>
       </el-table-column>
-      <el-table-column label="接入位置 / 老人" prop="remark" min-width="128" show-overflow-tooltip>
+      <el-table-column label="接入位置 / 长者" prop="remark" min-width="128" show-overflow-tooltip>
         <template #default="{ row }">{{ row.remark.replaceAll(',', ' / ') }}</template>
       </el-table-column>
       <el-table-column label="添加时间" width="164">
@@ -64,12 +67,13 @@
 import { getCurrentInstance, onDeactivated, ref } from 'vue'
 import { listDevices, listProducts, syncProducts, removeDevice, openDoor } from '@/api/nursing/device'
 import { useMonitorList } from '../iot/useMonitorList'
+import ListEmpty from '../ListEmpty.vue'
 import DeviceEditor from './DeviceEditor.vue'
 import DeviceDetail from './DeviceDetail.vue'
 
 const { proxy } = getCurrentInstance()
 const { iot_location_type } = proxy.useDict('iot_location_type')
-const { query, rows, total, loading, refresh, search, reset, afterRemove } = useMonitorList(listDevices, {
+const { query, rows, total, loading, failed, refresh, search, reset, afterRemove } = useMonitorList(listDevices, {
   deviceName: '', productKey: undefined, locationType: undefined
 })
 const showSearch = ref(true)

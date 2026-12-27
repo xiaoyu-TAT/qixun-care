@@ -1,6 +1,6 @@
 <template>
   <section v-loading="loading" class="duty">
-    <el-alert v-if="failed" title="暂时无法查询值班详情，请重试。" type="error" :closable="false">
+    <el-alert v-if="failed" title="暂时无法查询值班详情。" type="error" :closable="false">
       <el-button type="primary" link @click="load">重新查询</el-button>
     </el-alert>
     <template v-if="duty">
@@ -59,7 +59,7 @@ const props = defineProps({ record: { type: Object, required: true } })
 const emit = defineEmits(['changed'])
 const labels = {
   CREATED: '产生报警', CLAIMED: '首次接单', OFFER: '发起交班', WITHDRAW: '撤回交班',
-  ACCEPT: '确认接班', REASSIGN: '主管转派', FOLLOW: '处理超时提醒已入队', RESOLVED: '完成处理'
+  ACCEPT: '确认接班', REASSIGN: '主管转派', FOLLOW: '已安排发送处理超时提醒', RESOLVED: '完成处理'
 }
 const messages = { offer: '已发起交班，等待对方确认', withdraw: '已撤回交班', accept: '已确认接班', reassign: '已转派报警' }
 const duty = ref()
@@ -113,8 +113,8 @@ onBeforeUnmount(() => { active = false })
 </script>
 
 <style scoped>
-.duty { min-height: 60px; margin-top: 16px; }
+.duty { min-height: 60px; margin-top: 16px; overflow-wrap: anywhere; line-height: 1.6; }
 .duty h4 { margin: 20px 0 12px; }
 .duty .el-timeline { padding-left: 6px; margin-bottom: 0; max-height: 260px; overflow: auto; }
-.reason { color: var(--el-text-color-secondary); white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 6px; }
+.reason { color: var(--qx-muted); white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 6px; }
 </style>

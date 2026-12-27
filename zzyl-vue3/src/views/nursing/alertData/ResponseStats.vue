@@ -62,7 +62,7 @@ const metrics = computed(() => {
   const s = summarize(rows.value)
   return [
     { label: '平均首次响应', value: duration(s.responseSeconds, s.responseCount), detail: s.responseCount + ' 条已接单' },
-    { label: '接单后平均处理', value: duration(s.handlingSeconds, s.handlingCount), detail: s.handlingCount + ' 条有耗时' },
+    { label: '平均处理用时', value: duration(s.handlingSeconds, s.handlingCount), detail: s.handlingCount + ' 条有计时记录' },
     { label: '平均办结', value: duration(s.completionSeconds, s.completedCount), detail: s.completedCount + ' 条已办结' },
     { label: '接单超时率', value: timeoutRate(s), detail: s.overdueCount + ' 条超时，共 ' + s.timedCount + ' 条可判定' }
   ]
@@ -90,10 +90,10 @@ onBeforeUnmount(() => { version++ })
 <style scoped>
 .range { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .report { min-height: 140px; }
-.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.metrics div { background: var(--el-fill-color-light); padding: 14px; border-radius: 6px; }
-.metrics dd { margin: 8px 0; font-size: 19px; font-weight: 600; color: var(--el-text-color-primary); }
-.metrics small, .report p { color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.6; }
+.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--qx-canvas); border-radius: 12px; }
+.metrics div { padding: 14px; overflow-wrap: anywhere; }
+.metrics dd { margin: 8px 0; font-size: 19px; font-weight: 600; color: var(--qx-ink); font-variant-numeric: tabular-nums; }
+.metrics small, .report p { color: var(--qx-muted); font-size: 12px; line-height: 1.6; }
 .volume { display: flex; align-items: center; gap: 6px; }
 .volume span { flex-shrink: 0; }
 .volume i { height: 6px; border-radius: 3px; background: var(--el-color-primary-light-5); }

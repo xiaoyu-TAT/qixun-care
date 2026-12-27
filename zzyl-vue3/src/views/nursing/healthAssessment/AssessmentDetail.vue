@@ -94,8 +94,8 @@ defineExpose({ open })
 <style scoped>
 .report { max-height: 70vh; overflow-y: auto; padding-right: 12px; line-height: 1.65; overflow-wrap: anywhere; }
 .overview, .meta, header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; }
-.overview { justify-content: space-between; background: var(--el-color-primary-light-9); border-radius: 6px; padding: 16px; }
-.score strong { font-size: 32px; color: var(--el-color-primary); }
+.overview { justify-content: space-between; background: var(--qx-tint); border-radius: 12px; padding: 16px; }
+.score strong { font-size: 32px; font-variant-numeric: tabular-nums; color: var(--qx-accent); }
 .el-tag { margin-left: 10px; }
 .meta { margin: 12px 0; font-size: 13px; }
 h3 { border-left: 3px solid var(--el-color-primary); padding-left: 10px; margin: 20px 0 10px; color: var(--el-text-color-primary); }
@@ -103,6 +103,6 @@ h3 { border-left: 3px solid var(--el-color-primary); padding-left: 10px; margin:
 .metric { display: grid; grid-template-columns: 6em 1fr 5em; align-items: center; line-height: 2; }
 .metric span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
 article { padding: 14px 0; border-bottom: 1px solid var(--el-border-color-lighter); }
-header b { color: var(--el-color-primary); }
+header b { color: var(--qx-accent); }
 p { margin: 6px 0; white-space: pre-wrap; }
 </style>

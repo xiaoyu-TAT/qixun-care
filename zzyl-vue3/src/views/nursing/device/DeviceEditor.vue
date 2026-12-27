@@ -42,9 +42,9 @@
           <el-radio v-for="(label, i) in ['楼层', '房间', '床位']" :key="label" :value="i">{{ label }}</el-radio>
         </el-radio-group>
       </el-form-item>
-      <el-form-item :label="form.locationType ? '接入位置' : '在住老人'" prop="bindingLocation">
+      <el-form-item :label="form.locationType ? '接入位置' : '在住长者'" prop="bindingLocation">
         <el-select v-model="form.bindingLocation" :loading="loading" clearable filterable placeholder="请选择"
-          :no-data-text="form.locationType ? '暂无可选位置，请先维护房间和床位' : '暂无在住老人，请先办理入住'">
+          :no-data-text="form.locationType ? '暂无可选位置，请先维护房间和床位' : '暂无在住长者，请先办理入住'">
           <el-option v-for="item in locations" :key="item.id" :label="item.label.replaceAll(',', ' / ')" :value="item.id" />
         </el-select>
       </el-form-item>
@@ -83,7 +83,7 @@ const rules = {
   productKey: required('请选择所属产品'),
   nodeId: [required('请填写设备标识码'), { pattern: /^[a-zA-Z0-9_-]+$/, message: '请使用字母、数字、短横线或下划线' }],
   locationType: required('请选择设备类型'),
-  bindingLocation: required('请选择老人或接入位置')
+  bindingLocation: required('请选择长者或接入位置')
 }
 
 function changeType(type) {

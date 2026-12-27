@@ -2,10 +2,10 @@
   <div :class="classObj" class="app-wrapper" :style="{ '--current-color': theme }">
     <div v-if="device === 'mobile' && sidebar.opened" class="drawer-bg" @click="handleClickOutside"/>
     <sidebar v-if="!sidebar.hide" class="sidebar-container" />
-    <div :class="{ hasTagsView: needTagsView, sidebarHide: sidebar.hide }" class="main-container">
+    <div :class="{ hasTagsView: showTags, sidebarHide: sidebar.hide }" class="main-container">
       <div :class="{ 'fixed-header': fixedHeader }">
         <navbar @setLayout="setLayout" />
-        <tags-view v-if="needTagsView" />
+        <tags-view v-if="needTagsView" v-show="showTags" />
       </div>
       <app-main />
       <settings ref="settingRef" />
@@ -19,15 +19,18 @@ import Sidebar from './components/Sidebar/index.vue'
 import { AppMain, Navbar, Settings, TagsView } from './components'
 import { useAlertSocket } from '@/composables/useAlertSocket'
 import useAppStore from '@/store/modules/app'
+import useTagsViewStore from '@/store/modules/tagsView'
 import useSettingsStore from '@/store/modules/settings'
 
 useAlertSocket()
 const settingsStore = useSettingsStore()
 const theme = computed(() => settingsStore.theme)
-const sideTheme = computed(() => settingsStore.sideTheme)
 const sidebar = computed(() => useAppStore().sidebar)
 const device = computed(() => useAppStore().device)
 const needTagsView = computed(() => settingsStore.tagsView)
+// 保持标签栏挂载以记录访问页面，仅有固定首页时不重复显示。
+const tags = useTagsViewStore()
+const showTags = computed(() => needTagsView.value && (tags.visitedViews.length > 1 || !tags.visitedViews[0]?.meta?.affix))
 const fixedHeader = computed(() => settingsStore.fixedHeader)
 
 const classObj = computed(() => ({
@@ -37,10 +40,11 @@ const classObj = computed(() => ({
   mobile: device.value === 'mobile'
 }))
 
-const { width, height } = useWindowSize()
+const route = useRoute()
+const { width } = useWindowSize()
 const WIDTH = 992 // refer to Bootstrap's responsive design
 
-watch(() => device.value, () => {
+watch([device, () => route.fullPath], () => {
   if (device.value === 'mobile' && sidebar.value.opened) {
     useAppStore().closeSideBar({ withoutAnimation: false })
   }
@@ -74,6 +78,7 @@ function setLayout() {
   position: relative;
   height: 100%;
   width: 100%;
+  background: var(--qx-canvas);
 
   &.mobile.openSidebar {
     position: fixed;

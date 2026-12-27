@@ -1,11 +1,13 @@
 <template>
-   <div class="app-container">
+   <div class="app-container profile-page qx-workspace"
+      aria-label="个人中心">
+      <h1>个人中心</h1>
       <el-row :gutter="20">
-         <el-col :span="6" :xs="24">
+         <el-col :xs="24" :sm="10" :lg="8" :xl="6">
             <el-card class="box-card">
                <template v-slot:header>
                  <div class="clearfix">
-                   <span>个人信息</span>
+                   <span>账号信息</span>
                  </div>
                </template>
                <div>
@@ -14,7 +16,7 @@
                   </div>
                   <ul class="list-group list-group-striped">
                      <li class="list-group-item">
-                        <svg-icon icon-class="user" />用户名称
+                        <svg-icon icon-class="user" />登录账号
                         <div class="pull-right">{{ state.user.userName }}</div>
                      </li>
                      <li class="list-group-item">
@@ -27,7 +29,7 @@
                      </li>
                      <li class="list-group-item">
                         <svg-icon icon-class="tree" />所属部门
-                        <div class="pull-right" v-if="state.user.dept">{{ state.user.dept.deptName }} / {{ state.postGroup }}</div>
+                        <div class="pull-right" v-if="state.user.dept">{{ [state.user.dept.deptName, state.postGroup].filter(Boolean).join(' / ') }}</div>
                      </li>
                      <li class="list-group-item">
                         <svg-icon icon-class="peoples" />所属角色
@@ -41,13 +43,8 @@
                </div>
             </el-card>
          </el-col>
-         <el-col :span="18" :xs="24">
+         <el-col :xs="24" :sm="14" :lg="16" :xl="18">
             <el-card>
-               <template v-slot:header>
-                 <div class="clearfix">
-                   <span>基本资料</span>
-                 </div>
-               </template>
                <el-tabs v-model="activeTab">
                   <el-tab-pane label="基本资料" name="userinfo">
                      <userInfo :user="state.user" />
@@ -71,8 +68,8 @@ import { getUserProfile } from "@/api/system/user"
 const activeTab = ref("userinfo")
 const state = reactive({
   user: {},
-  roleGroup: {},
-  postGroup: {}
+  roleGroup: '',
+  postGroup: ''
 })
 
 function getUser() {
@@ -85,3 +82,10 @@ function getUser() {
 
 getUser()
 </script>
+
+<style scoped>
+h1 { margin: 0 0 16px; }
+.profile-page .el-row { row-gap: 16px; }
+.list-group-item { display: flex; align-items: baseline; gap: 8px; }
+.pull-right { min-width: 0; flex: 1; text-align: right; overflow-wrap: anywhere; color: var(--qx-muted); }
+</style>

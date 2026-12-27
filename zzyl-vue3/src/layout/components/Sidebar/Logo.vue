@@ -6,7 +6,7 @@
       </router-link>
       <router-link v-else key="expand" class="sidebar-logo-link" to="/">
         <img :src="logo" alt="" class="sidebar-logo" />
-        <h1 class="sidebar-title">{{ title }}</h1>
+        <span class="sidebar-title">{{ title }}</span>
       </router-link>
     </transition>
   </div>
@@ -45,55 +45,23 @@ const getLogoTextColor = computed(() => {
 })
 </script>
 
-<style lang="scss" scoped>
-@import '@/assets/styles/variables.module.scss';
-
-.sidebarLogoFade-enter-active {
-  transition: opacity 1.5s;
-}
-
-.sidebarLogoFade-enter,
-.sidebarLogoFade-leave-to {
-  opacity: 0;
-}
-
+<style scoped>
 .sidebar-logo-container {
-  position: relative;
-  width: 100%;
-  height: 50px;
-  line-height: 50px;
-  box-shadow: inset 0 -1px rgba(120, 160, 155, .2);
+  height: var(--qx-navbar-height);
   background: v-bind(getLogoBackground);
-  text-align: center;
   overflow: hidden;
-
-  & .sidebar-logo-link {
-    height: 100%;
-    width: 100%;
-
-    & .sidebar-logo {
-      width: 32px;
-      height: 32px;
-      vertical-align: middle;
-      margin-right: 9px;
-    }
-
-    & .sidebar-title {
-      display: inline-block;
-      margin: 0;
-      color: v-bind(getLogoTextColor);
-      font-weight: 600;
-      line-height: 50px;
-      font-size: 16px;
-      font-family: Avenir, Helvetica Neue, Arial, Helvetica, sans-serif;
-      vertical-align: middle;
-    }
-  }
-
-  &.collapse {
-    .sidebar-logo {
-      margin-right: 0px;
-    }
-  }
 }
+.sidebar-logo-link {
+  display: flex;
+  height: 100%;
+  white-space: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: v-bind(getLogoTextColor);
+}
+.sidebar-logo { width: 34px; height: 34px; }
+.sidebar-title { font-size: 16px; font-weight: 650; letter-spacing: .02em; }
+.sidebarLogoFade-enter-active { transition: opacity .18s ease; }
+.sidebarLogoFade-enter-from { opacity: 0; }
 </style>
