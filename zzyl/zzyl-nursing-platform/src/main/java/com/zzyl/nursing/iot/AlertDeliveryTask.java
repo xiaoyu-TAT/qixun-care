@@ -17,6 +17,8 @@ public class AlertDeliveryTask
     private final AlertSocket socket;
     private final AlertResponseService response;
 
+    private final AlertDutyService duty;
+
     public void dispatch()
     {
         LocalDateTime now = LocalDateTime.now(IotTime.ZONE);
@@ -31,6 +33,18 @@ public class AlertDeliveryTask
             {
                 JobMetrics.itemFailed();
                 log.warn("S 报警升级中断，编号={}，异常类型={}", id, e.getClass().getSimpleName());
+            }
+        }
+        for (Long id : duty.due(now))
+        {
+            try
+            {
+                duty.follow(id, now);
+            }
+            catch (RuntimeException e)
+            {
+                JobMetrics.itemFailed();
+                log.warn("S 报警处理超时跟进中断，编号={}，异常类型={}", id, e.getClass().getSimpleName());
             }
         }
         for (AlertNotice candidate : mapper.due(now))

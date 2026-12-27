@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zzyl.nursing.iot.mapper.AlertDutyMapper">
+    <select id="read" resultType="com.zzyl.nursing.iot.AlertDuty">
+        select a.id, a.type, a.status, a.duty_version as version,
+            coalesce(a.owner_id, a.claimed_by) as ownerId, a.handover_to as handoverTo,
+            case when coalesce(a.owner_id, a.claimed_by) = #{user} then 1 else 0 end as ownedByMe,
+            case when a.handover_to = #{user} then 1 else 0 end as awaitingMe
+        <if test="!lock">, o.nick_name as ownerName, h.nick_name as handoverName</if>
+        from alert_data a
+        <if test="!lock">
+            left join sys_user o on o.user_id = coalesce(a.owner_id, a.claimed_by)
+            left join sys_user h on h.user_id = a.handover_to
+        </if>
+        where a.id = #{id} and exists (
+            select 1 from alert_recipient where alert_id = a.id and user_id = #{user}
+        )
+        <if test="lock">for update</if>
+    </select>
+    <!-- 候选人必须在原收件范围，账号可用，有效角色合计有查看和处理权限。 -->
+    <select id="eligible" resultType="com.zzyl.nursing.iot.AlertDuty$Candidate">
+        select u.user_id as id, u.nick_name as name
+        from alert_recipient p join sys_user u on u.user_id = p.user_id
+        where p.alert_id = #{id} and <include refid="com.zzyl.nursing.iot.mapper.AlertMapper.activeHandler"/>
+        order by u.user_id
+        <if test="lock">for update</if>
+    </select>
+    <update id="change">
+        update alert_data set owner_id = #{owner}, handover_to = #{target}, duty_version = duty_version + 1
+        where id = #{duty.id} and status = 2 and duty_version = #{duty.version}
+    </update>
+    <insert id="append">
+        insert into alert_duty_event(alert_id, action_type, actor_id, from_id, to_id, reason)
+        values(#{id}, #{action}, #{actor}, #{from}, #{to}, #{reason})
+    </insert>
+    <!-- 直接读取原有时间戳，旧记录缺少的环节不推断。相同秒内按操作顺序排列。 -->
+    <select id="timeline" resultType="com.zzyl.nursing.iot.AlertDuty$Event">
+        select e.action_type as action, e.event_time as `time`, coalesce(e.actor_name, u.nick_name) as actor,
+               f.nick_name as previousOwner, t.nick_name as target, e.reason
+        from (
+            select 'CREATED' as action_type, create_time as event_time, null as actor_id, null as actor_name,
+                   null as from_id, null as to_id, null as reason, 0 as seq, 0 as step_id
+            from alert_data where id = #{id}
+            union all
+            select 'CLAIMED', claimed_at, claimed_by, null, null, null, null, 1, 0
+            from alert_data where id = #{id} and claimed_at is not null
+            union all
+            select action_type, event_time, actor_id, null, from_id, to_id, reason, 2, id
+            from alert_duty_event where alert_id = #{id}
+            union all
+            select 'RESOLVED', processing_time, processor_id, processor_name, null, null, null, 3, 0
+            from alert_data where id = #{id} and status = 1 and processing_time is not null
+        ) e
+        left join sys_user u on u.user_id = e.actor_id
+        left join sys_user f on f.user_id = e.from_id
+        left join sys_user t on t.user_id = e.to_id
+        order by e.event_time, e.seq, e.step_id
+    </select>
+
+    <update id="start">
+        update alert_data set follow_due_at = timestampadd(minute, #{minutes}, claimed_at)
+        where id = #{id} and status = 2 and follow_due_at is null
+    </update>
+    <sql id="needsFollow">
+        a.status = 2 and a.followed_at is null and a.follow_due_at &lt;= #{now}
+        and exists (select 1 from alert_recipient r join sys_user u on u.user_id = r.user_id
+            where r.alert_id = a.id and <include refid="com.zzyl.nursing.iot.mapper.AlertMapper.activeHandler"/>
+            and (u.user_id = 1 or u.user_id = coalesce(a.owner_id,a.claimed_by)))
+    </sql>
+    <select id="due" resultType="long">
+        select a.id from alert_data a where <include refid="needsFollow"/>
+        order by a.follow_due_at, a.id limit 100
+    </select>
+    <select id="lockDue" resultType="com.zzyl.nursing.iot.AlertDuty">
+        select a.id, a.type, coalesce(a.owner_id,a.claimed_by) as ownerId, a.duty_version as version
+        from alert_data a where a.id = #{id} and <include refid="needsFollow"/> for update
+    </select>
+    <update id="markFollowed">
+        update alert_data set followed_at = #{now} where id = #{id} and status = 2
+        and followed_at is null and follow_due_at &lt;= #{now}
+    </update>
+    <update id="cancelTransfer">
+        update alert_delivery set status = 2 where alert_id = #{id} and status in (0,3)
+        and (notify_type = 6
+            <if test="previousOwner != null">
+                or (user_id = #{previousOwner} and (notify_type = 7 or (notify_type = 5 and user_id != 1)))
+            </if>
+        )
+    </update>
+    <insert id="enqueue">
+        insert into alert_delivery(alert_id,user_id,notify_type,duty_version,next_retry_at)
+        values(#{id},#{user},#{kind},#{version},timestampadd(minute, 1, current_timestamp))
+    </insert>
+</mapper>

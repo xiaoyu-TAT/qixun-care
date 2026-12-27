@@ -165,6 +165,14 @@
         select x.id, <include refid="snapshot"/>, x.alert_rule_id as alertRuleId, x.alert_rule_name as alertRuleName,
                x.function_name as functionName, x.alert_reason as alertReason, x.type, x.status,
                x.claimed_at as claimedAt, case when x.claimed_by = #{user} then 1 else 0 end as claimedByMe,
+               case when coalesce(x.owner_id,x.claimed_by) = #{user} then 1 else 0 end as ownedByMe,
+               case when x.handover_to = #{user} then 1 else 0 end as awaitingMe,
+               case when x.handover_to is not null then 1 else 0 end as handoverPending,
+               x.duty_version as dutyVersion, x.follow_due_at as followDueAt,
+               case when x.status = 2 and x.follow_due_at &lt;= current_timestamp then 1 else 0 end as overdue,
+               case when x.status in (1,2) and x.claimed_at &lt;= (case when x.status = 1 then x.processing_time else current_timestamp end)
+                    then timestampdiff(second, x.claimed_at, case when x.status = 1 then x.processing_time else current_timestamp end)
+               end as handlingSeconds,
                x.processing_result as processingResult, x.processor_id as processorId,
                x.processor_name as processorName, x.processing_time as processingTime, x.create_time as createTime
         from alert_data x join alert_recipient a on a.alert_id = x.id where a.user_id = #{user}
@@ -172,6 +180,30 @@
     <select id="list" resultType="com.zzyl.nursing.iot.AlertRecord">
         <include refid="inbox"/>
         <if test="query.id != null">and x.id = #{query.id}</if>
+        <if test="query.mine == true">and x.status = 2 and coalesce(x.owner_id,x.claimed_by) = #{user}</if>
+        <if test="query.awaitingMe == true">and x.status = 2 and x.handover_to = #{user}</if>
+        <if test="query.overdue == true">and x.status = 2 and x.follow_due_at &lt;= current_timestamp</if>
+        <if test="query.seriesOf != null">
+            <!-- 仅按本人可见记录计算相邻间隔，不能让未收到的报警连接两段异常。 -->
+            and x.id in (
+                select id from (
+                    select id, segment, max(case when id = #{query.seriesOf} then segment end) over () as anchor_segment
+                    from (
+                        select id, sum(case when alarm_time &gt; timestampadd(minute, 30, previous_time) then 1 else 0 end)
+                            over (order by alarm_time, id) as segment
+                        from (
+                            select b.id, b.alarm_time, lag(b.alarm_time) over (order by b.alarm_time, b.id) as previous_time
+                            from alert_data anchor
+                            join alert_data b on b.device_id = anchor.device_id and b.binding_version = anchor.binding_version
+                                and b.elder_id = anchor.elder_id
+                                and coalesce(b.report_check_in_id,0) = coalesce(anchor.report_check_in_id,0)
+                            join alert_recipient visible on visible.alert_id = b.id and visible.user_id = #{user}
+                            where anchor.id = #{query.seriesOf}
+                        ) adjacent
+                    ) segments
+                ) grouped where segment = anchor_segment
+            )
+        </if>
         <if test="query.deviceName != null and query.deviceName != ''">and x.device_name like concat('%', #{query.deviceName}, '%')</if>
         <if test="query.status != null">and x.status = #{query.status}</if>
         <if test="query.type != null">and x.type = #{query.type}</if>
@@ -182,16 +214,30 @@
     <select id="find" resultType="com.zzyl.nursing.iot.AlertRecord">
         <include refid="inbox"/> and x.id = #{id}
     </select>
+    <!-- 旧登录信息可能尚未过期，操作时复核当前账号和角色权限。 -->
+    <sql id="activeHandler">
+        u.status = '0' and u.del_flag = '0'
+          and (u.user_id = 1 or 2 = (
+            select count(distinct m.perms) from sys_user_role ur
+            join sys_role r on r.role_id = ur.role_id and r.status = '0' and r.del_flag = '0'
+            join sys_role_menu rm on rm.role_id = r.role_id
+            join sys_menu m on m.menu_id = rm.menu_id and m.status = '0'
+            where ur.user_id = u.user_id and m.perms in ('nursing:alertData:list','nursing:alertData:handle')
+          ))
+    </sql>
+    <select id="canHandle" resultType="boolean">
+        select exists(select 1 from sys_user u where u.user_id = #{user} and <include refid="activeHandler"/>)
+    </select>
     <sql id="receivedByUser">
         exists (select 1 from alert_recipient where alert_id = #{id} and user_id = #{user})
     </sql>
     <update id="claim">
-        update alert_data set status = 2, claimed_by = #{user}, claimed_at = now()
+        update alert_data set status = 2, claimed_by = #{user}, claimed_at = now(), owner_id = #{user}
         where id = #{id} and status = 0 and <include refid="receivedByUser"/>
     </update>
     <update id="resolve">
         update alert_data set status = 1, processor_id = #{user}, processor_name = #{name},
-            processing_result = #{result}, processing_time = now()
-        where id = #{id} and status = 2 and claimed_by = #{user} and <include refid="receivedByUser"/>
+            processing_result = #{result}, processing_time = now(), handover_to = null, duty_version = duty_version + 1
+        where id = #{id} and status = 2 and coalesce(owner_id,claimed_by) = #{user} and <include refid="receivedByUser"/>
     </update>
 </mapper>

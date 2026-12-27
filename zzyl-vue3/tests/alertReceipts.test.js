@@ -52,3 +52,23 @@ test('接到并发通知时只补查一次，退出页面后不再发送回执',
   assert.deepEqual(shown, [one, two])
   assert.equal(receipts.length, 2)
 })
+
+test('20 条报警和交班提醒逐条展示并回执，列表刷新合并不影响收件', async () => {
+  const shown = [], confirmed = []
+  const items = Array.from({ length: 20 }, (_, i) => ({ id: i + 1, alertId: i + 100, notifyType: [1, 4, 5, 6, 7][i % 5] }))
+  let release
+  let requests = 0
+  const flush = createReceipts({
+    pending: () => ++requests === 1 ? new Promise(resolve => { release = resolve }) : { data: items.slice(1) },
+    acknowledge: async ids => confirmed.push(...ids),
+    display: notices => shown.push(...notices),
+    active: () => true
+  })
+  const first = flush()
+  for (let i = 0; i < 20; i++) flush()
+  release({ data: items.slice(0, 1) })
+  await first
+  assert.equal(requests, 2)
+  assert.deepEqual(shown, items)
+  assert.deepEqual(confirmed, items.map(item => item.id))
+})

@@ -243,3 +243,180 @@ test('旧处理回包不能关闭、解锁或刷新正在提交的新报警，�
   assert.equal(page.form.processingResult, '新草稿')
   assert.deepEqual(reads, ['43', '42', '42'])
 })
+
+test('首次失败保持错误，重试成功才允许显示空列表，同条件失败保留上次成功时间和记录', async t => {
+  let result
+  const { page } = inbox(t, undefined, { load: () => result ?? Promise.reject(new Error('内部异常')) })
+  await setImmediate()
+  assert.equal(page.loadFailed, true)
+  assert.equal(page.lastSuccess, null)
+  assert.equal(page.loading, false)
+  result = { rows: [], total: 0 }
+  await page.refresh()
+  assert.equal(page.loadFailed, false)
+  assert.ok(page.lastSuccess)
+  result = { rows: [{ id: 42 }], total: 1 }
+  await page.refresh()
+  const stamp = page.lastSuccess
+  result = undefined
+  await page.refresh()
+  assert.equal(page.loadFailed, true)
+  assert.equal(page.lastSuccess, stamp)
+  assert.deepEqual(page.rows, [{ id: 42 }])
+  assert.equal(page.total, 1)
+  page.query.status = 2
+  const pending = page.search()
+  assert.deepEqual(page.rows, [])
+  assert.equal(page.total, 0)
+  assert.equal(page.lastSuccess, null)
+  await pending
+  assert.equal(page.loadFailed, true)
+})
+
+test('同条件在途 20 条刷新只补查一次，返回的每条报警都保留', async t => {
+  const pending = []
+  const { page, reads } = inbox(t, '43', { load: () => new Promise(resolve => pending.push(resolve)) })
+  for (let i = 0; i < 20; i++) window.dispatchEvent(new Event('zzyl:alert-change'))
+  assert.deepEqual(reads, ['43'])
+  pending.shift()({ rows: [], total: 0 })
+  await setImmediate()
+  assert.deepEqual(reads, ['43', '43'])
+  const rows = Array.from({ length: 20 }, (_, id) => ({ id }))
+  pending.shift()({ rows, total: rows.length })
+  await setImmediate()
+  assert.deepEqual(page.rows, rows)
+  assert.equal(page.loading, false)
+  assert.equal(reads.length, 2)
+})
+
+test('换条件立即请求，过期失败和补查不能覆盖新结果，翻页及日期改变清除旧记录', async t => {
+  const pending = []
+  const { page, reads, notify } = inbox(t, '43', { load: () => new Promise((resolve, reject) => pending.push({ resolve, reject })) })
+  window.dispatchEvent(new Event('zzyl:alert-change'))
+  await notify(42)
+  assert.deepEqual(reads, ['43', '42'])
+  pending[1].resolve({ rows: [{ id: 42 }], total: 1 })
+  await setImmediate()
+  pending[0].reject()
+  await setImmediate()
+  assert.deepEqual(page.rows, [{ id: 42 }])
+  assert.equal(page.loadFailed, false)
+  assert.equal(reads.length, 2)
+  page.query.pageNum++
+  page.refresh()
+  assert.deepEqual(page.rows, [])
+  pending[2].resolve({ rows: [{ id: 42 }], total: 1 })
+  await setImmediate()
+  page.range = ['2026-09-01 00:00:00', '2026-09-02 00:00:00']
+  page.refresh()
+  assert.equal(page.lastSuccess, null)
+  assert.deepEqual(page.rows, [])
+  pending[3].resolve({ rows: [], total: 0 })
+})
+
+test('交班后只允许当前负责人完成，首次接单人仍可看时间线', async t => {
+  const { page, writes } = inbox(t)
+  page.show({ id: 43, status: 2, claimedByMe: true, ownedByMe: false }, true)
+  assert.equal(page.selected, null)
+  page.show({ id: 43, status: 2, claimedByMe: false, ownedByMe: true }, true)
+  assert.equal(page.handling, true)
+  page.editor = { validate: async () => true }
+  page.form.processingResult = '接班后已核实'
+  await page.submit()
+  assert.deepEqual(writes, [['/alert-data/handleAlertData/43', { processingResult: '接班后已核实' }]])
+})
+
+test('我的处理中、待接班和同设备分组可切换，通知定位不带入旧条件', async t => {
+  const { page, notify } = inbox(t)
+  page.query.deviceName = '测试设备'
+  page.query.status = 1
+  page.filterDuty('mine')
+  assert.equal(page.query.mine, true)
+  assert.equal(page.query.status, 2)
+  page.filterDuty('awaitingMe')
+  assert.equal(page.query.mine, undefined)
+  assert.equal(page.query.awaitingMe, true)
+  page.series(43)
+  assert.equal(page.query.seriesOf, 43)
+  assert.equal(page.query.awaitingMe, undefined)
+  assert.equal(page.query.status, undefined)
+  assert.equal(page.query.deviceName, '')
+  await notify(44)
+  assert.equal(page.query.id, '44')
+  assert.equal(page.query.seriesOf, undefined)
+})
+
+const { default: DutyPanel } = await vite.ssrLoadModule('/src/views/nursing/alertData/DutyPanel.vue')
+
+async function panel(t, record, state, write) {
+  const writes = [], changes = []
+  globalThis.window = new EventTarget()
+  window.request = async config => {
+    if (config.method !== 'put') return { data: state }
+    writes.push([config.url, config.data])
+    return write?.()
+  }
+  const app = createApp({ ...DutyPanel, render: () => null }, {
+    record, onChanged: (...args) => changes.push(args)
+  })
+  app.provide(ssrContextKey, {})
+  const page = app.mount({}).$.setupState
+  let active = true
+  function close() {
+    if (active) app.unmount()
+    active = false
+  }
+  t.after(() => {
+    close()
+    delete globalThis.window
+  })
+  await setImmediate()
+  return { page, writes, changes, close }
+}
+
+test('交接草稿在失败后保留，重复点击只发送一次，关闭后的响应不触发成功操作', async t => {
+  let complete
+  const record = { id: 43, status: 2, dutyVersion: 4 }
+  const state = { version: 4, status: 2, ownerValid: true, ownedByMe: true }
+  const { page, writes, changes, close } = await panel(t, record, state, () => {
+    if (writes.length === 1) return Promise.reject()
+    return new Promise(resolve => { complete = resolve })
+  })
+  assert.equal(page.transfer, 'offer')
+  page.targetId = 8
+  page.reason = '   '
+  await page.submit('offer')
+  assert.deepEqual(writes, [])
+  page.reason = '合成巡检交接'
+  await page.submit('offer')
+  assert.equal(page.saving, false)
+  assert.equal(page.reason, '合成巡检交接')
+  assert.deepEqual(writes, [['/alert-data/duty/43/offer', { version: 4, targetId: 8, reason: '合成巡检交接' }]])
+  const saving = page.submit('offer')
+  await page.submit('offer')
+  assert.equal(writes.length, 2)
+  close()
+  complete()
+  await saving
+  assert.deepEqual(changes, [])
+})
+
+test('同一报警撤回后又发起交班，旧列表不能确认新版交班', async t => {
+  const { page, writes } = await panel(t, { id: 43, status: 2, dutyVersion: 1 },
+    { status: 2, version: 3, awaitingMe: true })
+  assert.equal(page.stale, true)
+  await page.submit('accept')
+  assert.deepEqual(writes, [])
+})
+
+test('负责人失效后转派请求带原因、接班人和版本，成功事件绑定当前实例', async t => {
+  const record = { id: 43, status: 2, dutyVersion: 1 }
+  const { page, writes, changes } = await panel(t, record, { version: 1, status: 2, ownerValid: false })
+  assert.equal(page.transfer, 'reassign')
+  page.targetId = 8
+  page.reason = '原负责人已停用'
+  await page.submit(page.transfer)
+  assert.deepEqual(writes, [['/alert-data/duty/43/reassign', { version: 1, targetId: 8, reason: '原负责人已停用' }]])
+  assert.equal(changes[0][0], record)
+  assert.equal(changes[0][1], '已转派报警')
+})

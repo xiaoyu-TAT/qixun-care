@@ -9,7 +9,7 @@
       <el-empty v-else-if="!loading && !rows.length" description="暂无需要补发的提醒" />
       <div v-for="row in rows" :key="row.id" class="item">
         <div>
-          <strong>{{ row.notifyType === 4 ? '超时升级' : row.type === 0 ? '老人异常' : '设备异常' }}</strong>
+          <strong>{{ kinds[row.notifyType] || (row.type === 0 ? '老人异常' : '设备异常') }}</strong>
           <span>报警 #{{ row.alertId }} · {{ row.receiver }}</span>
           <small>{{ parseTime(row.nextRetryAt) }} 已重试 {{ row.attempts }} 次</small>
         </div>
@@ -33,6 +33,7 @@ import { failedNotices, retryNotice } from '@/api/nursing/alert'
 import { parseTime } from '@/utils/ruoyi'
 
 defineEmits(['closed'])
+const kinds = { 4: '接单超时', 5: '处理超时', 6: '交班申请', 7: '转派提醒' }
 const rows = ref([])
 const loading = ref(false)
 const failed = ref(false)

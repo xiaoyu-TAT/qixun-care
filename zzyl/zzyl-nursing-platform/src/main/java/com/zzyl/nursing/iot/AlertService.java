@@ -131,6 +131,8 @@ public class AlertService
         AlertRecord record = alerts.find(id, user);
         if (record == null) throw new ServiceException("你没有处理这条报警的权限，请返回自己的报警列表。", 403);
         if (record.getStatus() == 1) throw new ServiceException("报警已完成，请刷新列表查看结果。");
+        if (!alerts.canHandle(user))
+            throw new ServiceException("你的处理权限已失效，请联系主管核对账号或转派报警。", 403);
         return record;
     }
 
@@ -149,7 +151,7 @@ public class AlertService
     {
         AlertRecord record = received(id, user);
         if (record.getStatus() == 0) throw new ServiceException("请先确认接单，再填写处理结果。");
-        if (!Boolean.TRUE.equals(record.getClaimedByMe()))
+        if (!Boolean.TRUE.equals(record.getOwnedByMe()))
             throw new ServiceException("该报警已由其他员工接单，请返回列表查看进度。", 403);
         if (alerts.resolve(id, user, name, result.trim()) != 1)
             throw new ServiceException("报警状态已变化，请刷新列表查看。");

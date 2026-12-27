@@ -19,6 +19,13 @@ public class AlertRecord extends DeviceData
     private Long elderId;
     private LocalDateTime claimedAt;
     private Boolean claimedByMe;
+    private Boolean ownedByMe;
+    private Boolean awaitingMe;
+    private Boolean handoverPending;
+    private Long dutyVersion;
+    private Long handlingSeconds;
+    private LocalDateTime followDueAt;
+    private Boolean overdue;
     private Long processorId;
     private String processorName;
     private LocalDateTime processingTime;
