@@ -65,6 +65,10 @@ public class StayLifecycleService
         if (number.equals(stay.getContractNumber())) number = numbers.next(change.getChangedAt());
         change.setNewContractNumber(number);
         change.setNewContractUntil(form.getEndDate());
+        // 排期可能尚未清理旧任务，锁定后到办理时也可能刚好跨过截止秒。
+        if ("EXPIRED".equals(stay.getStayState()) || change.getChangedAt().isAfter(stay.getEndDate())
+            || change.getChangedAt().isAfter(stay.getStayUntil()))
+            change.setCancelledTasks(cancelOpenCare(id, change.getChangedAt()));
         requireOne(mapper.archive(id, null, change));
         requireOne(mapper.renew(id, form, change));
         requireOne(mapper.extendStay(id, change));
@@ -113,13 +117,19 @@ public class StayLifecycleService
         Change change = change(stay, "CHECKOUT", operator);
         change.setCancelledTasks(versions.size());
         requireOne(mapper.archive(id, null, change));
-        care.stopTransfers(id, change.getChangedAt());
-        if (care.voidOpen(id) != versions.size()) throw conflict();
+        if (cancelOpenCare(id, change.getChangedAt()) != versions.size()) throw conflict();
         if (!"TERMINATED".equals(stay.getStayState())) requireOne(mapper.terminate(id, change));
         requireOne(mapper.close(id, change));
         requireOne(mapper.relocate(stay, null, change));
         requireOne(mapper.release(stay.getBedId(), operator));
         return 1;
+    }
+
+    private int cancelOpenCare(Long id, LocalDateTime now)
+    {
+        // 交班取消条件依赖任务仍为待执行，需先取消交班再作废任务。
+        care.stopTransfers(id, now);
+        return care.voidOpen(id);
     }
 
     private Review pending(StayTimeline stay, boolean lock)

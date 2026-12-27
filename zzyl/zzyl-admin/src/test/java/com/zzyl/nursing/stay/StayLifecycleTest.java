@@ -18,6 +18,7 @@ import com.zzyl.nursing.service.ContractNumberGenerator;
 import com.zzyl.nursing.service.StayLifecycleService;
 import com.zzyl.nursing.vo.StayTimeline;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
@@ -25,6 +26,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -163,18 +165,93 @@ class StayLifecycleTest extends StayFixture
         assertEquals("EXPIRED", service.timeline(100L).getStayState());
         assertNull(health.scope(1L, "watch"));
         assertThrows(ServiceException.class, () -> tx.execute(t -> service.move(100L,move(7,200),OPERATOR)));
-        var form = new StayChange.Renew();
-        form.setVersion(0);
-        form.setContractName("补签");
-        form.setSignDate(now.minusDays(1));
-        form.setAgreementPath("新协议");
-        form.setEndDate(now.plusDays(45));
+        var form = renewal();
         tx.execute(t -> service.renew(100L, form, OPERATOR));
         var renewed = service.timeline(100L);
         assertEquals(renewed.getChanges().get(0).getChangedAt(), renewed.getStartDate());
         assertEquals(renewed.getStartDate(), sql.getMapper(CareTaskMapper.class)
             .activeStay(100L, renewed.getStartDate()).getEffectiveFrom());
         assertEquals(renewed.getStartDate(), health.scope(1L, "watch").getSince());
+    }
+
+    private StayChange.Renew renewal()
+    {
+        var form = new StayChange.Renew();
+        form.setVersion(0);
+        form.setContractName("补签");
+        form.setSignDate(now.minusDays(1));
+        form.setAgreementPath("新协议");
+        form.setEndDate(now.plusDays(45));
+        return form;
+    }
+
+    private void careBeforeRenewal()
+    {
+        var time = now.minusHours(16);
+        db.update("insert into care_task(id,check_in_id,elder_id,plan_id,plan_name,project_id,project_name,"
+            + "scheduled_at,due_at,shift_no,status,assignee_id,pending_to_id,version) values"
+            + "(5,100,3,1,'合成计划',2,'待交班',?,?,1,0,8,9,2),"
+            + "(6,100,3,1,'合成计划',3,'已完成',?,?,1,1,9,null,3),"
+            + "(7,100,3,1,'合成计划',4,'待执行',?,?,1,0,8,null,0)", time,time,time,time,time,time);
+        db.update("update care_task set executed_at=?,executor_id=9,note='合成记录' where id=6", time);
+        db.update("insert into care_transfer(task_id,kind,from_user_id,to_user_id,operator_id,created_at,confirmed_at)"
+            + " values(5,1,8,9,8,?,null),(6,1,8,9,8,?,?)", time,time,time);
+    }
+
+    @Test
+    void expiredRenewalClosesPendingCareBeforeTheNextScan()
+    {
+        careBeforeRenewal();
+        // 到期后合同状态和护理排期都尚未刷新。
+        db.update("update contract set end_date=?", now.minusHours(12));
+        var completed = db.queryForMap("select * from care_task where id=6");
+        var confirmed = db.queryForMap("select * from care_transfer where task_id=6");
+        assertEquals("EXPIRED", service.timeline(100L).getStayState());
+        tx.execute(t -> service.renew(100L, renewal(), OPERATOR));
+        var renewed = service.timeline(100L);
+        assertEquals("ACTIVE", renewed.getStayState());
+        assertTrue(service.review(100L).getTasks().isEmpty());
+        var change = renewed.getChanges().get(0);
+        assertEquals(2, change.getCancelledTasks());
+        assertEquals(List.of(3,1,3), db.queryForList("select status from care_task order by id", Integer.class));
+        assertEquals(3, db.queryForObject("select version from care_task where id=5", Integer.class));
+        assertNull(db.queryForObject("select pending_to_id from care_task where id=5", Long.class));
+        assertEquals(change.getChangedAt(), db.queryForObject(
+            "select cancelled_at from care_transfer where task_id=5", LocalDateTime.class));
+        assertEquals(completed, db.queryForMap("select * from care_task where id=6"));
+        assertEquals(confirmed, db.queryForMap("select * from care_transfer where task_id=6"));
+    }
+
+    @Test
+    void continuousRenewalKeepsCareAndHandover()
+    {
+        careBeforeRenewal();
+        var tasks = db.queryForList("select * from care_task order by id");
+        var transfers = db.queryForList("select * from care_transfer order by id");
+        tx.execute(t -> service.renew(100L, renewal(), OPERATOR));
+        assertEquals(0, service.timeline(100L).getChanges().get(0).getCancelledTasks());
+        assertEquals(tasks, db.queryForList("select * from care_task order by id"));
+        assertEquals(transfers, db.queryForList("select * from care_transfer order by id"));
+    }
+
+    @Test
+    void failedFeeUpdateRollsBackExpiredRenewalAndCare()
+    {
+        careBeforeRenewal();
+        db.update("update contract set end_date=?,status=2", now.minusHours(12));
+        var tasks = db.queryForList("select * from care_task order by id");
+        var transfers = db.queryForList("select * from care_transfer order by id");
+        var original = service.timeline(100L);
+        // 让续签最后一步失败，核对同一事务中先前的变更。
+        db.execute("alter table check_in_config add constraint reject_fee_update check (update_by is null)");
+        assertThrows(DataIntegrityViolationException.class, () -> tx.execute(t -> service.renew(100L, renewal(), OPERATOR)));
+        var restored = service.timeline(100L);
+        assertTrue(restored.getChanges().isEmpty());
+        assertEquals(original.getContractNumber(), restored.getContractNumber());
+        assertEquals(original.getEndDate(), restored.getEndDate());
+        assertEquals(original.getStayUntil(), restored.getStayUntil());
+        assertEquals(tasks, db.queryForList("select * from care_task order by id"));
+        assertEquals(transfers, db.queryForList("select * from care_transfer order by id"));
     }
 
     @Test
