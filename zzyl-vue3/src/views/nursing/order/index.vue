@@ -9,7 +9,10 @@
       <el-button icon="Refresh" @click="refresh">刷新</el-button>
     </div>
     <p class="hint">核实家人和床位，实际完成护理后填写记录。完成时生成账单供家属核对，平台不收款。</p>
-    <el-table v-loading="loading" :data="rows" row-key="id" empty-text="暂无符合条件的护理订单">
+    <el-table v-loading="loading" :data="rows" row-key="id">
+      <template #empty>
+        <ListEmpty :loading="loading" :failed="failed" description="暂无符合条件的护理订单" @retry="refresh" />
+      </template>
       <el-table-column label="订单号" prop="id" width="92" />
       <el-table-column label="期望服务时间" width="155">
         <template #default="{ row }">
@@ -86,13 +89,14 @@
 </template>
 
 <script setup name="Order">
+import ListEmpty from '../ListEmpty.vue'
 import { getCurrentInstance, onActivated, onDeactivated, onMounted, ref } from 'vue'
 import { cancelOrder, careOrders, completeOrder } from '@/api/nursing/order'
 import { useMonitorList } from '../iot/useMonitorList'
 
 const { proxy } = getCurrentInstance()
 const states = ['待服务', '已完成', '已取消']
-const { query, rows, loading, total, search, refresh, afterRemove } = useMonitorList(careOrders, { status: 0 })
+const { query, rows, loading, failed, total, search, refresh, afterRemove } = useMonitorList(careOrders, { status: 0 })
 const shortTime = time => time ? time.slice(0, 16) : '—'
 const price = amount => Number(amount).toFixed(2)
 const open = ref(false)

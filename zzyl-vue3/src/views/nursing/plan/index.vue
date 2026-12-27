@@ -43,6 +43,9 @@
     </el-row>
 
     <el-table v-loading="loading" :data="rows">
+      <template #empty>
+        <ListEmpty :loading="loading" :failed="failed" description="暂无符合条件的护理计划" @retry="getList" />
+      </template>
       <el-table-column label="序号" align="center" type="index" :index="rowNumber" width="68" />
       <el-table-column label="排序号" align="center" prop="sortNo" />
       <el-table-column label="名称" align="center" prop="planName" min-width="160" show-overflow-tooltip />
@@ -169,6 +172,7 @@
 </template>
 
 <script setup name="Plan">
+import ListEmpty from '../ListEmpty.vue'
 import { listPlan, getPlan, delPlan, addPlan, updatePlan } from '@/api/nursing/plan'
 import { listAllProjects } from '@/api/nursing/project'
 import { useTimePicker, timeHint } from './careSchedule'
@@ -191,7 +195,7 @@ const rules = {
 }
 
 const {
-  statusOptions, queryRef, editRef, queryParams, showSearch, rows, total, changing, loading, saving, form, open, title,
+  statusOptions, queryRef, editRef, queryParams, showSearch, rows, total, changing, loading, failed, saving, form, open, title,
   getList, handleQuery, resetQuery, rowNumber, toggleStatus, showEditor, submitForm, handleDelete
 } = useNursingCrud({
   name: '护理计划',

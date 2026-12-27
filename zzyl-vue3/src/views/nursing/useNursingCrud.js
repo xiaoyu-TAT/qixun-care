@@ -13,6 +13,7 @@ export function useNursingCrud({ name, resource, empty, list, detail, add, updat
   const total = ref(0)
   const changing = ref(null)
   const loading = ref(false)
+  const failed = ref(false)
   const saving = ref(false)
   const form = ref(empty())
   const open = ref(false)
@@ -22,6 +23,7 @@ export function useNursingCrud({ name, resource, empty, list, detail, add, updat
   async function getList() {
     const current = ++requestId
     loading.value = true
+    failed.value = false
     try {
       const response = await list({ ...queryParams.value })
       if (current !== requestId) return
@@ -30,6 +32,7 @@ export function useNursingCrud({ name, resource, empty, list, detail, add, updat
     } catch {
       // 请求拦截器已显示错误，避免把上一次的结果当作本次搜索结果。
       if (current === requestId) {
+        failed.value = true
         rows.value = []
         total.value = 0
       }
@@ -116,7 +119,7 @@ export function useNursingCrud({ name, resource, empty, list, detail, add, updat
 
   getList()
   return {
-    statusOptions, queryRef, editRef, queryParams, showSearch, rows, total, changing, loading, saving, form, open, title,
+    statusOptions, queryRef, editRef, queryParams, showSearch, rows, total, changing, loading, failed, saving, form, open, title,
     getList, handleQuery, resetQuery, rowNumber, toggleStatus, showEditor, submitForm, handleDelete
   }
 }

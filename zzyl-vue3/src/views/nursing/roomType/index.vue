@@ -39,6 +39,9 @@
     </el-row>
 
     <el-table v-loading="loading" :data="rows">
+      <template #empty>
+        <ListEmpty :loading="loading" :failed="failed" description="暂无符合条件的房型" @retry="getList" />
+      </template>
       <el-table-column label="序号" align="center" type="index" :index="rowNumber" width="54" />
       <el-table-column label="房型图片" align="center" prop="photo" width="140" class-name="small-padding">
         <template #default="{ row }">
@@ -124,6 +127,7 @@
 </template>
 
 <script setup name="HouseSet">
+import ListEmpty from '../ListEmpty.vue'
 import { listRoomType, getRoomType, delRoomType, addRoomType, updateRoomType } from '@/api/nursing/roomType'
 import { useNursingCrud } from '../useNursingCrud'
 
@@ -135,7 +139,7 @@ const rules = {
 }
 
 const {
-  statusOptions, queryRef, editRef, queryParams, showSearch, rows, total, changing, loading, saving, form, open, title,
+  statusOptions, queryRef, editRef, queryParams, showSearch, rows, total, changing, loading, failed, saving, form, open, title,
   getList, handleQuery, resetQuery, rowNumber, toggleStatus, showEditor, submitForm, handleDelete
 } = useNursingCrud({
   name: '房型',

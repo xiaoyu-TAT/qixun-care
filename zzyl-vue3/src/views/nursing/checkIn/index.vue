@@ -16,7 +16,10 @@
       <el-button v-hasPermi="['nursing:checkIn:add']" icon="Plus" type="primary" @click="applying = true">发起入住申请</el-button>
       <right-toolbar v-model:showSearch="showSearch" @queryTable="load" />
     </el-row>
-    <el-table v-loading="loading" :data="rows" empty-text="暂无符合条件的在住记录">
+    <el-table v-loading="loading" :data="rows">
+      <template #empty>
+        <ListEmpty :loading="loading" :failed="failed" description="暂无符合条件的在住记录" @retry="load" />
+      </template>
       <el-table-column type="index" label="序号" :index="rowNumber" width="65" align="center" />
       <el-table-column label="老人姓名" prop="elderName" min-width="142" show-overflow-tooltip>
         <template #default="{ row }">
@@ -52,6 +55,7 @@
 </template>
 
 <script setup name="CheckIn">
+import ListEmpty from '../ListEmpty.vue'
 import { computed, onActivated, onDeactivated, reactive, ref } from 'vue'
 import { listCheckIn } from '@/api/nursing/checkIn'
 import { checkPermi } from '@/utils/permission'
@@ -66,6 +70,7 @@ const showSearch = ref(true)
 const rows = ref([])
 const total = ref(0)
 const loading = ref(false)
+const failed = ref(false)
 const query = reactive({ pageNum: 1, pageSize: 10, elderName: '', idNumber: '' })
 const rowNumber = i => (query.pageNum - 1) * query.pageSize + i + 1
 let sequence = 0
@@ -73,6 +78,7 @@ let sequence = 0
 async function load() {
   const request = ++sequence
   loading.value = true
+  failed.value = false
   try {
     const result = await listCheckIn({ ...query })
     if (request !== sequence) return
@@ -80,6 +86,7 @@ async function load() {
     total.value = result.total
   } catch {
     if (request === sequence) {
+      failed.value = true
       rows.value = []
       total.value = 0
     }
@@ -103,6 +110,12 @@ onActivated(() => {
   if (!loading.value) load()
 })
 onDeactivated(() => {
+  // 离开页面时清除证件筛选，已发出的旧查询不能在返回后恢复旧结果。
+  sequence++
+  loading.value = false
+  failed.value = false
+  rows.value = []
+  total.value = 0
   query.idNumber = ''
   applying.value = false
 })

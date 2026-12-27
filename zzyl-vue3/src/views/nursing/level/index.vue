@@ -45,6 +45,9 @@
     </el-row>
 
     <el-table v-loading="loading" :data="rows">
+      <template #empty>
+        <ListEmpty :loading="loading" :failed="failed" description="暂无符合条件的护理等级" @retry="getList" />
+      </template>
       <el-table-column label="序号" align="center" type="index" :index="rowNumber" width="68" />
       <el-table-column label="等级名称" align="center" prop="name" min-width="120" show-overflow-tooltip />
       <el-table-column label="护理计划" align="center" prop="planName" min-width="145" show-overflow-tooltip />
@@ -126,6 +129,7 @@
 </template>
 
 <script setup name="Level">
+import ListEmpty from '../ListEmpty.vue'
 import { listLevel, getLevel, delLevel, addLevel, updateLevel } from '@/api/nursing/level'
 import { listAllPlans } from '@/api/nursing/plan'
 import { useNursingCrud } from '../useNursingCrud'
@@ -151,7 +155,7 @@ function isBound(plan) {
 }
 
 const {
-  statusOptions, queryRef, editRef, queryParams, showSearch, rows, total, changing, loading, saving, form, open, title,
+  statusOptions, queryRef, editRef, queryParams, showSearch, rows, total, changing, loading, failed, saving, form, open, title,
   getList, handleQuery, resetQuery, rowNumber, toggleStatus, showEditor, submitForm, handleDelete
 } = useNursingCrud({
   name: '护理等级',

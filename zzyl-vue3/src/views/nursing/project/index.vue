@@ -39,6 +39,9 @@
     </el-row>
 
     <el-table v-loading="loading" :data="rows">
+      <template #empty>
+        <ListEmpty :loading="loading" :failed="failed" description="暂无符合条件的护理项目" @retry="getList" />
+      </template>
       <el-table-column label="序号" align="center" type="index" :index="rowNumber" width="54" />
       <el-table-column label="项目图片" align="center" prop="image" width="94" class-name="small-padding">
         <template #default="{ row }">
@@ -131,6 +134,7 @@
 </template>
 
 <script setup name="Project">
+import ListEmpty from '../ListEmpty.vue'
 import { listProject, getProject, delProject, addProject, updateProject } from '@/api/nursing/project'
 import { useNursingCrud } from '../useNursingCrud'
 
@@ -140,7 +144,7 @@ const rules = {
 }
 
 const {
-  statusOptions, queryRef, editRef, queryParams, showSearch, rows, total, changing, loading, saving, form, open, title,
+  statusOptions, queryRef, editRef, queryParams, showSearch, rows, total, changing, loading, failed, saving, form, open, title,
   getList, handleQuery, resetQuery, rowNumber, toggleStatus, showEditor, submitForm, handleDelete
 } = useNursingCrud({
   name: '护理项目',

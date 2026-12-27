@@ -6,11 +6,13 @@ export function useMonitorList(fetchPage, defaults = {}) {
   const rows = ref([])
   const total = ref(0)
   const loading = ref(false)
+  const failed = ref(false)
   let version = 0
 
   async function refresh() {
     const current = ++version
     loading.value = true
+    failed.value = false
     try {
       const result = await fetchPage({ ...query })
       if (current !== version) return
@@ -18,6 +20,7 @@ export function useMonitorList(fetchPage, defaults = {}) {
       total.value = result.total
     } catch {
       if (current !== version) return
+      failed.value = true
       rows.value = []
       total.value = 0
     } finally {
@@ -40,5 +43,5 @@ export function useMonitorList(fetchPage, defaults = {}) {
     return refresh()
   }
 
-  return { query, rows, total, loading, refresh, search, reset, afterRemove }
+  return { query, rows, total, loading, failed, refresh, search, reset, afterRemove }
 }
