@@ -183,9 +183,40 @@ case "$*" in
             f"{2:064d} zzyl-deploy redis 0 zzyl-deploy_default volume zzyl-deploy_redis-data /data")
         return path
 
-    def render_config(self, db="sample db $*", redis="sample redis $*"):
-        env = {"ZZYL_DB_PASSWORD": db, "ZZYL_REDIS_PASSWORD": redis}
+    def render_config(self, db="sample db $*", redis="sample redis $*", **settings):
+        env = {"ZZYL_DB_PASSWORD": db, "ZZYL_REDIS_PASSWORD": redis, **settings}
         (self.work / "candidate").write_text(json.dumps({"services": {"api": {"environment": env}}}))
+
+    def test_invalid_api_settings_block_probes_and_switch(self):
+        path = self.probe_sandbox()
+        for name, value in (
+                ("ZZYL_CARE_GRACE_MINUTES", "0"),
+                ("ZZYL_CARE_GRACE_MINUTES", "-1"),
+                ("ZZYL_CARE_GRACE_MINUTES", "2147483648"),
+                ("ZZYL_IOT_REPORT_TIMEOUT_MINUTES", "1_0"),
+                ("ZZYL_ALERT_CLAIM_MINUTES", "-2147483649"),
+                ("ZZYL_ALERT_HANDLE_MINUTES", "sample-private"),
+                ("ZZYL_IOT_AMQP_ENABLED", "sample-private")):
+            with self.subTest(setting=name):
+                self.render_config(**{name: value})
+                result = self.command("./deploy/deploy.sh", "activate", ZZYL_ENV_FILE=str(path))
+                commands = self.calls.read_text()
+                self.calls.unlink()
+                self.assertNotEqual(0, result.returncode)
+                self.assertNotIn("api web", commands)
+                self.assertNotIn("exec -i", commands)
+                self.assertIn(name, result.stderr)
+                self.assertNotIn("sample", result.stdout + result.stderr + commands)
+
+    def test_preflight_allows_disabled_timeouts_and_spring_boolean_forms(self):
+        path = self.probe_sandbox()
+        for enabled in ("true", " FALSE ", "On", "off", "yes", "NO", "1", "0"):
+            with self.subTest(enabled=enabled):
+                self.render_config(ZZYL_IOT_AMQP_ENABLED=enabled, ZZYL_IOT_REPORT_TIMEOUT_MINUTES="-2147483648",
+                                   ZZYL_ALERT_CLAIM_MINUTES="0", ZZYL_ALERT_HANDLE_MINUTES="-1",
+                                   ZZYL_CARE_GRACE_MINUTES="2147483647")
+                result = self.command("./deploy/deploy.sh", "preflight", ZZYL_ENV_FILE=str(path))
+                self.assertEqual(0, result.returncode, result.stderr)
 
     def test_misplaced_database_or_cache_stops_before_connection_or_switch(self):
         config = self.probe_sandbox()
