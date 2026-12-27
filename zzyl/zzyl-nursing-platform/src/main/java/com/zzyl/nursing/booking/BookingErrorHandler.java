@@ -3,6 +3,7 @@ package com.zzyl.nursing.booking;
 import com.zzyl.common.constant.HttpStatus;
 import com.zzyl.common.core.domain.AjaxResult;
 import com.zzyl.common.exception.ServiceException;
+import com.zzyl.nursing.member.MemberContractController;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -22,7 +23,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
  *
  * @author zzyl
  */
-@RestControllerAdvice(basePackageClasses = BookingErrorHandler.class)
+@RestControllerAdvice(basePackageClasses = BookingErrorHandler.class, assignableTypes = MemberContractController.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @Slf4j
 public class BookingErrorHandler

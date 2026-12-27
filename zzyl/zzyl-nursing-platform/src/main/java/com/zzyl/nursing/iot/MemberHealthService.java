@@ -1,9 +1,12 @@
 package com.zzyl.nursing.iot;
 
+import com.github.pagehelper.PageHelper;
 import com.zzyl.common.constant.HttpStatus;
 import com.zzyl.common.exception.ServiceException;
+import com.zzyl.nursing.booking.BookingPage;
 import com.zzyl.nursing.iot.mapper.MemberHealthMapper;
 import com.zzyl.nursing.mapper.FamilyMemberMapper;
+import com.zzyl.nursing.vo.MemberContractVo;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -14,7 +17,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 /**
- * 按家属与入住合同的关联限定手表数据范围，提供健康指标统计和异常记录。
+ * 按家属与本次入住的关联限定合同摘要和手表数据的可见范围。
  *
  * @author zzyl
  */
@@ -59,6 +62,12 @@ public class MemberHealthService
     public List<MemberElder> family(Long member)
     {
         return mapper.family(member);
+    }
+
+    public List<MemberContractVo> contracts(Long member, BookingPage query)
+    {
+        PageHelper.startPage(query.getPageNum(), query.getPageSize());
+        return mapper.contracts(member);
     }
 
     public List<PropertyReading> properties(Long member, String iotId)

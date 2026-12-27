@@ -67,8 +67,23 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 | --- | --- | --- |
 | 护理服务目录 | 顶层 `rows`、`total`、`pages` | [访客浏览护理服务](#访客浏览护理服务) |
 | 家人列表 | `/member/user/list-by-page` 返回 `data` 数组与顶层 `total`，`/member/user/my` 直接返回 `data` 数组 | [家人及手表数据](iot.md#家属端验证) |
+| 我的合同 | `data.records`、`data.total`、`data.pages` | [当前入住合同摘要](#我的合同) |
 | 预约、订单、账单列表 | `data.rows`、`data.total` | [参观和探访](../docs/预约服务.md#规则与接口) · [订单履约、评价和账单核对](../docs/护理订单.md#接口) |
 | 护理反馈、健康周报 | 反馈返回 `data.records`、`data.hasMore`，周报返回 `data.days` 及汇总数 | [家属反馈与周报](../docs/护理执行.md#家属护理反馈) |
+
+## 我的合同
+
+在「我的 → 我的合同」打开[合同列表](../zzyl-mp-weixin/subPages/contract/index.js)。[客户端](../zzyl-mp-weixin/pages/api/contract.js)调用 `GET /member/contract/list?pageNum=1&pageSize=10`。页码从 1 开始，最大 1000000，每页 1 至 100 条，默认第 1 页、每页 10 条。分页参数无效返回业务码 `400`。
+
+[会员接口](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/member/MemberContractController.java)从登录态取得本人编号。每次查询都[复核本次入住](zzyl-nursing-platform/src/main/resources/mapper/nursing/MemberHealthMapper.xml)、家人绑定、合同丙方手机号、在住长者和占用床位。入住和合同均须在有效期内，退住后再次入住需重新绑定。查询无需手表。有登录态但无符合条件的合同，返回成功和空列表。
+
+按签约时间、合同 ID 倒序分页。每条记录只包含长者姓名 `elderName`、脱敏编号 `contractNo`、签约日期 `signDate`、有效期 `startTime` 与 `endTime`、状态 `status`。日期按北京时间显示为 `yyyy-MM-dd`，状态为「生效中」。合同编号最多保留末四位，原编号不超过四位时全部遮盖。接口不返回证件、电话、合同原件或下载地址。
+
+续签会改变排序，即使总数没变，翻页时也可能出现重复或遗漏。小程序首次显示 10 份，每次加载更多时重新查询要展示的范围并替换列表，单次请求最多 100 份。尾号可能相同，不能用于去重。
+
+升级时先部署后端，再更新小程序。旧版会额外发送 `page` 参数并依赖旧版家人详情结构。服务端对这种请求返回业务码 `400` 和升级提示，不返回合同记录。旧版页面可能无法展示提示，请更新后再进入「我的合同」。复用现有入住合同及家人关联表，无需新增 SQL。
+
+可用[页面回归](bin/test-mini-contract.cjs)、[会员接口测试](zzyl-admin/src/test/java/com/zzyl/security/MemberSecurityTest.java)和[合同查询用例](zzyl-admin/src/test/java/com/zzyl/nursing/stay/MemberContractTest.java)分别核对续签后加载更多、重新登录、旧版请求、失效绑定和日期边界。
 
 ## 微信工程维护与 uni-app 回迁
 

@@ -1,8 +1,7 @@
 "use strict";
-const utils_request = require("../../utils/request.js");
-const getContractList = (params) => utils_request.request({
+const { request } = require("../../utils/request.js");
+exports.getContractList = ({ pageNum, pageSize }) => request({
   url: "/contract/list",
-  method: "get",
-  params
+  method: "GET",
+  params: { pageNum, pageSize }
 });
-exports.getContractList = getContractList;
