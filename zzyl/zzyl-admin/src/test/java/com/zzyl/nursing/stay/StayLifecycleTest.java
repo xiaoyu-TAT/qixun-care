@@ -199,6 +199,19 @@ class StayLifecycleTest extends StayFixture
     }
 
     @Test
+    void expiredRenewalStartsWithinTheDatabaseProcessingWindow()
+    {
+        db.update("update contract set end_date=?,status=2", now.minusHours(1));
+        // 合同按秒记录，生效时间既不能回填空档，也不能晚于事务提交后的数据库时间。
+        var before = db.queryForObject("select now()", LocalDateTime.class).withNano(0);
+        tx.execute(t -> service.renew(100L, renewal(), OPERATOR));
+        var after = db.queryForObject("select now()", LocalDateTime.class);
+        var start = service.timeline(100L).getStartDate();
+        assertFalse(start.isBefore(before), "补签生效时间早于办理时间");
+        assertFalse(start.isAfter(after), "补签提交后合同尚未生效");
+    }
+
+    @Test
     void expiredRenewalClosesPendingCareBeforeTheNextScan()
     {
         careBeforeRenewal();

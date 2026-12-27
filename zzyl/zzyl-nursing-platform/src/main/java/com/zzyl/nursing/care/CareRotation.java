@@ -16,6 +16,11 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.Value;
 
+/**
+ * 护理周排班的版本和各原岗的每日值班安排。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 public class CareRotation
@@ -50,14 +55,18 @@ public class CareRotation
         private List<@NotNull(message = "请补全每天的值班人员。") @Positive(message = "请重新选择值班人员。") Long> days;
     }
 
-    // 防止小数被自动截断后误排给其他员工。
+    /**
+     * 班次和人员编号只接受 JSON 整数，避免小数被截断后排错班次或人员。
+     */
     public static class WholeNumber extends JsonDeserializer<Long>
     {
         @Override
         public Long deserialize(JsonParser parser, DeserializationContext context) throws IOException
         {
             if (!parser.hasToken(JsonToken.VALUE_NUMBER_INT))
+            {
                 throw JsonMappingException.from(parser, "班次和人员编号应为整数。");
+            }
             return parser.getLongValue();
         }
     }
