@@ -1,27 +1,29 @@
 # 栖巡家属端接入指南
 
-以下命令均在 `zzyl/` 下运行。首次导入 [zzyl-mp-weixin](../zzyl-mp-weixin/README.md) 时，可先验证房型接口，再配置微信登录。浏览房型无需微信凭证。
+以下命令均在 `zzyl/` 下运行。首次接入请先选定后端，按[小程序导入说明](../zzyl-mp-weixin/README.md#首次导入)准备本机配置。浏览房型、护理服务和配图无需微信凭证。参观预约需要会员登录，探访预约和护理下单还需绑定在住家人。
 
 ## 选择后端
 
-小程序目录中的 `utils/env.js` 决定请求地址。选择对应的环境，在服务端配置 `ZZYL_WECHAT_APP_ID` 和 `ZZYL_WECHAT_APP_SECRET`。AppID 要与微信开发者工具中的项目一致。AppSecret 只保存在后端配置中，不要写进小程序、命令行参数或版本库。
+小程序目录中的 `utils/env.js` 决定请求地址。保留末尾的 `/member`，不要加管理端的 `/dev-api` 或 `/prod-api`。先打开对应的房型接口，确认响应中 `code` 为数字 `200`，`data` 为房型列表。开发和部署使用独立的数据库与配置。
 
-| 接口端口 | 后端配置文件 | 修改配置后执行 |
+| 环境与房型接口 | 小程序 `baseUrl` | 后端配置与重启 |
 | --- | --- | --- |
-| 18080 容器部署 | 使用 `ZZYL_ENV_FILE` 指定的独立绝对路径，默认 `.local/deploy.env`，禁止复用开发配置 | 初次可用 `./bin/init-env.sh --deploy` 创建独立配置。按照[部署说明](deploy/README.md)核对环境、镜像和数据库后审批切换。 |
-| 8081 本机开发 | `.env` | `./dev.sh restart` |
+| [本机开发](http://127.0.0.1:8081/member/roomTypes?status=1) | `http://127.0.0.1:8081/member` | 修改 `.env`。先用 `./dev.sh status` 检查状态。脚本启动的服务用 `./dev.sh restart`，IDEA 调试则在 IDE 中重启后端。 |
+| [容器部署](http://127.0.0.1:18080/member/roomTypes?status=1) | `http://127.0.0.1:18080/member` | 使用 `ZZYL_ENV_FILE` 指定的独立绝对路径，默认 `.local/deploy.env`。初次可用 `./bin/init-env.sh --deploy` 创建，按照[部署说明](deploy/README.md)核对并审批切换。 |
+
+验证微信登录时，在所选服务端配置 `ZZYL_WECHAT_APP_ID` 和 `ZZYL_WECHAT_APP_SECRET`。AppID 要与微信开发者工具中的项目一致。AppSecret 只保存在后端配置中，不要写进小程序、命令行参数或版本库。
 
 如果后端日志出现微信登录错误编号 `40125`，请核对当前小程序的 AppSecret。管理员可登录[微信公众平台](https://mp.weixin.qq.com/)，在“开发管理 → 开发设置 → 开发者 ID”中核对 AppID 并获取对应的小程序密钥。若只能重置，先确认使用原密钥的服务并安排同步更新。替换当前后端配置中的 `ZZYL_WECHAT_APP_SECRET` 后重启服务，再点击“微信快速登录”获取新的临时码。
 
 ## 数据库准备
 
-新库自动创建 `family_member` 和 `reservation`，允许家属先用微信登录，稍后再绑定手机号。已有库按[数据库升级说明](README.md#数据库升级)核对缺少的脚本。开发库缺少家属和预约表时，在 MySQL 启动后执行以下命令。
+Compose 在空卷首次启动时自动建表。已有库请先备份，按[数据库升级说明](README.md#数据库升级)逐项核对增量和依赖。以下命令仅用于缺少 15 号家属和预约表的旧库。开发库在 MySQL 启动后执行以下命令。
 
 ```sh
 docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < sql/15-family-member.sql
 ```
 
-已有容器部署库使用独立卷。确认当前运行的是本项目部署实例，再执行下面的命令。
+已有部署库请先确认目标容器和数据卷。以下示例仅适用于默认部署项目 `zzyl-deploy`，与上面的开发库命令二选一。
 
 ```sh
 docker exec -i zzyl-deploy-mysql-1 sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < sql/15-family-member.sql
@@ -33,11 +35,11 @@ docker exec -i zzyl-deploy-mysql-1 sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "
 docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < sql/21-member-phone-optional.sql
 ```
 
+登录成功只说明会员身份可用。联调家人和手表时核对[家属关联](sql/20-member-watch.sql)与[当前入住](../docs/入住生命周期.md#有效期与排期)，预约需核对[时段配置](../docs/预约服务.md#启用与权限)，护理反馈依赖[已执行的护理任务](../docs/护理执行.md#家属护理反馈)。已有订单库需在 33 号之后按[订单升级顺序](../docs/护理订单.md#数据与上线顺序)暂停写入并执行 [40 号增量](sql/40-order-service.sql)，再核对服务中、已中止和评价字段。
+
 ## 访客浏览护理服务
 
 在小程序打开“护理服务”，无需登录即可浏览和搜索已启用的护理项目。详情按登录状态、项目名称与价格返回 `canOrder`。提交订单时服务端重新核对项目、价格、期望时间和家人绑定。可按[本机图片导入](README.md#本机图片导入)准备目录，运行 `node --test bin/test-mini-catalog.cjs` 验证分页、搜索、缺图和错误处理。
-
-已有库还需核对 30 至 33 号增量及其依赖，并在 33 号之后执行 [40-order-service.sql](sql/40-order-service.sql)。订单新增 3 服务中、4 已中止。家属可查看中止或完成反馈，对仍有关联的本人已完成订单评价一次。登录后可分别验证[参观与探访](../docs/预约服务.md)、[护理反馈和周报](../docs/护理执行.md)、[服务订单与账单核对](../docs/护理订单.md)。仅做费用核对，不接入支付。
 
 | 请求 | 核对内容 |
 | --- | --- |
@@ -48,13 +50,25 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 
 ## 验证登录
 
-1. 首页调用 `GET /member/roomTypes?status=1`。无须登录即可查看启用房型，图片接口只提供关联的房型图片。
-2. 在“我的”点击“微信快速登录”。小程序只将 `wx.login` 返回的 `code` 作为 JSON 字段发到 `POST /member/user/login`。服务端通过 `code2Session` 获取 OpenID 并按该标识注册或查找家属。首次登录生成昵称，手机号为空。再次登录保留原昵称和已绑定的手机号。成功响应中 `code` 为数字 `200`，`data.token` 和 `data.nickName` 分别为会员令牌与昵称。不要分享含临时码或令牌的截图。
-3. 打开“参观预约”。`GET /member/reservation/cancelled-count` 按数据库当天统计当前会员的取消次数。请求头 `Authorization` 可直接携带登录返回的令牌，也可使用 Bearer 格式。令牌有效期沿用 `token.expireTime`，默认 30 分钟。到期后接口返回 HTTP 401 和业务码 401，小程序仅清理发出该请求的当前会话。旧会话成功或过期响应不回填新会话。并发过期只安排一次登录跳转，跳转前复查是否已登录或已在登录页。免跳接口和登录接口不触发登录跳转。403 保留会话。
-4. 打开“绑定家人”。`GET /member/user/phone` 只返回当前会员的绑定状态，`data` 为布尔值。未绑定时，点击“微信授权绑定手机号”，将微信授权码作为 `phoneCode` 发到 `POST /member/user/phone`。服务端根据会员身份读取 OpenID，向微信验证后保存手机号，成功返回 `data: true`。取消授权或小程序缺少手机号权限时，其他无需手机号的功能仍可使用。
-5. 已绑定手机号后填写家人信息。服务端会核对当前有效入住合同的家属手机号。更换手机号后，查看家人及健康数据时会按新号码重新核对。
+1. 从“我的 → 立即登录”进入，点击**微信快速登录**。小程序将 `wx.login` 返回的 `code` 发到 `POST /member/user/login`。[会员服务](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/service/FamilyMemberService.java)通过微信获取 OpenID 并注册或查找家属。首次登录生成昵称，手机号为空。再次登录保留昵称和已绑定的手机号。成功时 `code` 为数字 `200`，`data.token` 和 `data.nickName` 分别为会员令牌与昵称。不要分享含临时码或令牌的截图。
+2. 从首页打开**参观预约**。`GET /member/reservation/cancelled-count` 的 `data` 是当前会员当天取消的预约总数。[统计查询](zzyl-nursing-platform/src/main/resources/mapper/nursing/FamilyMemberMapper.xml)按数据库当天计算，参观和探访共用次数。当天累计取消 3 次，次日方可再约。
+3. 打开**家人 → 绑定家人**。`GET /member/user/phone` 只返回绑定状态，`data` 为布尔值。未绑定时，点击“微信授权绑定手机号”，将微信授权码作为 `phoneCode` 发到 `POST /member/user/phone`。服务端向微信核验后保存手机号，成功返回 `data: true`。取消授权或小程序缺少手机号权限时，其他无需手机号的功能仍可使用。
+4. 填写家人信息后点击**立即绑定**。`POST /member/user/add` 核对当前入住、合同登记的家属手机号和长者信息。更换手机号后按新号码重新核对。退住后原关联失效，再次入住需重新绑定。关联编号与长者编号的区别见[家人关联核验](../zzyl-mp-weixin/家人关联核验.md)。
 
-会员身份保存在 Spring Security 的线程上下文中，请求结束后由安全链清理。管理端继续使用原有 Redis 会话。
+[会员安全链](zzyl-admin/src/main/java/com/zzyl/web/core/config/MemberSecurityConfig.java)单独处理 `/member/**`。请求头 `Authorization` 可直接携带会员令牌，也可使用 Bearer 格式。[令牌有效期](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/service/MemberTokenService.java)沿用 `token.expireTime`，默认 30 分钟。管理端使用独立的员工会话。
+
+受保护的接口在令牌过期后返回 HTTP 401 和业务码 401。[请求封装](../zzyl-mp-weixin/utils/request.js)只清理发出该请求的当前会话，忽略上一会话的迟到响应。并发过期只安排一次跳转，跳转前复查是否已登录或已在登录页。登录接口和免跳接口不触发登录跳转。403 保留会话，请核对家属关联和入住状态。
+
+## 核对业务响应
+
+请求完成后先检查数字 `code`，只有 `200` 才读取成功数据。会员接口的分页字段因业务而异。
+
+| 功能 | 成功响应 | 联调说明 |
+| --- | --- | --- |
+| 护理服务目录 | 顶层 `rows`、`total`、`pages` | [访客浏览护理服务](#访客浏览护理服务) |
+| 家人列表 | `/member/user/list-by-page` 返回 `data` 数组与顶层 `total`，`/member/user/my` 直接返回 `data` 数组 | [家人及手表数据](iot.md#家属端验证) |
+| 预约、订单、账单列表 | `data.rows`、`data.total` | [参观和探访](../docs/预约服务.md#规则与接口) · [订单履约、评价和账单核对](../docs/护理订单.md#接口) |
+| 护理反馈、健康周报 | 反馈返回 `data.records`、`data.hasMore`，周报返回 `data.days` 及汇总数 | [家属反馈与周报](../docs/护理执行.md#家属护理反馈) |
 
 ## 微信工程维护与 uni-app 回迁
 

@@ -1,10 +1,10 @@
 # 栖巡照护管理平台
 
-管理端基于 RuoYi-Vue3 3.8.9，使用 Vue 3、Vite、Pinia 和 Element Plus，保留上游 [MIT 许可证](LICENSE)。工作人员可以在这里配置护理服务、管理床位、办理入住和查看评估报告。
+工作人员在管理端办理入住、安排护理、处理报警和跟进家属预约与订单。管理端基于 RuoYi-Vue3 3.8.9，使用 Vue 3、Vite、Pinia、Element Plus 和 ECharts，保留上游 [MIT 许可证](LICENSE)。
 
 ## 本地开发
 
-第一次运行完整项目，请按[快速启动](../README.md#快速启动)启动前后端。脚本会启动 Vite，无需再执行 `npm run dev`。
+建议使用与[持续集成](../.github/workflows/ci.yml)一致的 Node.js 22 和 npm。第一次运行完整项目，请按[快速启动](../README.md#快速启动)启动前后端。在 `zzyl/` 执行 `./dev.sh status` 可以查看服务状态。若脚本已启动 Vite，无需再执行 `npm run dev`。
 
 单独调试管理端时，先在 [IDEA 中启动后端](../zzyl/README.md#在-idea-中调试)，再到 `zzyl-vue3/` 运行以下命令。只有首次安装或 `package-lock.json` 变化后才需执行 `npm ci`。
 
@@ -23,6 +23,19 @@ VITE_API_TARGET=http://127.0.0.1:8081
 ```
 
 请勿把后端密钥写入 `VITE_*` 变量，这些值会暴露给浏览器。若登录页没有验证码，先确认后端已启动，再检查[代理请求](http://127.0.0.1:5173/dev-api/captchaImage)的 `code` 是否为 `200`。
+
+## 登录后从哪里开始
+
+使用员工账号登录。[首页](src/views/index.vue)按权限展示统计和常用入口，完整菜单由后端下发。找不到页面或操作按钮时，请管理员核对[岗位对应的角色权限](../zzyl/README.md#权限管理)，授权后重新登录。演示时可以在独立开发库中准备[合成数据](../zzyl/demo/README.md)。
+
+| 工作场景 | 页面与操作 |
+| --- | --- |
+| 入住与档案 | 在[健康评估](src/views/nursing/healthAssessment/index.vue)复核报告，在[入住办理](src/views/nursing/checkIn/index.vue)登记入住。续签、换床和退住从「合同与变更」进入，详见[入住生命周期](../docs/入住生命周期.md)。按长者查阅记录见[长者档案](../docs/长者档案.md)。 |
+| 护理排期与交班 | 在[护理计划](src/views/nursing/plan/index.vue)设置服务时点，再到[护理工作台](src/views/nursing/arrange/index.vue)查看排期、设置[每周轮班](../docs/护理执行.md#每周轮班)、分配和交接任务。 |
+| 设备与报警 | 在[床位预览](src/views/nursing/floor/index.vue)查看设备读数。进入[报警记录](src/views/nursing/alertData/index.vue)接单、处理，了解[值班、交班和转派](../zzyl/iot.md#值班交班和转派)。 |
+| 预约与订单 | [到访预约](src/views/nursing/reservation/index.vue)按参观、探访分别[开放时段和名额](../docs/预约服务.md)。[护理订单](src/views/nursing/order/index.vue)用于开始、完成或中止家属下单的服务，完成后生成[待核对账单](../docs/护理订单.md)。 |
+| 照护分析 | 在[照护分析](src/views/nursing/insights/index.vue)查看[交接班摘要与护理记录](../docs/照护分析.md)，并按权限查看[健康趋势和运营统计](../docs/健康趋势与运营.md)。 |
+| 护理助手 | [栖巡护理助手](src/views/nursing/assistant/index.vue)支持知识问答。未配置对话服务时，有权限的员工仍可使用[院内只读查询](../docs/护理助手.md#院内只读查询)。 |
 
 ## 代码结构
 
@@ -47,6 +60,10 @@ VITE_API_TARGET=http://127.0.0.1:8081
 
 导出的模板仅包含基本信息布局。完整的入住表单还会计算年龄、核对床位和价格，并汇总四步数据。请使用模拟资料，勿将填写过的表单或证件图片提交到仓库。
 
+## 验证
+
+在 `zzyl-vue3/` 安装依赖后运行 `node --test tests/*.test.js`，检查[页面与业务逻辑](tests/)。单独复查护理时点和排期可运行 `node --test tests/careSchedule.test.js tests/care.test.js`。修改页面后还需在浏览器中核对实际菜单、请求和操作结果。
+
 ## 构建
 
 三套环境通过 `VITE_APP_TITLE` 统一设置站点标题。登录和注册共用[账号页面布局](src/components/AuthLayout/index.vue)与[院落插画](src/assets/images/qixun-garden.webp)。侧栏、表单构建和账号页面使用[栖巡标志](src/assets/logo/qixun.svg)，浏览器标签使用[同图形的图标](public/favicon.ico)。品牌素材随仓库分发，不依赖本机的 `Picture/` 目录。
@@ -54,4 +71,4 @@ VITE_API_TARGET=http://127.0.0.1:8081
 - `npm run build` 和 `npm run build:prod` 生成生产包至 `dist/`，接口前缀为 `/prod-api`。
 - `npm run build:stage` 生成预发布包，接口前缀为 `/stage-api`。
 
-部署时由 Web 服务器将对应接口前缀转发至后端，并对前端路由回退到 `index.html`。
+仓库的 [Nginx 配置](../zzyl/deploy/zzyl-vue.conf)使用生产前缀，移除 `/prod-api` 后转发到后端，前端路由回退到 `index.html`。部署预发布包时需相应配置 `/stage-api`。两种环境都要为[报警通知](src/composables/useAlertSocket.js)的 `/ws/alerts` 保留 WebSocket 升级，并支持[护理助手](src/api/nursing/assistant.js)的流式响应。

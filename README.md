@@ -2,13 +2,11 @@
 
 [![主分支持续集成](https://github.com/xiaoyu-TAT/qixun-care/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaoyu-TAT/qixun-care/actions/workflows/ci.yml?query=branch%3Amain)
 
-栖巡（Qixun Care）面向养老机构的护理人员、运营人员和长者家属。工作人员在 **栖巡照护管理平台** 办理入住、安排护理、查看床位设备并处理报警。家属在微信小程序 **栖巡家属端** 浏览房型和服务，绑定家人后查看授权范围内的健康数据。
+栖巡（Qixun Care）把养老机构的入住、排班、日常护理和设备报警串在一起。工作人员在 **栖巡照护管理平台** 为长者办理入住、选定护理等级。系统按计划时点生成任务，结合班次分工和每周轮班确定负责人。护理员在工作台记录执行结果，未完成的任务可以交班。
 
-**栖巡护理助手**支持护理知识问答和业务查询。工作人员询问护理规范时，助手从 RAGFlow 知识库检索相关资料，在回答中标明出处。查询探访预约、在住老人档案或最新健康评估时，Dify 工作流调用栖巡后端，由后端核验员工权限并返回查询结果。
+访客可在微信小程序 **栖巡家属端** 浏览房型和护理服务，登录后可预约参观。绑定在住家人后，家属可预约探访、查看护理反馈和健康趋势、订购护理服务并核对账单。工作人员还可以通过 **栖巡护理助手** 查阅有出处的护理资料，按本人权限查询院内业务。
 
-Dify 和 RAGFlow 通过 Docker 在本地部署。对话生成调用 DeepSeek 云端服务，文本向量化调用硅基流动云端服务。
-
-[快速启动](#快速启动) · [系统架构](#系统架构) · [护理助手](docs/护理助手.md) · [智能监测](zzyl/iot.md) · [小程序接入](zzyl/miniapp.md) · [部署](zzyl/deploy/README.md)
+[快速启动](#快速启动) · [业务流程](#从入住到日常照护) · [系统架构](#系统架构) · [护理助手](#护理助手如何回答问题) · [持续集成](#持续集成) · [版本交付](#版本交付) · [开发文档](#开发文档)
 
 ![栖巡工作台，显示入住趋势、床位分布和护理等级](docs/images/dashboard.png)
 
@@ -18,7 +16,9 @@ Dify 和 RAGFlow 通过 Docker 在本地部署。对话生成调用 DeepSeek 云
 | --- | --- | --- |
 | 入住评估 | 上传脱敏的 PDF 体检报告，复核摘要、风险分布和护理建议 | [评估服务](zzyl/zzyl-nursing-platform/src/main/java/com/zzyl/nursing/service/impl/HealthAssessmentServiceImpl.java)遮盖与表单匹配的姓名和证件号，调用千帆后校验结构化结果。建议由工作人员复核。 |
 | 选床签约 | 根据房型和护理等级核对费用，确认入住 | [入住服务](zzyl/zzyl-nursing-platform/src/main/java/com/zzyl/nursing/service/impl/CheckInServiceImpl.java)在同一事务中占床、复核价格，保存长者档案、入住配置和合同。 |
-| 日常护理 | 按计划自动排期、分配人员、记录执行结果和交接未完成任务 | [护理工作台](docs/护理执行.md)按本次入住和班次管理分工。家属可查看授权范围内的执行反馈和健康周报。 |
+| 入住变更 | 查询[长者档案](docs/长者档案.md)，办理续签、换床和退住 | [入住生命周期](docs/入住生命周期.md)区分预留、在住、到期和退住。合同到期后保留床位，办理退住后释放。 |
+| 护理排班 | 在护理计划中预览[执行时点](docs/护理计划时点.md)，为每次入住设置各班次的默认负责人 | [每周轮班](docs/护理执行.md#每周轮班)按任务在上海时区的日期和班次匹配值班人。调整轮班只影响后续生成的任务。 |
+| 任务执行 | 护理员记录结果、提出交班，主管处理待分配和超时任务 | [护理工作台](docs/护理执行.md)保留分配与交接记录。对方确认接班前，原负责人仍可执行任务。 |
 | 设备监测 | 按楼层查看房间、床位和随身设备的最新读数 | [智能床位](zzyl/zzyl-nursing-platform/src/main/java/com/zzyl/nursing/iot/SmartBedService.java)按设备位置与当前入住关系展示数据，区分本次绑定与历史绑定。 |
 | 异常处理 | 处理超时未接报警、接单并完成、复核未送达的通知 | [报警与通知](zzyl/iot.md#报警与通知)记录响应时间，未确认送达的消息可重试。多人收到同一报警时，由一人接单并完成，处理期间床位保持高亮。 |
 | 到访预约 | 分别配置参观、探访的时段和名额，办理到访或取消 | [预约服务](docs/预约服务.md)在事务内扣减和归还名额，助手只返回仍有效的探访名单。 |
@@ -55,12 +55,14 @@ flowchart TD
 
 - **管理端**使用 Vue 3、Element Plus、Pinia 和 ECharts。工作台按照当前角色的权限展示统计和常用入口。
 - **后端**基于 RuoYi-Vue、Spring Boot、Spring Security 和 MyBatis。MySQL 保存业务记录，Redis 缓存护理选项和设备快照。
-- **可选集成**包括 Dify、RAGFlow、微信登录、百度千帆、华为云 IoTDA 和阿里云 OSS。基础服务可在本机独立启动。附件默认使用本地存储。
+- **可选集成**包括 Dify、RAGFlow、微信登录、百度千帆、[华为云 IoTDA](zzyl/iot.md) 和[阿里云 OSS](zzyl/README.md#附件与阿里云-oss)。基础服务可在本机独立启动。附件默认使用本地存储。
 - **家属端**通过独立会员身份访问预约、护理反馈、健康周报、服务订单和账单。游客可浏览房型与服务，涉及长者的操作由服务端逐次核验绑定关系。
 
 ### 护理助手如何回答问题
 
-询问交接班流程时，助手会检索护理资料并标明出处。先问「今天有哪些探访预约」，再追问「明天呢」，Dify 工作流会分别查询两天的预约。栖巡后端在每次查询前都会复核员工的查询权限。
+询问交接班流程时，助手从 RAGFlow 知识库检索资料并标明出处。询问「今天有哪些护理任务」时，Dify 工作流调用后端只读接口。主管可以查看全员任务，护理员只能查看本人负责或待本人接收的任务。每次查询都要由后端核验权限。
+
+下图以本地 Docker 部署 Dify 和 RAGFlow、云端生成回答和文本向量为例。这些服务需要单独配置。接入前请确认哪些资料和查询结果可以发送给模型服务商。
 
 ```mermaid
 flowchart TD
@@ -71,15 +73,15 @@ flowchart TD
     rag -->|文本向量化| sf["硅基流动 · 云端"]
     dify -->|生成回答| ds["DeepSeek · 云端"]
     flow -->|整理结果| ds
-    flow -->|预约、档案、评估| tools["栖巡后端 · 复核查询权限"]
+    flow -->|只读查询| tools["栖巡后端 · 复核查询权限"]
     tools --> db[("MySQL")]
 ```
 
-接入步骤见[护理助手配置与验证](docs/护理助手.md)。
+可查询的业务包括探访预约、长者档案、健康评估、当天护理任务、本人未完成报警和即将到期的合同。未配置模型时，有权限的员工仍可通过[院内只读查询](docs/护理助手.md#院内只读查询)手动选择查询条件。详见[护理助手配置与验证](docs/护理助手.md)和[离线评测](evaluation/assistant/README.md)。
 
 ## 快速启动
 
-准备 JDK 17、Maven、Node.js（建议 20 或更高版本）、npm 和 Docker Compose。启动 Docker 后，在装有 Bash、curl 和 OpenSSL 的终端中运行以下命令。
+本地启动需要 JDK 17、Maven、Node.js（建议与 CI 一致使用 22）、npm、Docker Compose，以及 Bash、curl 和 OpenSSL。启动 Docker 后，首次克隆可执行以下命令。
 
 ```sh
 git clone https://github.com/xiaoyu-TAT/qixun-care.git
@@ -88,11 +90,15 @@ cd qixun-care/zzyl
 ./dev.sh start
 ```
 
-打开[管理端登录页](http://127.0.0.1:5173/login)，确认验证码已显示。访问[房型接口](http://127.0.0.1:8081/member/roomTypes?status=1)，新库应返回 `code` 为 `200` 的响应，`data` 中包含标准双人间和舒适单人间。以上步骤无需微信或千帆凭证。
+脚本首次生成 `zzyl/.env`，用 Compose 启动 MySQL 和 Redis，再在宿主机运行后端与管理端。请保留这份配置和对应数据卷。停止服务时在 `zzyl/` 运行 `./dev.sh stop`。
 
-首次启动会生成 `zzyl/.env` 并初始化空数据库。在 `zzyl/` 执行 `./dev.sh stop` 可停止服务并保留数据。
+| 想检查什么 | 操作和预期结果 |
+| --- | --- |
+| 前后端连通 | 打开[管理端登录页](http://127.0.0.1:5173/login)，确认验证码显示。初始账号及端口设置见[本地运行](zzyl/README.md#本地运行)。 |
+| 新库初始化 | 打开[公开房型接口](http://127.0.0.1:8081/member/roomTypes?status=1)，确认 `code` 为 `200`。新库的 `data` 包含标准双人间和舒适单人间。 |
+| 护理任务分配 | 新库有基础房间和护理计划，需另行配置护理员和有效入住。按[护理工作台配置](zzyl/README.md#配置护理工作台)核对时点、人员权限和班次。 |
 
-已有项目无需重新克隆。请先按[数据库升级](zzyl/README.md#数据库升级)备份并补齐缺失脚本。已升级至 42 的库依次执行 43 护理计划时点、44 护理周轮班，再在原来的 `zzyl/` 目录执行 `./dev.sh status` 和 `./dev.sh restart`。旧库仍可按第 24 项更新机构名称、岗位和公告。
+**已有数据库请先备份并核对[升级顺序](zzyl/README.md#数据库升级)。** 启动脚本只初始化空数据卷。已升级至 42 的库需依次补齐 43、44，再执行 `./dev.sh restart`。已经执行到 44 的库，Java 编码规约调整无需再运行 SQL。
 
 ## 持续集成
 
@@ -100,17 +106,23 @@ cd qixun-care/zzyl
 
 | 检查 | 覆盖范围 |
 | --- | --- |
-| 后端 | 使用 JDK 17 运行默认 Maven 测试，打包管理服务及其依赖模块 |
+| 后端 | 先执行 [Java 零违规检查](zzyl/README.md#java-编码规约与测试)和门禁自测，再用 JDK 17 运行 Maven 测试并打包 |
 | 数据库集成 | 在临时 MySQL 8.4 和 Redis 6 上验证新库、增量重放、报警接单与升级、护理轮班约束、排期和交接、预约退额、订单与账单、会员持久化、手表授权、统计口径和缓存 |
 | 管理端 | 使用 Node.js 22 安装锁定依赖，运行页面和业务测试，执行 Vite 生产构建 |
 | 家属端 | 检查小程序 JavaScript 语法及页面注册，在模拟微信环境中测试登录、服务目录、预约、护理反馈、订单和账单 |
-| 护理助手与设备 | 使用 Python 3.12 校验工作流模板，模拟 MQTT 设备上报 |
+| 护理助手与设备 | 使用 Python 3.12 校验工作流模板、模拟 MQTT 设备上报，核对护理助手合成题和离线评测 |
 
 [工作流配置](.github/workflows/ci.yml)列出了各项检查的执行目录和命令。默认 Maven 构建跳过依赖 Redis 的测试，数据库集成任务要求专项用例实际运行。微信真机与云端服务另行联调。
 
+### 代码审查
+
+从 `dev` 向 `main` 提交 PR 后，可在 **Checks** 查看自动检查，在 **Files changed** 查看逐行意见。项目采用本地 Codex 独立审查，按提交号把脱敏结论和修复后的复查结果发布到 PR。这个步骤由协作者发起，独立于上述五项自动检查。可参考 [PR #4 首轮审查](https://github.com/xiaoyu-TAT/qixun-care/pull/4#pullrequestreview-6521335004)和[修复后复查](https://github.com/xiaoyu-TAT/qixun-care/pull/4#pullrequestreview-6521339599)。
+
 ### 版本交付
 
-[Jenkins](Jenkinsfile) 默认只构建。候选版本必须与当前 `main` 的完整提交号一致，且该次推送对应的五项检查全部通过。流水线用提交号和构建号标记镜像，在独立演示环境核对迁移、镜像和审批内容。审批后重新核验，再切换并检查服务。开发机的配置和数据卷不参与部署。仅允许回退到有成功记录、镜像仍可用且 Compose 与迁移摘要一致的版本。详见[交付和回退](zzyl/deploy/README.md#jenkins-交付)。
+1. 审查及 CI 通过后**合入 `main`**，将 `dev` 快进到合并提交。用 `git fetch origin` 更新远端引用，`git rev-list --left-right --count origin/main...origin/dev` 返回 `0 0` 表示双方没有独有提交。
+2. [Jenkins](Jenkinsfile) **默认只构建**。新版本必须对应当前 `main` 的完整提交号，且该次推送的五项检查全部通过。Jenkins 重新打包、执行 P3C 并归档 `target/p3c.xml`，通过后才构建镜像。选择部署时，还需核对目标环境、审批、切换并检查服务。
+3. **回退前**确认目标版本有成功部署记录、镜像仍可用，且 Compose 与迁移摘要一致。部署预检只读，不会替已有库执行升级。详见[交付和回退](zzyl/deploy/README.md#jenkins-交付)。
 
 ## 开发文档
 
@@ -118,8 +130,8 @@ cd qixun-care/zzyl
 
 | 模块 | 常用入口 |
 | --- | --- |
-| [Java 后端](zzyl/) | [本地运行与调试](zzyl/README.md) · [权限管理](zzyl/README.md#权限管理) · [千帆配置](zzyl/README.md#配置百度千帆) |
-| [Vue 3 管理端](zzyl-vue3/) | [开发代理](zzyl-vue3/README.md#本地开发) · [代码结构](zzyl-vue3/README.md#代码结构) · [打包](zzyl-vue3/README.md#构建) |
+| [Java 后端](zzyl/) | [本地运行与调试](zzyl/README.md) · [规约与测试](zzyl/README.md#java-编码规约与测试) · [权限管理](zzyl/README.md#权限管理) · [千帆配置](zzyl/README.md#配置百度千帆) |
+| [Vue 3 管理端](zzyl-vue3/) | [开发代理](zzyl-vue3/README.md#本地开发) · [登录后的操作入口](zzyl-vue3/README.md#登录后从哪里开始) · [代码结构](zzyl-vue3/README.md#代码结构) · [打包](zzyl-vue3/README.md#构建) |
 | [微信小程序](zzyl-mp-weixin/) | [导入微信开发者工具](zzyl-mp-weixin/README.md#首次导入) · [微信登录配置](zzyl/miniapp.md) |
 | 部署与运维 | [容器部署](zzyl/deploy/README.md) · [Jenkins 流水线](zzyl/deploy/README.md#jenkins-交付) · [ELK 日志排查](zzyl/deploy/logging/README.md) |
 

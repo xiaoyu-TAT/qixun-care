@@ -1,12 +1,12 @@
 # 栖巡照护管理平台后端
 
-后端基于 [RuoYi-Vue 3.8.9](https://github.com/yangzongzhuan/RuoYi-Vue/tree/v3.8.9) 和 Spring Boot 2.5.15。[护理业务模块](zzyl-nursing-platform/) 提供护理、入住、评估和家属接口，由 `zzyl-admin` 加载。[管理端](../zzyl-vue3/README.md)和[微信小程序](../zzyl-mp-weixin/README.md)与后端目录并列。
+后端基于 [RuoYi-Vue 3.8.9](https://github.com/yangzongzhuan/RuoYi-Vue/tree/v3.8.9) 和 Spring Boot 2.5.15。`zzyl-admin` 加载[护理业务模块](zzyl-nursing-platform/)，为[管理端](../zzyl-vue3/README.md)和[微信小程序](../zzyl-mp-weixin/README.md)提供入住、护理排期、预约、订单、健康评估和设备报警等接口。员工与家属使用不同的登录身份和授权范围。
 
-[运行与调试](#本地运行) · [数据库升级](#数据库升级) · [健康评估](#健康评估) · [微信登录](miniapp.md) · [智能监测](iot.md) · [部署](deploy/README.md)
+[本地运行](#本地运行) · [IDEA 调试](#在-idea-中调试) · [规约与测试](#java-编码规约与测试) · [数据库升级](#数据库升级) · [护理工作台](#配置护理工作台) · [健康评估](#健康评估) · [微信登录](miniapp.md) · [智能监测](iot.md) · [部署](deploy/README.md)
 
 ## 本地运行
 
-按照[快速启动](../README.md#快速启动)准备环境。以下命令均在 `zzyl/` 下执行。
+按照[快速启动](../README.md#快速启动)准备环境。以下命令均在 `zzyl/` 下执行。**已有数据库先核对[升级顺序](#数据库升级)**，确认备份可恢复后再补齐缺少的增量。启动脚本不会自动升级旧库。
 
 在 macOS 上，打开 Docker Desktop，双击[启动栖巡.command](bin/启动栖巡.command) 即可启动服务并打开[登录页](http://127.0.0.1:5173/login)。结束时双击[停止栖巡.command](bin/停止栖巡.command)，MySQL 数据和上传文件会保留。
 
@@ -27,7 +27,7 @@
 | `./dev.sh stop` | 关闭脚本启动的前后端和本项目容器 |
 | `./dev.sh infra` | 只启动 MySQL 和 Redis，适合在 IDE 中调试 |
 
-脚本从 `.local/zzyl-admin.jar` 启动后端。开发时可以单独运行 `mvn package`，构建产物不会覆盖正在运行的副本。需要加载新代码时执行 `./dev.sh restart`。
+脚本从 `.local/zzyl-admin.jar` 启动后端。开发时可以单独运行 `mvn package`，构建产物不会覆盖正在运行的副本。需要加载新代码时执行 `./dev.sh restart`。若验证码未显示，先访问[开发代理的验证码接口](http://127.0.0.1:5173/dev-api/captchaImage)，核对业务码 `code` 为 `200`，再检查 `.local/backend.log` 和 `.local/frontend.log`。
 
 ## 在 IDEA 中调试
 
@@ -36,6 +36,21 @@
 3. 运行或调试 [com.zzyl.RuoYiApplication](zzyl-admin/src/main/java/com/zzyl/RuoYiApplication.java)。使用 `zzyl-admin` 的类路径，将工作目录设为根 `pom.xml` 所在目录。这样 Spring 可以读取本机的 `.env`。
 4. 按[管理端开发说明](../zzyl-vue3/README.md#本地开发)在同级目录 `zzyl-vue3/` 启动 Vite，打开[管理端](http://127.0.0.1:5173/login)。
 5. 调试结束后在 IDEA 和终端里停止手动启动的进程，再用 `./dev.sh stop` 停止容器。
+
+## Java 编码规约与测试
+
+使用 JDK 17，编译目标为 Java 11。提交前可按 [GitHub Actions 后端任务](../.github/workflows/ci.yml)的顺序执行以下检查。规约脚本还需要 Python 3，首次运行会从 Maven Central 下载并校验 P3C 工具。
+
+```sh
+./bin/check-java.sh &&
+  ./bin/test-check-java.sh &&
+  mvn -B -ntp -pl zzyl-admin -am clean package
+```
+
+- [规约检查](bin/check-java.sh)扫描所有 `zzyl-*/src/main/java` 目录。任意一条违规、源码解析失败或报告损坏都会中止上述命令。日志列出违规文件、行号和规则，按提示修复后重新运行。
+- [门禁自测](bin/test-check-java.sh)在临时目录中验证合规样例通过、缺少大括号和语法错误被拦截。它复用第一步下载的工具。
+- 本地报告在 `target/p3c.xml`。`clean` 会清除该目录，打包后需要报告时可再次运行第一条命令。PR 的 **Checks → Backend Tests & Build** 可查看检查日志，Jenkins 在打包后复扫并归档 XML。详见[持续集成与版本交付](../README.md#持续集成)。
+- 单独执行 `mvn package` 或 `./dev.sh start` 不会触发 P3C。默认 Maven 测试跳过需要运行中 Redis 的用例，见[Redis 集成测试](#redis-集成测试)。CI 的数据库任务在独立 MySQL 和 Redis 实例中验证持久化、并发和缓存行为。
 
 ## 连接信息
 
@@ -66,7 +81,7 @@
 - 生成器将 `date` 映射为 `LocalDate`，将表示一天内时刻的 `time` 映射为 `LocalTime`，将 `datetime` 和 `timestamp` 映射为 `LocalDateTime`。例如生日只选日期，探访时刻只选时分秒。若用 `time` 存储负时长或超过一天的时长，请另行处理。已有配置和基类的 `Date` 字段仍可使用，已导入的表可在生成器的字段信息中核对 Java 类型后预览。
 - 护理项目、计划和等级的主表写入由 [MyMetaObjectHandler](zzyl-framework/src/main/java/com/zzyl/framework/interceptor/MyMetaObjectHandler.java) 填充登录用户编号和操作时间。列表沿用 XML 和 PageHelper，关联查询、事务与缓存失效逻辑保留。`zzyl-quartz` 提供定时任务。
 - 执行 `mvn package` 可生成 `zzyl-admin/target/zzyl-admin.jar`。前端产物见[管理端构建说明](../zzyl-vue3/README.md#构建)。
-- [Compose 配置](compose.yaml) 使用独立的 MySQL 数据卷 `zzyl_mysql-data`。空卷首次启动时会依次导入 [系统表](sql/ry_20240629.sql) 和 [Quartz 表](sql/quartz.sql)。**这两份 SQL 包含删表语句，已有数据的库不要重复导入。**
+- [Compose 配置](compose.yaml)使用独立的 MySQL 数据卷 `zzyl_mysql-data`。空卷首次启动时会依次导入[系统表](sql/ry_20240629.sql)、[Quartz 表](sql/quartz.sql)和[业务脚本](#数据库升级)。**前两份 SQL 包含删表语句，已有数据的库不要重复导入。**
 - `.env` 首次启动自动生成，已在 Git 中忽略。请保留这份文件与对应的数据卷，勿分享或提交。示例账号仅供本机开发。
 - 控制台日志在 `.local/backend.log` 和 `.local/frontend.log`，应用日志在 `.local/logs/`，上传文件默认保存在 `.local/uploads/`。
 
@@ -143,7 +158,7 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 
 ## 护理业务数据库
 
-在“服务管理”里先添加护理项目，再把项目编排为护理计划，最后为等级绑定计划并设置费用。三个状态字典分别为 `nursing_project_status`、`nursing_plan_status`、`nursing_level_status`，其中 `1` 表示启用，`0` 表示禁用。普通角色修改记录需要同时具备查询和修改权限。执行 32 号脚本后，有权限的员工可在[护理工作台](http://127.0.0.1:5173/nursing/arrange)查看排期、执行及交接情况。
+在“服务管理”里先添加护理项目，再把项目编排为护理计划，最后为等级绑定计划并设置费用。三个状态字典分别为 `nursing_project_status`、`nursing_plan_status`、`nursing_level_status`，其中 `1` 表示启用，`0` 表示禁用。普通角色修改记录需要同时具备查询和修改权限。
 
 | 页面 | 数据表 | 验证方法 |
 | --- | --- | --- |
@@ -153,11 +168,22 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 
 同一计划里的项目只选一次，多次执行用频次和执行时间表示。修改计划时，省略 `projectPlans` 会保留关联，传入空数组会清空关联。旧客户端仍可传 `nursingProjectPlanList`。删除已绑定的数据前，先修改或删除对应等级，再解除计划中的项目关联。删除计划会同时删除它的明细，保留项目本身。
 
-执行 `mvn -pl zzyl-nursing-platform -am test` 可单独验证护理模块。角色权限、事务回滚、图片存储和 Excel 下载需在运行环境中验证。
+### 配置护理工作台
+
+旧库先按[数据库升级](#数据库升级)核对表结构和菜单权限。即使只用固定分工，排期也需要 44 号脚本创建的 `care_rotation` 表。进入「服务管理 → [护理工作台](http://127.0.0.1:5173/nursing/arrange)」后，按下表排查。
+
+| 现象 | 检查与处理 |
+| --- | --- |
+| 看不到全员任务或分工入口 | 主管需同时具备 `nursing:care:list` 和 `nursing:care:manage`。核对[工作台菜单和授权](sql/32-care-workbench.sql)，更新权限后重新登录。 |
+| 任务清单为空或项目被跳过 | 新库需先办理有效入住。确认床位、入住与合同有效，等级、计划及项目已启用。检查[执行时点](../docs/护理计划时点.md)与频次是否一致，保存计划后由主管补排今日任务。 |
+| 分配时提示「暂无可选护理员」 | 在系统管理中核对员工账号已启用、拥有启用的「护理员」角色（`iot_nurse`），并同时具有 `nursing:care:list`、`nursing:care:execute` 两项权限。仅设置岗位名称不能满足[候选人条件](zzyl-nursing-platform/src/main/resources/mapper/nursing/CareTaskMapper.xml)。 |
+| 后续任务仍待分配 | 分配时勾选「同时设为…默认负责人」，为本次入住按班次保存分工。需要替班时，在「值班与轮班」中设置原岗和每天的值班人，保存整周。核对实际值班人的账号及执行权限。 |
+
+排期按上海时间计算，班次从 00:00、08:00、16:00 开始。修改分工或周轮班只影响后续新生成的任务，已有任务需要单独分配或转派。详见[排期、轮班与交接规则](../docs/护理执行.md)。运行 `mvn -pl zzyl-nursing-platform -am test` 可检查护理模块及其依赖。
 
 ## 房型、床位和入住数据
 
-房间通过房型 ID 关联价格。入住记录保存当时的床位和等级，费用配置和合同通过入住 ID 关联。床位状态 0 表示空闲，入住记录状态 0 表示在住。
+房间通过房型 ID 关联价格。入住记录关联床位和护理等级，费用配置和合同通过入住 ID 关联。`bed.bed_status = 0` 表示空闲，`check_in.status = 0` 表示尚未退住。判定当前在住还需核对合同、时间和床位等条件，详见[入住状态计算](zzyl-nursing-platform/src/main/resources/mapper/nursing/CheckInMapper.xml)。
 
 09 脚本只在对应的一组表全部为空时插入数据。设施示例包含两层楼、四间房和六张床，护理示例包含两个项目、一份计划和一个等级。不会插入老人、家属、合同或入住记录。已有部分数据时，请在管理端补全对应配置。
 
@@ -165,11 +191,13 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 
 11 脚本将原先只记录日期的入住及费用字段扩展到秒。旧值保留为当日零点。新库由 08 直接使用日期时间字段，11 会跳过这些列。
 
-在[入住办理](http://127.0.0.1:5173/enterQuit/checkIn)中可按姓名或完整身份证号查询，列表只显示当前在住记录和脱敏证件号。本地验证请使用脱敏资料和不含个人信息的附件。配置一个已启用的等级和一张可入住的空床后，即可发起申请。合同编号按 HT、十四位时间、四位秒内序号组成。五张表在同一事务内写入，文件上传在办理前完成。
+在[入住办理](http://127.0.0.1:5173/enterQuit/checkIn)中，列表默认显示「已登记（未退住）」，包含预留和到期待办等记录。只看有效入住时选择「当前在住」。可以按姓名或完整身份证号查询，列表中的证件号脱敏显示。续签、换床和退住操作见[入住生命周期](../docs/入住生命周期.md)。
+
+本地验证请使用合成资料和不含个人信息的附件。配置一个已启用的等级和一张可入住的空床后，即可发起申请。合同编号按 HT、十四位时间、四位秒内序号组成。五张表在同一事务内写入，文件上传在办理前完成。
 
 普通角色按岗位分配列表、发起、详情和查看完整入住资料四项权限。只有具备详情权限时，列表才查询头像。入住详情和床位预览默认隐藏证件、出生日期、具体地址、联系方式和家属全名。同时获得详情和完整资料两项权限后，员工可主动核对原件。查看完整资料会产生操作审计，审计不保存资料正文。签约后仍可在普通详情核对收费和合同期限。
 
-新版管理端通过 `POST /nursing/checkIn/search` 的请求体传递 `elderName` 和 `idNumber`，分页参数保留在查询串。旧版 GET 查询保留兼容，调用方应迁移到 POST，避免在地址和访问日志中留下证件号。完整资料通过 `GET /nursing/checkIn/detail/{id}/sensitive` 按需读取，核对后点击“隐藏完整资料”即可回到脱敏视图。
+管理端通过 `POST /nursing/checkIn/search` 的请求体传递 `scope`、`elderName` 和 `idNumber`，分页参数保留在查询串。页面默认传 `OPEN`，选择「当前在住」时传 `ACTIVE`。旧版 GET 查询只返回当前在住记录，调用方应迁移到 POST，避免在地址和访问日志中留下证件号。完整资料通过 `GET /nursing/checkIn/detail/{id}/sensitive` 按需读取，核对后点击“隐藏完整资料”即可回到脱敏视图。
 
 ### 本机图片导入
 
@@ -191,7 +219,7 @@ docker compose exec -T redis redis-cli DEL zzyl:nursingProject:all zzyl:nursingP
 
 #### 本机入住附件
 
-先执行 23，确认开发库中已有在住记录和生效合同。核对完整资料时，基本信息按人像面、国徽面显示证件，入住配置显示本次入住的发票。读取证件、合同或发票需要详情和完整资料两项权限。发起入住时，上传人可在 30 分钟内预览本人刚上传的证件或合同。发票不提供通用上传入口。无附件时隐藏对应项。
+新库的 08 号脚本已包含发票字段，旧库请按[数据库升级](#数据库升级)核对 23 号增量。确认开发库中已有在住记录和生效合同。核对完整资料时，基本信息按人像面、国徽面显示证件，入住配置显示本次入住的发票。读取证件、合同或发票需要详情和完整资料两项权限。发起入住时，上传人可在 30 分钟内预览本人刚上传的证件或合同。发票不提供通用上传入口。无附件时隐藏对应项。
 
 仅使用开发库的虚构档案和配套素材。在 `.local/check-in.txt` 每行写一个素材序号、一个空格和对应合同编号（HT 加 18 位数字）。序号按“身份证背面”文件名的数字填写，对应同号“票据详情”，所有人共用无序号的国徽面。请按档案核对编号，避免按列表顺序分配。
 
@@ -208,6 +236,8 @@ python3 bin/prepare-care.py --check-in .local/check-in.txt > .local/check-in.sql
 1. 打开 [护理项目](http://127.0.0.1:5173/nursing/project)，输入名称后点击搜索。[页面](../zzyl-vue3/src/views/nursing/project/index.vue) 把名称和页码交给 [listProject](../zzyl-vue3/src/api/nursing/project.js)。Vite 去掉 `/dev-api`，将请求转发给 `GET /nursing/project/list`。
 2. [控制器](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/controller/NursingProjectController.java) 检查 `nursing:project:list` 权限并调用 `startPage()`。服务调用 [MyBatis 映射](zzyl-nursing-platform/src/main/resources/mapper/nursing/NursingProjectMapper.xml)，按名称模糊查询，按排序号和编号排序。
 3. 列表返回 `rows` 和 `total`。点击修改会按编号请求详情，表单从 `data` 读取记录。提交时由后端记录操作人。
+
+详情接口使用 [`ApiResult<T>`](zzyl-common/src/main/java/com/zzyl/common/core/domain/ApiResult.java) 封装业务码、消息和可选的 `data`。旧 Java 代码引用 `com.zzyl.common.core.domain.R` 时，需同步更新导入和类型名。HTTP 客户端仍按原字段读取。[控制器模板](zzyl-generator/src/main/resources/vm/java/controller.java.vm)遇到同名实体 `ApiResult` 时使用响应类的全限定名，[模板测试](zzyl-generator/src/test/java/com/zzyl/generator/util/GeneratorTemplateTest.java)会实际编译生成的 Java 源码。
 
 生成护理业务代码时，选择 `com.zzyl.nursing` 包、`nursing` 模块和 Vue 3 Element Plus 模板。护理项目和等级使用单表模板。计划使用主子表模板，先导入 `nursing_project_plan`，再将其设为 `nursing_plan` 的子表，关联字段为 `plan_id`。新库只初始化运行所需的数据，生成器的配置记录可在“系统工具 → 代码生成”中自行导入。再次生成时选择下载压缩包，对比后合入，保留手写校验、关联处理及权限配置。
 
