@@ -5,7 +5,6 @@ import com.zzyl.nursing.care.mapper.CareTaskMapper.Item;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -33,20 +32,33 @@ public class CarePlanner
     {
         private int created;
         private int closed;
-        private int failed;
         private final Set<String> invalid = new LinkedHashSet<>();
+        private final Set<SkippedProject> skipped = new LinkedHashSet<>();
+        private final Set<Long> failedStayIds = new LinkedHashSet<>();
 
         public void add(Result next)
         {
             created += next.created;
             closed += next.closed;
             invalid.addAll(next.invalid);
+            skipped.addAll(next.skipped);
+            failedStayIds.addAll(next.failedStayIds);
         }
 
-        public void failedStay()
+        public int getFailed()
         {
-            failed++;
+            return failedStayIds.size();
         }
+    }
+
+    @lombok.Value
+    public static class SkippedProject
+    {
+        Long planId;
+        String planName;
+        Long projectId;
+        String projectName;
+        String reason;
     }
 
     @Transactional
@@ -64,13 +76,9 @@ public class CarePlanner
         }
 
         LocalDateTime start = now.toLocalDate().atStartOfDay();
-        Set<Long> planned = new HashSet<>(tasks.scheduled(id, start, start.plusDays(1)));
-        Map<Integer, CareTaskMapper.Duty> duties = new HashMap<>();
-        tasks.duties(id).forEach(duty -> duties.put(duty.getShiftNo(), duty));
-        for (Item item : tasks.plans(id))
+        Map<Integer, CareTaskMapper.Duty> duties = null;
+        for (Item item : tasks.unscheduled(id, start, start.plusDays(1)))
         {
-            // 同一项目当日一旦排期，后续修改不再重写已分派的责任和既有执行记录。
-            if (planned.contains(item.getProjectId())) continue;
             List<LocalTime> times;
             try
             {
@@ -80,6 +88,8 @@ public class CarePlanner
             catch (IllegalArgumentException e)
             {
                 result.invalid.add(item.getPlanName() + " · " + item.getProjectName());
+                result.skipped.add(new SkippedProject(item.getPlanId(), item.getPlanName(),
+                    item.getProjectId(), item.getProjectName(), e.getMessage()));
                 continue;
             }
 
@@ -88,6 +98,12 @@ public class CarePlanner
                 LocalDateTime at = now.toLocalDate().atTime(time);
                 if (at.isBefore(stay.getEffectiveFrom()) || at.isAfter(stay.getEffectiveUntil())
                         || (item.getChangedAt() != null && at.isBefore(item.getChangedAt()))) continue;
+                // 仅在本次入住确实有新任务时复核分工，空轮仍检查全部跨日待办。
+                if (duties == null)
+                {
+                    duties = new HashMap<>();
+                    for (CareTaskMapper.Duty duty : tasks.duties(id)) duties.put(duty.getShiftNo(), duty);
+                }
                 CareTask task = new CareTask();
                 task.setCheckInId(id);
                 task.setElderId(stay.getElderId());

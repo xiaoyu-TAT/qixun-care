@@ -20,7 +20,8 @@
           and #{now} between c.start_date and c.end_date and #{now} between k.start_date and k.end_date
         for update
     </select>
-    <select id="plans" resultType="com.zzyl.nursing.care.mapper.CareTaskMapper$Item">
+    <!-- 入住锁内按 uk_care_slot 排除今天已经排过的项目，完成和作废的记录同样保留。 -->
+    <select id="unscheduled" resultType="com.zzyl.nursing.care.mapper.CareTaskMapper$Item">
         select p.id as planId, p.plan_name as planName, j.id as projectId, j.name as projectName,
                d.execute_cycle as cycle, d.execute_frequency as frequency, d.execute_time as expression,
                coalesce(d.update_time, d.create_time) as changedAt
@@ -29,11 +30,11 @@
         join nursing_plan p on p.id = l.plan_id and p.status = 1
         join nursing_project_plan d on d.plan_id = p.id
         join nursing_project j on j.id = d.project_id and j.status = 1
-        where cf.check_in_id = #{id} order by j.id
-    </select>
-    <select id="scheduled" resultType="long">
-        select project_id from care_task
-        where check_in_id = #{id} and scheduled_at &gt;= #{start} and scheduled_at &lt; #{end}
+        where cf.check_in_id = #{id}
+          and not exists (select 1 from care_task t
+                          where t.check_in_id = cf.check_in_id and t.project_id = j.id
+                            and t.scheduled_at &gt;= #{start} and t.scheduled_at &lt; #{end})
+        order by j.id
     </select>
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         insert into care_task (check_in_id, elder_id, plan_id, plan_name, project_id, project_name,

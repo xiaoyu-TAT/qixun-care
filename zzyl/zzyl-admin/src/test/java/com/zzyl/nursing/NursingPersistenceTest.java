@@ -23,6 +23,9 @@ import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
 import com.github.pagehelper.autoconfigure.PageHelperAutoConfiguration;
 import com.zzyl.common.core.domain.model.LoginUser;
+import com.zzyl.common.exception.ServiceException;
+import com.zzyl.nursing.cache.NursingLookupCache;
+import com.zzyl.nursing.service.impl.NursingPlanServiceImpl;
 import com.zzyl.framework.config.ApplicationConfig;
 import com.zzyl.framework.config.MybatisPlusConfig;
 import com.zzyl.framework.interceptor.MyMetaObjectHandler;
@@ -108,6 +111,9 @@ class NursingPersistenceTest
 
         NursingPlan plan = new NursingPlan();
         plan.setPlanName("计划");
+        plan.setStatus(0);
+        plan.setSortNo(31);
+        plan.setRemark("原备注");
         plans.insert(plan);
         NursingLevel level = new NursingLevel();
         level.setPlanId(plan.getId());
@@ -115,5 +121,32 @@ class NursingPersistenceTest
         level.setFee(BigDecimal.TEN);
         levels.insert(level);
         assertEquals("计划", levels.selectNursingLevelById(level.getId()).getPlanName());
+        verifyStatusOnlyActivation(db, plan.getId());
+    }
+
+    private void verifyStatusOnlyActivation(JdbcTemplate db, Long id)
+    {
+        db.execute("create table nursing_project_plan (id bigint primary key, plan_id bigint, project_id bigint, "
+            + "execute_time varchar(50), execute_cycle int, execute_frequency int, remark varchar(255))");
+        db.update("insert into nursing_project(id, name, status) values (42, '合成项目', 1)");
+        db.update("insert into nursing_project_plan values (17, ?, 42, '  早餐后  ', 0, 2, '旧明细')", id);
+        var service = new NursingPlanServiceImpl(plans, org.mockito.Mockito.mock(NursingLookupCache.class));
+        NursingPlan toggle = new NursingPlan();
+        toggle.setId(id);
+        toggle.setStatus(1);
+        String message = assertThrows(ServiceException.class, () -> service.updateNursingPlan(toggle)).getMessage();
+        assertTrue(message.contains("合成项目") && message.contains("42"));
+        assertEquals(0, plans.selectById(id).getStatus());
+        assertEquals("  早餐后  ", plans.selectNursingPlanById(id).getNursingProjectPlanList().get(0).getExecuteTime());
+        db.update("update nursing_project_plan set execute_time='08:00、18:00' where id=17");
+        NursingPlan retry = new NursingPlan();
+        retry.setId(id);
+        retry.setStatus(1);
+        assertEquals(1, service.updateNursingPlan(retry));
+        NursingPlan enabled = plans.selectNursingPlanById(id);
+        assertEquals(1, enabled.getStatus());
+        assertEquals(31, enabled.getSortNo());
+        assertEquals("原备注", enabled.getRemark());
+        assertEquals("旧明细", enabled.getNursingProjectPlanList().get(0).getRemark());
     }
 }

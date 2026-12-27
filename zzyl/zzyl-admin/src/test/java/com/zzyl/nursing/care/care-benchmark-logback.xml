@@ -1,0 +1,4 @@
+<configuration>
+    <!-- 离线基准仅打印轮次结果，避免逐条 SQL 日志干扰耗时。 -->
+    <root level="OFF" />
+</configuration>

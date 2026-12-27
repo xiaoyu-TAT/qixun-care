@@ -2,11 +2,14 @@ package com.zzyl.nursing.dto;
 
 import java.util.List;
 import javax.validation.Valid;
+import javax.validation.constraints.AssertTrue;
 import javax.validation.constraints.Max;
 import javax.validation.constraints.Min;
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
 import javax.validation.constraints.Size;
+import javax.validation.groups.Default;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.zzyl.common.xss.Xss;
 import com.zzyl.nursing.domain.NursingPlan;
@@ -18,6 +21,8 @@ import io.swagger.annotations.ApiModelProperty;
 @ApiModel("护理计划表单")
 public class NursingPlanDto
 {
+    public interface Add extends Default {}
+
     @ApiModelProperty("护理计划ID，修改时必填")
     private Long id;
 
@@ -27,7 +32,7 @@ public class NursingPlanDto
 
     @ApiModelProperty("护理计划名称")
     @Xss
-    @NotBlank(message = "计划名称不能为空")
+    @NotBlank(groups = Add.class, message = "计划名称不能为空")
     @Size(max = 255, message = "计划名称不能超过255个字符")
     private String planName;
 
@@ -45,6 +50,14 @@ public class NursingPlanDto
     @ApiModelProperty("护理计划中的项目执行明细")
     @Valid
     private List<@NotNull(message = "护理项目不能为空") NursingProjectPlan> projectPlans;
+
+    @JsonIgnore
+    @AssertTrue(message = "请填写计划名称。")
+    public boolean isNameOrStatusOnly()
+    {
+        return planName == null ? id != null && projectPlans == null && sortNo == null && remark == null
+            : !planName.isBlank();
+    }
 
     @ApiModelProperty("兼容旧版表单的项目执行明细列表")
     @JsonSetter("nursingProjectPlanList")

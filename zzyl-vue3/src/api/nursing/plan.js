@@ -51,3 +51,7 @@ export function getProjectOptions() {
 export function listAllPlans() {
   return request({ url: '/nursing/plan/all', method: 'get' })
 }
+
+export function previewSchedule(data) {
+  return request({ url: '/nursing/plan/preview', method: 'post', headers: { repeatSubmit: false }, data })
+}

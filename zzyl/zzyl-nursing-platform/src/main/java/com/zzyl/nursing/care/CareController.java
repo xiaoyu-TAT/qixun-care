@@ -48,6 +48,14 @@ public class CareController extends BaseController
         return success(job.refresh());
     }
 
+    @ApiOperation("查看最近一轮自动排期和当日最近一次失败")
+    @PreAuthorize(MANAGE)
+    @GetMapping("/schedule")
+    public AjaxResult schedule()
+    {
+        return success(job.latest());
+    }
+
     @ApiOperation("查询可分配护理员")
     @PreAuthorize(LIST + " and @ss.hasAnyPermi('nursing:care:manage,nursing:care:execute')")
     @GetMapping("/{id}/nurses")

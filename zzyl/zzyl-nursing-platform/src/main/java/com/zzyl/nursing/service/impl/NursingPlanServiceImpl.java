@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.zzyl.common.exception.ServiceException;
 import com.zzyl.nursing.cache.NursingLookupCache;
 import com.zzyl.nursing.cache.NursingLookupCache.Region;
+import com.zzyl.nursing.care.CareSchedule;
 import com.zzyl.nursing.domain.NursingOption;
 import com.zzyl.nursing.domain.NursingPlan;
 import com.zzyl.nursing.domain.NursingProjectPlan;
@@ -51,6 +52,7 @@ public class NursingPlanServiceImpl extends ServiceImpl<NursingPlanMapper, Nursi
     @Transactional
     public int insertNursingPlan(NursingPlan plan)
     {
+        validateSchedule(plan, false);
         try
         {
             plan.setId(null);
@@ -69,6 +71,7 @@ public class NursingPlanServiceImpl extends ServiceImpl<NursingPlanMapper, Nursi
     @Transactional
     public int updateNursingPlan(NursingPlan plan)
     {
+        validateSchedule(plan, true);
         try
         {
             int rows = updateById(plan) ? 1 : 0;
@@ -83,6 +86,41 @@ public class NursingPlanServiceImpl extends ServiceImpl<NursingPlanMapper, Nursi
         catch (DuplicateKeyException e)
         {
             throw new ServiceException("护理计划名称已存在");
+        }
+    }
+
+    private void validateSchedule(NursingPlan plan, boolean editing)
+    {
+        boolean enabled = Integer.valueOf(1).equals(plan.getStatus());
+        List<NursingProjectPlan> items = plan.getNursingProjectPlanList();
+        boolean checkStored = editing && items == null && plan.getStatus() != null;
+        if (checkStored)
+        {
+            // 列表启用只发编号与状态。在同一事务中锁定现存明细，避免校验后被并发编辑替换。
+            NursingPlan stored = baseMapper.lockPlanDetail(plan.getId());
+            if (stored == null) throw new ServiceException("护理计划不存在，请刷新列表。");
+            if (plan.getPlanName() == null)
+            {
+                plan.setPlanName(stored.getPlanName());
+                plan.setSortNo(stored.getSortNo());
+                plan.setRemark(stored.getRemark());
+            }
+            items = stored.getNursingProjectPlanList();
+        }
+        if (!enabled || items == null) return;
+        for (int i = 0; i < items.size(); i++)
+        {
+            NursingProjectPlan item = items.get(i);
+            try
+            {
+                CareSchedule.parse(item.getExecuteCycle(), item.getExecuteFrequency(), item.getExecuteTime());
+            }
+            catch (IllegalArgumentException invalid)
+            {
+                String name = checkStored && item.getProjectName() != null ? "「" + item.getProjectName() + "」" : "";
+                throw new ServiceException("第" + (i + 1) + "项" + name + "（护理项目编号 " + item.getProjectId() + "）"
+                    + invalid.getMessage());
+            }
         }
     }
 

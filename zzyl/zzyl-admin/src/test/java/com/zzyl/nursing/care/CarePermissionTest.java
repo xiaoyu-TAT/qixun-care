@@ -4,6 +4,8 @@ import com.github.pagehelper.PageHelper;
 import com.zzyl.common.core.domain.entity.SysUser;
 import com.zzyl.common.core.domain.model.LoginUser;
 import com.zzyl.framework.web.service.PermissionService;
+import com.zzyl.nursing.controller.NursingPlanController;
+import com.zzyl.nursing.service.INursingPlanService;
 import com.zzyl.nursing.task.CareTaskJob;
 import java.util.List;
 import java.util.Set;
@@ -14,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -24,6 +27,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import static org.mockito.ArgumentMatchers.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -39,13 +44,15 @@ class CarePermissionTest
 
     @TestConfiguration
     @EnableMethodSecurity
-    @Import({PermissionService.class, CareController.class, CareFamilyController.class})
+    @Import({PermissionService.class, CareController.class, CareFamilyController.class, NursingPlanController.class})
     static class Config {}
 
     @MockBean private CareFamilyService family;
     @Autowired private CareFamilyController familyController;
     @MockBean private CareOperations operations;
     @MockBean private CareTaskJob job;
+    @MockBean private INursingPlanService plans;
+    @Autowired private NursingPlanController planController;
     @Autowired private CareController controller;
     private MockMvc mvc;
 
@@ -74,6 +81,26 @@ class CarePermissionTest
     }
 
     @Test
+    void onlyPlanEditorsCanPreviewWithoutReadingOrWritingResidents()
+    {
+        var request = new NursingPlanController.PreviewRequest();
+        request.setExecuteCycle(2);
+        request.setExecuteFrequency(1);
+        request.setExecuteTime("08:30");
+        request.setReferenceDay(java.time.LocalDate.of(2027, 1, 31));
+        login(LIST, MANAGE, "nursing:plan:list");
+        assertThrows(AccessDeniedException.class, () -> planController.preview(request));
+        for (String permission : List.of("nursing:plan:add", "nursing:plan:edit"))
+        {
+            login(permission);
+            var preview = planController.preview(request).getData();
+            assertEquals("2027-01-31", preview.getReferenceDay());
+            assertEquals(3, preview.getDays().size());
+        }
+        verifyNoInteractions(job, operations, plans);
+    }
+
+    @Test
     void onlyManagersWithListPermissionCanAssignOrGenerate() throws Exception
     {
         for (String permission : new String[] { LIST, MANAGE, EXECUTE })
@@ -81,9 +108,18 @@ class CarePermissionTest
             login(permission);
             mvc.perform(put(ASSIGN).contentType("application/json").content(FORM)).andExpect(jsonPath("$.code").value(403));
             mvc.perform(post("/nursing/care/generate")).andExpect(jsonPath("$.code").value(403));
+            mvc.perform(get("/nursing/care/schedule")).andExpect(jsonPath("$.code").value(403));
         }
         verifyNoInteractions(job, operations);
         login(LIST, MANAGE);
+        var result = new CarePlanner.Result();
+        result.getFailedStayIds().add(107L);
+        when(job.latest()).thenReturn(new CareTaskJob.Report(CareFixture.NOW, result, null));
+        mvc.perform(get("/nursing/care/schedule")).andExpect(jsonPath("$.code").value(200))
+            .andExpect(jsonPath("$.data.scannedAt").value("2027-01-12 10:00:00"))
+            .andExpect(jsonPath("$.data.result.failed").value(1))
+            .andExpect(jsonPath("$.data.result.failedStayIds[0]").value(107));
+        verify(job, never()).refresh();
         mvc.perform(put(ASSIGN).contentType("application/json").content(FORM)).andExpect(jsonPath("$.code").value(200));
         verify(operations).assign(eq(15L), eq(7L), argThat(form -> form.getUserId() == 8L && form.getVersion() == 2), any());
     }
