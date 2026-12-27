@@ -10,8 +10,11 @@ class MigrationTests(unittest.TestCase):
     def test_compose_is_the_source_for_fresh_database(self):
         paths = init_files()
         self.assertEqual(["ry_20240629.sql", "quartz.sql"], [p.name for p in paths[:2]])
-        self.assertTrue(any(p.name.startswith("28-") for p in paths))
-        self.assertFalse(any(p.name[:2] in ("21", "22", "23") for p in paths))
+        numbers = [*range(3, 21), *range(24, 38), *range(39, 45)]
+        self.assertEqual(numbers, [int(p.name[:2]) for p in paths[2:]])
+        self.assertEqual(["43-care-plan-times.sql", "44-care-rotation.sql"], [p.name for p in paths[-2:]])
+        markers = set().union(*required_objects(paths).values())
+        self.assertEqual(65, sum(item.startswith("table:") for item in markers))
 
     def test_missing_or_duplicate_mount_blocks_migrations(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -51,6 +54,15 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(1, sum(sql.startswith(SEED) for db, sql in calls if db == "zzyl_upgrade"))
         self.assertEqual(2, sum("CALL ci_check_upgrade()" in sql for db, sql in calls if db == "zzyl_upgrade"))
         self.assertFalse(any("ci_check_upgrade" in sql for db, sql in calls if db == "zzyl"))
+        for database in ("zzyl", "zzyl_upgrade"):
+            self.assertEqual(1, calls.count((database, "SELECT NOT EXISTS (SELECT 1 FROM care_rotation)")))
+        legacy = [sql for db, sql in calls if db == "zzyl_upgrade"]
+        ddl = init_files()[-1].read_text()
+        first, replay = [pos for pos, sql in enumerate(legacy) if sql == ddl]
+        seed, = [pos for pos, sql in enumerate(legacy) if sql.strip().startswith("INSERT INTO care_rotation")]
+        self.assertLess(first, seed)
+        self.assertLess(seed, replay)
+        self.assertTrue(any("FROM care_rotation" in sql and "operator_id" in sql for sql in legacy[replay + 1:]))
         for db in ("zzyl", "zzyl_upgrade"):
             for path in init_files():
                 repeats = 2 if db == "zzyl_upgrade" and path.name[:2].isdigit() and int(path.name[:2]) >= 26 else 1
@@ -69,7 +81,30 @@ class MigrationTests(unittest.TestCase):
     def test_preflight_is_read_only(self):
         for query in SCHEMA_QUERY.lower().strip().rstrip(";").split(";"):
             self.assertTrue(query.strip().startswith("select "))
-        self.assertNotIn("from family_member", SCHEMA_QUERY.lower())
+        for table in ("family_member", "nursing_project_plan", "care_rotation"):
+            self.assertNotIn("from " + table, SCHEMA_QUERY.lower())
+
+    def test_care_upgrade_requires_schedule_fields_and_complete_rotation_schema(self):
+        requirements = required_objects(init_files())
+        complete = set().union(*requirements.values())
+        scripts = {
+            "43-care-plan-times.sql": {
+                "column:nursing_project_plan." + name for name in
+                ("plan_id", "project_id", "execute_time", "execute_cycle", "execute_frequency")
+            },
+            "44-care-rotation.sql": {
+                "table:care_rotation", "engine:care_rotation.innodb", "definition:care_rotation",
+                "unique:care_rotation.primary(shift_no,base_user_id,day_no)",
+                "unique:care_rotation.uk_rotation_day(day_no,user_id)",
+                "check:care_rotation.ck_rotation_day", "check:care_rotation.ck_rotation_shift",
+            } | {"column:care_rotation." + name for name in
+                 ("shift_no", "base_user_id", "day_no", "user_id", "operator_id", "updated_at")},
+        }
+        for script, markers in scripts.items():
+            self.assertFalse(markers - requirements.get(script, set()), script)
+            for missing in markers:
+                with self.subTest(missing=missing), self.assertRaisesRegex(ValueError, script):
+                    verify_schema("\n".join(complete - {missing}))
 
     def test_handover_requires_a_versioned_notification_key(self):
         expected = set().union(*required_objects(init_files()).values())
@@ -128,6 +163,9 @@ class MigrationTests(unittest.TestCase):
             "40": {"check:care_order.ck_care_order_service", "permission:nursing:order:start"},
             "41": {"permission:nursing:archive:list"},
             "42": {"permission:nursing:assistant:tasks", "permission:nursing:assistant:contracts"},
+            "43": {"column:nursing_plan.plan_name", "column:nursing_project.name", "column:nursing_plan.sort_no",
+                   "column:nursing_level.description", "column:nursing_level.plan_id", "column:nursing_project_plan.remark"},
+            "44": {"unique:care_rotation.uk_rotation_day(day_no,user_id)", "check:care_rotation.ck_rotation_day"},
         }
         with tempfile.TemporaryDirectory() as folder:
             for number, required in expected.items():

@@ -65,17 +65,28 @@ class CareWorkflowMysqlIT
         assignment.setUserId(id);
         assignment.setSaveDuty(true);
         tx.executeWithoutResult(s -> care.assign(first, id, assignment, NOW));
+        // 周三、周四由替班员负责零点班。原岗仍是周二手工指定的护理员。
+        long relief = id + 2;
+        CareFixture.rotate(db, 0, id, id, id, id, relief, relief, id, id, id);
         LocalDateTime next = NOW.plusDays(1);
-        assertEquals(2, tx.execute(s -> planner.generate(id, next).getCreated()).intValue());
+        var rescans = CareFixture.concurrent(4, () -> tx.execute(s -> planner.generate(id, next).getCreated()));
+        assertEquals(2, rescans.stream().mapToInt(Integer::intValue).sum());
         long task = db.queryForObject(morning, Long.class, id, next.withHour(7));
-        assertEquals(id, db.queryForObject("select assignee_id from care_task where id=?", Long.class, task));
+        assertEquals(id, db.queryForObject("select user_id from care_duty where check_in_id=? and shift_no=0", Long.class, id));
+        assertEquals(relief, db.queryForObject("select assignee_id from care_task where id=?", Long.class, task));
+        assertEquals(relief, db.queryForObject("select to_user_id from care_transfer where task_id=? and kind=2",
+            Long.class, task));
         assertNull(db.queryForObject("select assignee_id from care_task where check_in_id=? and scheduled_at=?",
             Long.class, id, next.withHour(20)));
 
         var handover = new CareRequest.Target();
         handover.setVersion(0);
         handover.setUserId(id + 1);
-        tx.executeWithoutResult(s -> care.handover(task, id, handover, next));
+        tx.executeWithoutResult(s -> care.handover(task, relief, handover, next));
+        db.update("update care_rotation set user_id=? where base_user_id=? and shift_no=0 and day_no=3", id, id);
+        assertEquals(0, tx.execute(s -> planner.generate(id, next).getCreated()).intValue());
+        assertEquals(relief, db.queryForObject("select assignee_id from care_task where id=? and version=1 "
+            + "and pending_to_id=?", Long.class, task, id + 1));
         var shift = new BriefWindow("shift", id, next);
         var pending = briefs.read(shift, id + 1, false);
         assertEquals(1, pending.getCounts().getTransferring());
@@ -87,7 +98,7 @@ class CareWorkflowMysqlIT
         var result = new CareRequest.Execution();
         result.setVersion(2);
         result.setAbnormal(false);
-        assertThrows(ServiceException.class, () -> tx.executeWithoutResult(s -> care.execute(task, id, result, next)));
+        assertThrows(ServiceException.class, () -> tx.executeWithoutResult(s -> care.execute(task, relief, result, next)));
         tx.executeWithoutResult(s -> care.execute(task, id + 1, result, next));
         assertEquals(id + 1, db.queryForObject("select executor_id from care_task where id=? and status=1", Long.class, task));
         assertEquals(2, care.history(task, id + 1, false, next).size());
@@ -105,6 +116,20 @@ class CareWorkflowMysqlIT
         assertTrue(care.list(new CareQuery(), id + 1, false, next).isEmpty());
         assertThrows(ServiceException.class, () -> briefs.read(shift, id + 1, false));
         assertThrows(ServiceException.class, () -> briefs.read(shift, id, true));
+
+        // 新入住重新指定原岗，停用替班后仍生成任务，交给主管分配。
+        mapper.saveDuty(id + 1, 0, id, id, next);
+        db.update("update sys_user set status='1' where user_id=?", relief);
+        assertEquals(2, tx.execute(s -> planner.generate(id + 1, next.plusDays(1)).getCreated()).intValue());
+        assertEquals(0, db.queryForObject("select count(assignee_id) from care_task where check_in_id=?", Integer.class, id + 1));
+
+        // 仅清除本例的模板。后续新任务恢复固定分工，已生成的待分配任务保持原样。
+        assertEquals(7, db.update("delete from care_rotation where shift_no=0 and base_user_id=?", id));
+        LocalDateTime afterClear = next.plusDays(2);
+        assertEquals(2, tx.execute(s -> planner.generate(id + 1, afterClear).getCreated()).intValue());
+        assertEquals(id, db.queryForObject("select assignee_id from care_task where check_in_id=? and scheduled_at=?",
+            Long.class, id + 1, afterClear.withHour(7)));
+        assertEquals(1, db.queryForObject("select count(assignee_id) from care_task where check_in_id=?", Integer.class, id + 1));
     }
 
     private void prepare(JdbcTemplate db, long id)
@@ -121,7 +146,7 @@ class CareWorkflowMysqlIT
         db.update("insert into nursing_level(id,name,plan_id,fee) values(?,?,?,0)", id, name, id);
         db.update("insert into nursing_project_plan(plan_id,project_id,execute_time,execute_cycle,execute_frequency,"
             + "create_time,update_time) values(?,?,'07:00、20:00',0,2,'2027-01-01','2027-01-01')", id, id);
-        for (long user : new long[] { id, id + 1 })
+        for (long user : new long[] { id, id + 1, id + 2 })
         {
             db.update("insert into sys_user(user_id,user_name,nick_name) values(?,?,?)", user, "care" + user, "合成护理员");
             db.update("insert into sys_user_role(user_id,role_id) select ?,role_id from sys_role where role_key='iot_nurse'", user);

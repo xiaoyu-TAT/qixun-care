@@ -81,6 +81,14 @@ final class CareFixture
         return tx.execute(status -> fn.get());
     }
 
+    static void rotate(JdbcTemplate db, int shift, long base, long operator, long... week)
+    {
+        if (week.length != 7) throw new IllegalArgumentException("请按周一至周日提供七天排班。");
+        for (int day = 1; day <= 7; day++)
+            db.update("insert into care_rotation(shift_no,base_user_id,day_no,user_id,operator_id) values(?,?,?,?,?)",
+                shift, base, day, week[day - 1], operator);
+    }
+
     static <T> List<T> concurrent(int size, Callable<T> fn) throws Exception
     {
         var barrier = new CyclicBarrier(size);

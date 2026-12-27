@@ -56,7 +56,14 @@ def prepare() -> str:
                     archive((OUTPUT / key).with_suffix(".jpg"), detail)
             values.append(f"('{name}','/common/attachments/local/{key}')")
 
-    sql = (ROOT / "sql/22-care-catalog.sql").read_text(encoding="utf-8")
+    # 22 会从临时表中剔除已有计划。只在本次导入的事务里修正剩余计划。
+    seed = (ROOT / "sql/22-care-catalog.sql").read_text(encoding="utf-8").rstrip()
+    repair = (ROOT / "sql/43-care-plan-times.sql").read_text(encoding="utf-8")
+    marker = "-- 导入时限定本批新增计划"
+    if not seed.endswith("COMMIT;") or repair.count(marker) != 1:
+        raise SystemExit("请核对护理目录的事务边界和时点修正范围。")
+    repair = repair.replace(marker, "JOIN care_plan added ON added.seq = p.sort_no AND added.name = p.plan_name")
+    sql = seed[:-len("COMMIT;")] + repair + "\nCOMMIT;\n"
     return (
         "SET NAMES utf8mb4;\n"
         "CREATE TEMPORARY TABLE care_image (asset VARCHAR(50) PRIMARY KEY, path VARCHAR(255) NOT NULL) "

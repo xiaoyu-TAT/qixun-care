@@ -12,10 +12,17 @@ class CareSchedulingBenchmark
     @Test
     void measure() throws Exception
     {
+        measure(false);
+        measure(true);
+    }
+
+    private void measure(boolean rotation) throws Exception
+    {
         for (int size : new int[] {100, 500, 1000, 3000})
         {
             CareFixture f = new CareFixture();
             seed(f, size);
+            if (rotation) CareFixture.rotate(f.db, 0, 7, 15, 7, 8, 7, 7, 7, 7, 7);
             CarePlanner planner = new CarePlanner(f.mapper, 60);
             String version = f.db.queryForObject("select h2version()", String.class);
             for (int round = 0; round < 3; round++)
@@ -40,12 +47,16 @@ class CareSchedulingBenchmark
                     + "where lower(trim(sql_statement)) like 'select %' or lower(trim(sql_statement)) like 'insert %' "
                     + "or lower(trim(sql_statement)) like 'update %' or lower(trim(sql_statement)) like 'delete %'", Long.class);
                 f.db.execute("set query_statistics false");
-                System.out.printf(Locale.ROOT, "H2 %s stays=%d round=%d SQL=%d ms=%.1f created=%d failed=%d skipped=%d%n",
-                    version, size, round, sql, elapsed / 1_000_000.0, result.getCreated(), failed, result.getInvalid().size());
+                System.out.printf(Locale.ROOT, "H2 %s rotation=%b stays=%d round=%d SQL=%d ms=%.1f created=%d failed=%d skipped=%d%n",
+                    version, rotation, size, round, sql, elapsed / 1_000_000.0, result.getCreated(), failed, result.getInvalid().size());
                 assertEquals(0, failed);
                 assertEquals(0, result.getInvalid().size());
+                // 轮班与固定岗共用一条分工查询，暖轮无需读取分工。
+                assertEquals(1L + (round == 0 ? 9 : 4) * size, sql);
                 assertEquals(round == 0 ? size * 3 : 0, result.getCreated());
                 assertEquals(size * 3, f.db.queryForObject("select count(*) from care_task", Integer.class));
+                assertEquals(size, f.db.queryForObject("select count(*) from care_task where shift_no=0 and assignee_id=?",
+                    Integer.class, rotation ? 8L : 7L));
                 assertEquals(size, f.db.queryForObject("select count(*) from care_reminder", Integer.class));
                 assertEquals(size, f.db.queryForObject("select count(*) from care_transfer", Integer.class));
             }

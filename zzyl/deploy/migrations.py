@@ -44,7 +44,7 @@ values(1,1,'模拟已完成报警',now(),now(),1,1,'ci-device','模拟设备','c
 
 def exercise_migrations(run):
     """仅对 CI 当次创建的两个空库执行，旧库阶段只重放 26 起的增量。"""
-    from test_order_upgrade import seed_legacy, verify_upgrade
+    from test_order_upgrade import seed_legacy, verify_empty_rotation, verify_upgrade
 
     fresh, legacy = "zzyl", "zzyl_upgrade"
     for database in (fresh, legacy):
@@ -58,6 +58,7 @@ def exercise_migrations(run):
         run(legacy, path.read_text())
     run(legacy, HISTORY)
     verify_schema(run(fresh, SCHEMA_QUERY))
+    verify_empty_rotation(run, fresh)
     expected = run(fresh, STRUCTURE)
     for attempt in range(2):
         for path in files[boundary:]:
@@ -65,7 +66,7 @@ def exercise_migrations(run):
                 seed_legacy(run)
             run(legacy, path.read_text())
         verify_schema(run(legacy, SCHEMA_QUERY))
-        verify_upgrade(run)
+        verify_upgrade(run, attempt)
         if not expected or run(legacy, STRUCTURE) != expected:
             raise ValueError("旧库升级后的列或索引与新库不一致。")
         if run(legacy, """
@@ -82,6 +83,15 @@ SCHEMA_QUERY = """
 select concat('table:',lower(table_name)) from information_schema.tables where table_schema=database();
 select concat('column:',lower(table_name),'.',lower(column_name))
 from information_schema.columns where table_schema=database();
+select 'engine:care_rotation.innodb' from information_schema.tables
+where table_schema=database() and table_name='care_rotation' and engine='InnoDB';
+select 'definition:care_rotation' from information_schema.columns
+where table_schema=database() and table_name='care_rotation' and is_nullable='NO'
+    and ((column_name in ('shift_no','day_no') and column_type='tinyint')
+      or (column_name in ('base_user_id','user_id','operator_id') and column_type='bigint')
+      or (column_name='updated_at' and column_type='datetime'
+          and lower(column_default) in ('current_timestamp','current_timestamp()')))
+having count(*)=6;
 select concat('datetime:',lower(table_name),'.',lower(column_name))
 from information_schema.columns where table_schema=database() and data_type='datetime'
     and table_name in ('check_in','check_in_config','contract','device');
@@ -180,6 +190,19 @@ def required_objects(files):
                "index:alert_data.ix_archive_alerts(report_check_in_id,elder_id,id)"},
         "42": {"permission:nursing:assistant:tasks", "permission:nursing:assistant:alerts",
                "permission:nursing:assistant:contracts"},
+        # 43 仅修正原始样例。预检核对所需字段，是否执行过须查维护记录。
+        "43": {"column:nursing_project.id", "column:nursing_project.name"}
+              | {"column:nursing_plan." + name for name in ("id", "plan_name", "sort_no", "create_by", "remark")}
+              | {"column:nursing_level." + name for name in ("plan_id", "name", "create_by", "description")}
+              | {"column:nursing_project_plan." + name for name in
+                 ("plan_id", "project_id", "execute_time", "execute_cycle", "execute_frequency",
+                  "create_by", "update_by", "remark")},
+        "44": {"engine:care_rotation.innodb", "definition:care_rotation",
+               "unique:care_rotation.primary(shift_no,base_user_id,day_no)",
+               "unique:care_rotation.uk_rotation_day(day_no,user_id)",
+               "check:care_rotation.ck_rotation_day", "check:care_rotation.ck_rotation_shift"}
+              | {"column:care_rotation." + name for name in
+                 ("shift_no", "base_user_id", "day_no", "user_id", "operator_id", "updated_at")},
     }
     if any(path.name.startswith("39-") for path in files):
         upgrades["35"].remove(OLD_DELIVERY_KEY)

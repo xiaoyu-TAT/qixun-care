@@ -14,6 +14,14 @@ export function automaticSchedule() {
   return request({ url: path + '/schedule', method: 'get' })
 }
 
+export function getCareRotation() {
+  return request({ url: path + '/rotation', method: 'get' })
+}
+
+export function saveCareRotation(data) {
+  return request({ url: path + '/rotation', method: 'put', data })
+}
+
 export function careNurses(id) {
   return request({ url: path + '/' + id + '/nurses', method: 'get' })
 }

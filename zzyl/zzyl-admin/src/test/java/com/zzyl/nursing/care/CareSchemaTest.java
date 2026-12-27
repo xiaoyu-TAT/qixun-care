@@ -15,11 +15,12 @@ class CareSchemaTest
 {
     static void migrate(JdbcTemplate db) throws Exception
     {
-        String script = Files.readString(Paths.get("../sql/31-care-tasks.sql"))
-            .replaceAll("(?m)^--.*$", "").replaceAll("ENGINE=InnoDB[^;]+", "");
-        for (String statement : script.split(";"))
+        for (String name : new String[] { "31-care-tasks", "44-care-rotation" })
         {
-            if (!statement.isBlank()) db.execute(statement);
+            String script = Files.readString(Paths.get("../sql/" + name + ".sql"))
+                .replaceAll("(?m)^--.*$", "").replaceAll("ENGINE=InnoDB[^;]+", "");
+            for (String statement : script.split(";"))
+                if (!statement.isBlank()) db.execute(statement);
         }
     }
 
@@ -34,7 +35,14 @@ class CareSchemaTest
             + " scheduled_at, due_at, shift_no) values (?, 4, 5, '合成计划', 6, '合成项目', "
             + "'2027-01-01 09:00:00','2027-01-01 10:00:00', 1)";
         db.update(insert, 1);
+        String rotate = "insert into care_rotation(shift_no,base_user_id,day_no,user_id,operator_id) values(?,?,?,?,1)";
+        db.update(rotate, 0, 7, 1, 8);
         migrate(db);
+        assertEquals(8L, db.queryForObject("select user_id from care_rotation", Long.class));
+        assertThrows(DuplicateKeyException.class, () -> db.update(rotate, 0, 7, 1, 7));
+        assertThrows(DuplicateKeyException.class, () -> db.update(rotate, 2, 9, 1, 8));
+        assertThrows(DataIntegrityViolationException.class, () -> db.update(rotate, 0, 7, 8, 7));
+        assertThrows(DataIntegrityViolationException.class, () -> db.update(rotate, 3, 7, 2, 7));
         assertThrows(DuplicateKeyException.class, () -> db.update(insert, 1));
         assertThrows(DataIntegrityViolationException.class, () -> db.update(insert, 3));
         db.update(insert, 2);

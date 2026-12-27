@@ -261,3 +261,258 @@ test('详情只读加载分工与交班历史', async t => {
   await page.submit()
   assert.equal(calls.length, 1)
 })
+
+const rotation = async () => (await vite.ssrLoadModule('/src/views/nursing/arrange/RotationDialog.vue')).default
+const rotationUrl = '/nursing/care/rotation'
+const template = () => ({
+  revision: 'v1',
+  staff: ['原岗甲', '原岗乙', '替班丙', '替班丁'].map((name, i) => ({ id: i + 1, name })),
+  rows: [
+    { shiftNo: 0, baseUserId: 1, days: [1, 1, 1, 1, 3, 1, 1] },
+    { shiftNo: 2, baseUserId: 2, days: [2, 2, 2, 2, 2, 2, 4] }
+  ]
+})
+
+test('护理员不能打开轮班，工作台不会预取轮班人员', async t => {
+  const { page, calls } = mount(t, Board, 'execute')
+  page.openRotation()
+  assert.equal(page.rotationOpen, false)
+  assert.equal(calls.some(c => c.url === rotationUrl), false)
+})
+
+test('主管打开轮班后，暂停后台轮询并保留任务筛选', async t => {
+  const { page, calls } = mount(t, Board, 'manage')
+  await setImmediate()
+  page.filters.day = '2027-01-01'
+  await page.search()
+  const before = calls.length
+  page.openRotation()
+  window.tick()
+  assert.equal(page.rotationOpen, true)
+  assert.equal(page.applied.day, '2027-01-01')
+  assert.equal(calls.length, before)
+})
+
+test('跨年周从周一开始，按当日原岗或值班人搜索，周模板搜索涵盖七天', async t => {
+  const { page, calls } = mount(t, await rotation(), 'manage', () => ({ data: template() }), { initialDay: '2027-01-01' })
+  await setImmediate()
+  assert.equal(calls[0].url, rotationUrl)
+  assert.equal(calls[0].method, 'get')
+  assert.deepEqual(page.week, ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03'])
+  assert.equal(page.dayIndex, 4)
+  page.keyword = '替班丙'
+  assert.equal(page.filtered.length, 1)
+  page.day = page.week[6]
+  assert.equal(page.dayIndex, 6)
+  assert.equal(page.filtered.length, 0)
+  page.keyword = '原岗乙'
+  assert.equal(page.filtered[0].days[page.dayIndex], 4)
+  page.view = 'week'
+  page.keyword = '替班丙'
+  page.shift = 0
+  assert.equal(page.filtered.length, 1)
+  page.shift = 2
+  assert.equal(page.filtered.length, 0)
+  page.day = '2027-01-04'
+  assert.equal(page.dayIndex, 0)
+  assert.equal(calls.length, 1)
+})
+
+test('编辑副本不污染模板，跨班次同日冲突同时标记两岗，筛选后仍阻止提交', async t => {
+  const { page, calls } = mount(t, await rotation(), 'manage', () => ({ data: template() }))
+  await setImmediate()
+  page.view = 'week'
+  page.edit(page.rows[1])
+  page.editing.days[4] = 3
+  assert.equal(page.rows[1].days[4], 2)
+  page.apply()
+  page.shift = 0
+  assert.equal(page.issues.size, 2)
+  assert.match(page.issues.get(1), /周五/)
+  await page.save()
+  assert.equal(calls.length, 1)
+  page.edit(page.rows[0])
+  page.editing.days[4] = 2
+  page.apply()
+  assert.equal(page.issues.size, 0)
+})
+
+test('空模板能新增原岗，默认七天本人值班，禁止重复原岗及不完整排班', async t => {
+  const { page, calls } = mount(t, await rotation(), 'manage', () => ({ data: { ...template(), rows: [] } }))
+  await setImmediate()
+  page.edit()
+  page.selectBase(3)
+  assert.deepEqual(page.editing.days, Array(7).fill(3))
+  page.apply()
+  page.edit()
+  assert.ok(!page.available.some(n => n.id === 3))
+  page.selectBase(3)
+  page.apply()
+  assert.equal(page.rows.length, 1)
+  page.rows[0].days.pop()
+  assert.equal(page.issues.size, 1)
+  await page.save()
+  assert.equal(calls.length, 1)
+})
+
+test('历史停用人员以编号显示，修正后才能提交；移除最后一岗必须确认清空', async t => {
+  const data = template()
+  data.rows[0].days[0] = 90
+  data.rows[1].baseUserId = 91
+  const { page, calls } = mount(t, await rotation(), 'manage', ({ method }) => method === 'get' ? { data } : { code: 200 })
+  await setImmediate()
+  assert.equal(page.issues.size, 2)
+  assert.match(page.name(90), /90/)
+  await page.remove(page.rows[1])
+  assert.equal(page.issues.size, 1)
+  await page.save()
+  assert.equal(calls.length, 1)
+  await page.remove(page.rows[0])
+  const confirmations = []
+  page.proxy.$modal.confirm = async message => { confirmations.push(message); throw Error('取消') }
+  await page.save()
+  assert.match(confirmations[0], /清空/)
+  assert.equal(calls.length, 1)
+  assert.equal(page.dirty, true)
+  page.proxy.$modal.confirm = async () => true
+  await page.save()
+  assert.deepEqual(calls[1].data, { revision: 'v1', rows: [] })
+})
+
+test('保存提交整周和原始版本，失败保留修改，连点仅一次，成功回读最新版本', async t => {
+  let data = template()
+  let fail = true
+  const { page, calls, messages } = mount(t, await rotation(), 'manage', config => {
+    if (config.method === 'get') return { data }
+    if (fail) throw Error('版本冲突')
+    data = { ...data, revision: 'v2', rows: config.data.rows }
+    return { code: 200 }
+  })
+  await setImmediate()
+  await page.save()
+  assert.equal(calls.length, 1)
+  page.edit(page.rows[0])
+  page.editing.days[1] = 3
+  page.apply()
+  await Promise.all([page.save(), page.save()])
+  assert.equal(page.rows[0].days[1], 3)
+  assert.equal(page.dirty, true)
+  assert.equal(page.saving, false)
+  assert.equal(messages.length, 0)
+  assert.equal(calls.length, 2)
+  assert.equal(calls[1].url, rotationUrl)
+  assert.equal(calls[1].method, 'put')
+  assert.deepEqual(calls[1].data, { revision: 'v1', rows: page.rows })
+  fail = false
+  await page.save()
+  assert.deepEqual(calls.map(c => c.method), ['get', 'put', 'put', 'get'])
+  assert.equal(page.dirty, false)
+  assert.equal(page.revision, 'v2')
+  assert.equal(messages.length, 1)
+})
+
+test('编辑原岗返回后保留筛选，取消编辑不改动草稿，同名人员以编号区分', async t => {
+  const data = template()
+  data.staff[1].name = data.staff[0].name
+  const { page } = mount(t, await rotation(), 'manage', () => ({ data }))
+  await setImmediate()
+  page.view = 'week'
+  page.shift = 0
+  page.keyword = '原岗甲'
+  assert.notEqual(page.name(1), page.name(2))
+  page.edit(page.rows[0])
+  page.editing.days[1] = 3
+  page.cancelEdit()
+  assert.equal(page.dirty, false)
+  page.edit(page.rows[0])
+  page.editing.days[1] = 3
+  page.apply()
+  assert.equal(page.shift, 0)
+  assert.equal(page.keyword, '原岗甲')
+  assert.equal(page.filtered.length, 1)
+  assert.equal(page.filtered[0].days[1], 3)
+})
+
+test('初次读取失败可重试；保存成功但回读失败时，禁止用旧版本再次写入', async t => {
+  let reads = 0
+  const { page, calls } = mount(t, await rotation(), 'manage', ({ method }) => {
+    if (method === 'put') return { code: 200 }
+    if (++reads % 2) throw Error('合成读取失败')
+    return { data: { ...template(), revision: 'v' + reads } }
+  })
+  await setImmediate()
+  assert.match(page.failure, /读取失败/)
+  await page.reload()
+  assert.equal(page.failure, '')
+  await page.remove(page.rows[0])
+  await page.save()
+  assert.equal(page.revision, null)
+  assert.match(page.failure, /已保存/)
+  await page.save()
+  await page.reload()
+  assert.equal(calls.filter(c => c.method === 'put').length, 1)
+  assert.equal(page.revision, 'v4')
+  assert.equal(page.loading, false)
+})
+
+test('取消关闭和重新加载时保留草稿；提交未完成时不允许关闭、编辑或重复提交', async t => {
+  let resolveSave
+  let closed = 0
+  const { page, calls } = mount(t, await rotation(), 'manage', ({ method }) => method === 'get' ?
+    { data: template() } : new Promise(resolve => { resolveSave = resolve }), { onClose: () => closed++ })
+  await setImmediate()
+  await page.remove(page.rows[0])
+  page.proxy.$modal.confirm = async () => { throw Error('取消') }
+  await page.reload()
+  await page.close()
+  assert.equal(calls.length, 1)
+  assert.equal(closed, 0)
+  assert.equal(page.rows.length, 1)
+  page.proxy.$modal.confirm = async () => true
+  const pending = page.save()
+  await setImmediate()
+  assert.equal(page.saving, true)
+  await page.close()
+  page.edit(page.rows[0])
+  await page.remove(page.rows[0])
+  await page.save()
+  assert.equal(closed, 0)
+  assert.equal(page.editing, null)
+  assert.equal(page.rows.length, 1)
+  assert.equal(calls.length, 2)
+  resolveSave({ code: 200 })
+  await pending
+  await page.close()
+  assert.equal(closed, 1)
+})
+
+test('上海午夜和跨年周周日按上海日期计算', async () => {
+  const { today } = await vite.ssrLoadModule('/src/views/nursing/arrange/task.js')
+  const { weekOf } = await vite.ssrLoadModule('/src/views/nursing/arrange/rotation.js')
+  const now = Date.now
+  try {
+    Date.now = () => Date.parse('2026-12-31T15:59:59Z')
+    assert.equal(today(), '2026-12-31')
+    Date.now = () => Date.parse('2026-12-31T16:00:00Z')
+    assert.equal(today(), '2027-01-01')
+    assert.deepEqual(weekOf(today()), weekOf('2027-01-03'))
+  } finally {
+    Date.now = now
+  }
+})
+
+test('移除原岗时提示仍参与替班的人员只在当班时接单', async t => {
+  const data = template()
+  data.rows[0].days[6] = 2
+  const { page } = mount(t, await rotation(), 'manage', () => ({ data }))
+  await setImmediate()
+  let message
+  page.proxy.$modal.confirm = async text => { message = text }
+  await page.remove(page.rows[1])
+  assert.match(message, /替班/)
+  assert.match(message, /待分配/)
+  assert.equal(page.rows.length, 1)
+  await page.remove(page.rows[0])
+  assert.match(message, /默认分工/)
+  assert.doesNotMatch(message, /仍在其他原岗替班/)
+})
