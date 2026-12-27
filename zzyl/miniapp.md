@@ -83,7 +83,9 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 
 小程序首次显示 10 份，每次加载更多时重新读取要展示的范围。单次请求最多 100 份。例如查询前 110 份时，若原第 111 份在读取第二批前续签并排到首位，总数仍是 111。直接拼接会重复原第 100 份，漏掉刚续签的合同。编号尾号可能相同，也不能拿来去重。
 
-后端按会员当前有权查看的完整列表生成 `data.revision`。[分页处理器](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/iot/ContractPageCollector.java)在同一次有序查询中逐条计算版本和总数，只保留请求页的摘要。页码和每页条数不影响版本。顺序、合同身份或摘要发生变化时，版本随之变化。客户端只比较这个字符串是否相等，不展示、不持久化，也不用它代替会员鉴权。
+后端按会员当前有权查看的完整列表生成 `data.revision`。[分页处理器](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/iot/ContractPageCollector.java)在同一次有序查询中逐条计算版本和总数，只保留请求页的摘要。每次取页仍要遍历该会员的全部授权摘要。[合同查询](zzyl-nursing-platform/src/main/resources/mapper/nursing/MemberHealthMapper.xml)单独启用 Connector/J 流式读取，避免驱动在内存里缓存全部结果。
+
+页码和每页条数不影响版本。顺序、合同身份或摘要发生变化时，版本随之变化。客户端只比较这个字符串是否相等，不展示、不持久化，也不用它代替会员鉴权。
 
 1. 同一次加载需要多批时，暂存各批结果，核对版本、总数和分页完整性。全部一致后才整体替换列表。
 2. 中途发现版本或总数变化时，丢弃本轮结果，自动从第一批重读一次。若重读期间继续变化，清空列表并提示重新加载。

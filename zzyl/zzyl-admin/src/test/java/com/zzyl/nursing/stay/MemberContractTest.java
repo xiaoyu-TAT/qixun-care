@@ -5,10 +5,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.pagehelper.PageInterceptor;
 import com.zzyl.nursing.booking.BookingPage;
 import com.zzyl.nursing.iot.MemberHealthService;
+import com.zzyl.nursing.iot.mapper.MemberHealthMapper;
 import com.zzyl.nursing.mapper.FamilyMemberMapper;
 import com.zzyl.nursing.member.MemberContractController;
 import java.time.LocalDateTime;
 import java.util.Properties;
+import org.apache.ibatis.mapping.ResultSetType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -34,6 +36,11 @@ public class MemberContractTest extends StayFixture
         config.setProperty("helperDialect", "mysql");
         paging.setProperties(config);
         sql.getConfiguration().addInterceptor(paging);
+        // 先核对 Connector/J 的流式读取条件。H2 不接受负数，仅在本用例的内存库取消该提示。
+        var statement = sql.getConfiguration().getMappedStatement(MemberHealthMapper.class.getName() + ".contracts");
+        assertEquals(ResultSetType.FORWARD_ONLY, statement.getResultSetType());
+        assertEquals(Integer.MIN_VALUE, statement.getFetchSize());
+        sql.getConfiguration().newMetaObject(statement).setValue("fetchSize", null);
         controller = new MemberContractController(new MemberHealthService(health, mock(FamilyMemberMapper.class)));
         db.execute("drop alias now");
         db.execute("create alias now for \"" + MemberContractTest.class.getName() + ".midnight\"");
