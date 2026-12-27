@@ -11,6 +11,11 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * 查询和整体保存护理周排班。
+ *
+ * @author zzyl
+ */
 @Api(tags = "护理周排班")
 @RestController
 @RequestMapping("/nursing/care/rotation")
