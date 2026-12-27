@@ -24,8 +24,10 @@
         join family_watch_link link on link.member_id = m.id and link.check_in_id = c.id
     </sql>
     <!-- 已到生效时间但尚未刷新状态的合同也可见，列表不读取原件和完整编号。 -->
-    <select id="contracts" resultType="com.zzyl.nursing.vo.MemberContractVo">
-        select case when char_length(trim(k.contract_number)) &gt; 4
+    <!-- Connector/J 用 Integer.MIN_VALUE 开启逐行读取，正数在默认连接下仍会缓存全量结果。 -->
+    <select id="contracts" resultType="com.zzyl.nursing.vo.MemberContractVo"
+            resultSetType="FORWARD_ONLY" fetchSize="-2147483648" useCache="false">
+        select k.id as contractId, case when char_length(trim(k.contract_number)) &gt; 4
                     then concat('****', right(trim(k.contract_number), 4)) else '****' end as contractNo,
                e.name as elderName, k.sign_date as signDate, k.start_date as startTime, k.end_date as endTime
         <include refid="authorizedStay"/>

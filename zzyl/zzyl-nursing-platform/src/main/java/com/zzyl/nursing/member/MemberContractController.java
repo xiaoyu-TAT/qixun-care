@@ -1,15 +1,12 @@
 package com.zzyl.nursing.member;
 
-import com.github.pagehelper.PageInfo;
 import com.zzyl.common.constant.HttpStatus;
 import com.zzyl.common.core.domain.AjaxResult;
 import com.zzyl.nursing.booking.BookingPage;
 import com.zzyl.nursing.iot.MemberHealthService;
-import com.zzyl.nursing.vo.MemberContractVo;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import io.swagger.annotations.ApiParam;
-import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -44,7 +41,6 @@ public class MemberContractController
         {
             return AjaxResult.error(HttpStatus.BAD_REQUEST, "请更新栖巡家属端小程序后再查看合同。");
         }
-        PageInfo<MemberContractVo> page = new PageInfo<>(family.contracts(member, query));
-        return AjaxResult.success(Map.of("records", page.getList(), "total", page.getTotal(), "pages", page.getPages()));
+        return AjaxResult.success(family.contracts(member, query));
     }
 }

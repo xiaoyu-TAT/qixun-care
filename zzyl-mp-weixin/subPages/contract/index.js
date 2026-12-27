@@ -13,6 +13,14 @@ function summary({ contractNo, elderName, signDate, startTime, endTime, status }
   return { key, contractNo, elderName, signDate, startTime, endTime, status };
 }
 
+function completeBatch(data, pageNum, pageSize) {
+  if (!data || !Number.isSafeInteger(data.total) || data.total < 0
+      || data.pages !== Math.ceil(data.total / pageSize)) return false;
+  const remaining = Math.max(0, data.total - (pageNum - 1) * pageSize);
+  return Array.isArray(data.records) && data.records.length === Math.min(pageSize, remaining)
+    && data.records.every(row => row && row.status === "生效中");
+}
+
 Page({
   data: empty(),
   onLoad() {
@@ -46,7 +54,7 @@ Page({
     wx.navigateTo({ url: "/pages/login/index" });
   },
 
-  async load(limit = STEP) {
+  async load(limit = STEP, restarted = false) {
     const request = ++this.sequence;
     const token = session();
     if (!token) {
@@ -56,12 +64,12 @@ Page({
     if (this.owner !== token) limit = STEP;
     this.owner = token;
     this.limit = limit;
-    this.setData(limit > STEP ? { busy: true, error: "" } : { ...empty(), busy: true });
+    this.setData(limit > STEP && !restarted ? { busy: true, error: "" } : { ...empty(), busy: true });
 
     // 续签可在总数不变时改变排序。每次从头读取要展示的记录，全部成功后整体替换。
     const pageSize = Math.min(limit, MAX_PAGE_SIZE);
     const rows = [];
-    let total;
+    let total, revision;
     for (let pageNum = 1; rows.length < limit; pageNum++) {
       const response = await getContractList({ pageNum, pageSize }).catch(() => null);
       if (request !== this.sequence) return;
@@ -78,17 +86,29 @@ Page({
         return;
       }
       const data = response && response.code === 200 && response.data;
-      if (!data || !Array.isArray(data.records) || !Number.isInteger(data.total) || !Number.isInteger(data.pages)
-          || data.records.some(row => !row || row.status !== "生效中")) {
+      if (!completeBatch(data, pageNum, pageSize)) {
         this.setData({ ...empty(), error: response
           ? "暂时无法加载合同，请稍后重试。若问题持续，请联系养老机构。"
           : "合同加载失败，请检查网络后重试。" });
         return;
       }
-      if (pageNum > 1 && total !== data.total) return this.load();
-      total = data.total;
+      // 单批可兼容旧服务。跨批必须核对完整授权列表的版本，不能用脱敏编号去重。
+      const multiple = pageNum > 1 || Math.min(limit, data.total) > pageSize;
+      if (multiple && (typeof data.revision !== "string" || !data.revision.trim())) {
+        this.setData({ ...empty(), error: "暂时无法核对合同列表，请下拉刷新或稍后重试。" });
+        return;
+      }
+      if (pageNum === 1) {
+        total = data.total;
+        revision = data.revision;
+      } else if (total !== data.total || revision !== data.revision) {
+        // 变动可能来自解绑。清空旧记录，按原目标范围从头重读一次。
+        if (!restarted) return this.load(limit, true);
+        this.setData({ ...empty(), error: "合同列表仍在变化，请稍后下拉刷新或重试。" });
+        return;
+      }
       for (const row of data.records.slice(0, limit - rows.length)) rows.push(summary(row, rows.length));
-      if (!data.records.length || pageNum >= data.pages || rows.length >= total) break;
+      if (rows.length >= total) break;
     }
     this.setData({ rows, busy: false, hasMore: rows.length < total });
   }

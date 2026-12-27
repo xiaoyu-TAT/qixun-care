@@ -67,7 +67,7 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 | --- | --- | --- |
 | 护理服务目录 | 顶层 `rows`、`total`、`pages` | [访客浏览护理服务](#访客浏览护理服务) |
 | 家人列表 | `/member/user/list-by-page` 返回 `data` 数组与顶层 `total`，`/member/user/my` 直接返回 `data` 数组 | [家人及手表数据](iot.md#家属端验证) |
-| 我的合同 | `data.records`、`data.total`、`data.pages` | [当前入住合同摘要](#我的合同) |
+| 我的合同 | `data.records`、`data.total`、`data.pages`、`data.revision` | [合同摘要与跨批次核对](#我的合同) |
 | 预约、订单、账单列表 | `data.rows`、`data.total` | [参观和探访](../docs/预约服务.md#规则与接口) · [订单履约、评价和账单核对](../docs/护理订单.md#接口) |
 | 护理反馈、健康周报 | 反馈返回 `data.records`、`data.hasMore`，周报返回 `data.days` 及汇总数 | [家属反馈与周报](../docs/护理执行.md#家属护理反馈) |
 
@@ -79,11 +79,28 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 
 按签约时间、合同 ID 倒序分页。每条记录只包含长者姓名 `elderName`、脱敏编号 `contractNo`、签约日期 `signDate`、有效期 `startTime` 与 `endTime`、状态 `status`。日期按北京时间显示为 `yyyy-MM-dd`，状态为「生效中」。合同编号最多保留末四位，原编号不超过四位时全部遮盖。接口不返回证件、电话、合同原件或下载地址。
 
-续签会改变排序，即使总数没变，翻页时也可能出现重复或遗漏。小程序首次显示 10 份，每次加载更多时重新查询要展示的范围并替换列表，单次请求最多 100 份。尾号可能相同，不能用于去重。
+### 多批次加载
 
-升级时先部署后端，再更新小程序。旧版会额外发送 `page` 参数并依赖旧版家人详情结构。服务端对这种请求返回业务码 `400` 和升级提示，不返回合同记录。旧版页面可能无法展示提示，请更新后再进入「我的合同」。复用现有入住合同及家人关联表，无需新增 SQL。
+小程序首次显示 10 份，每次加载更多时重新读取要展示的范围。单次请求最多 100 份。例如查询前 110 份时，若原第 111 份在读取第二批前续签并排到首位，总数仍是 111。直接拼接会重复原第 100 份，漏掉刚续签的合同。编号尾号可能相同，也不能拿来去重。
 
-可用[页面回归](bin/test-mini-contract.cjs)、[会员接口测试](zzyl-admin/src/test/java/com/zzyl/security/MemberSecurityTest.java)和[合同查询用例](zzyl-admin/src/test/java/com/zzyl/nursing/stay/MemberContractTest.java)分别核对续签后加载更多、重新登录、旧版请求、失效绑定和日期边界。
+后端按会员当前有权查看的完整列表生成 `data.revision`。[分页处理器](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/iot/ContractPageCollector.java)在同一次有序查询中逐条计算版本和总数，只保留请求页的摘要。每次取页仍要遍历该会员的全部授权摘要。[合同查询](zzyl-nursing-platform/src/main/resources/mapper/nursing/MemberHealthMapper.xml)单独启用 Connector/J 流式读取，避免驱动在内存里缓存全部结果。
+
+页码和每页条数不影响版本。顺序、合同身份或摘要发生变化时，版本随之变化。客户端只比较这个字符串是否相等，不展示、不持久化，也不用它代替会员鉴权。
+
+1. 同一次加载需要多批时，暂存各批结果，核对版本、总数和分页完整性。全部一致后才整体替换列表。
+2. 中途发现版本或总数变化时，丢弃本轮结果，自动从第一批重读一次。若重读期间继续变化，清空列表并提示重新加载。
+3. 后端回退到未提供版本的旧版时，单批仍可显示。跨批缺少版本时停止合并，请先核对后端版本。旧版小程序不会校验批次，完整修复需要同时更新小程序。
+
+升级时先部署后端，再更新小程序。更早的客户端会额外发送 `page` 参数并依赖旧版家人详情结构。服务端对这种请求返回业务码 `400` 和升级提示，不返回合同记录。旧版页面可能无法展示提示，请更新后再进入「我的合同」。复用现有入住合同及家人关联表，无需新增 SQL。
+
+### 合同回归
+
+在 `zzyl/` 下运行以下命令，核对[页面重读与重试](bin/test-mini-contract.cjs)、[会员接口与旧参数](zzyl-admin/src/test/java/com/zzyl/security/MemberSecurityTest.java)、[版本与日期边界](zzyl-admin/src/test/java/com/zzyl/nursing/stay/MemberContractTest.java)。[MySQL 集成用例](zzyl-admin/src/test/java/com/zzyl/security/MemberWatchIT.java)由 CI 的独立数据库任务执行。
+
+```sh
+node --test bin/test-mini-contract.cjs
+mvn -B -ntp -pl zzyl-admin -am -Dtest=MemberContractTest,MemberSecurityTest -Dsurefire.failIfNoSpecifiedTests=false test
+```
 
 ## 微信工程维护与 uni-app 回迁
 

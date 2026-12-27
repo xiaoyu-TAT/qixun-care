@@ -1,6 +1,5 @@
 package com.zzyl.nursing.iot;
 
-import com.github.pagehelper.PageHelper;
 import com.zzyl.common.constant.HttpStatus;
 import com.zzyl.common.exception.ServiceException;
 import com.zzyl.nursing.booking.BookingPage;
@@ -64,10 +63,11 @@ public class MemberHealthService
         return mapper.family(member);
     }
 
-    public List<MemberContractVo> contracts(Long member, BookingPage query)
+    public MemberContractVo.Page contracts(Long member, BookingPage query)
     {
-        PageHelper.startPage(query.getPageNum(), query.getPageSize());
-        return mapper.contracts(member);
+        ContractPageCollector page = new ContractPageCollector(member, query);
+        mapper.contracts(member, page);
+        return page.finish();
     }
 
     public List<PropertyReading> properties(Long member, String iotId)
