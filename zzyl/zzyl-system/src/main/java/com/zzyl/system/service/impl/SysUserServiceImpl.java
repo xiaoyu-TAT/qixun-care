@@ -3,6 +3,7 @@ package com.zzyl.system.service.impl;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
+import javax.validation.ConstraintViolationException;
 import javax.validation.Validator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import com.zzyl.common.annotation.DataScope;
+import com.zzyl.common.constant.HttpStatus;
 import com.zzyl.common.constant.UserConstants;
 import com.zzyl.common.core.domain.entity.SysRole;
 import com.zzyl.common.core.domain.entity.SysUser;
@@ -39,6 +41,8 @@ import com.zzyl.system.service.ISysUserService;
 @Service
 public class SysUserServiceImpl implements ISysUserService
 {
+    private static final String PROTECTED_ADMIN = "不允许操作超级管理员用户";
+    private static final String USER_SCOPE_DENIED = "没有权限访问用户数据！";
     private static final Logger log = LoggerFactory.getLogger(SysUserServiceImpl.class);
 
     @Autowired
@@ -226,7 +230,7 @@ public class SysUserServiceImpl implements ISysUserService
     {
         if (StringUtils.isNotNull(user.getUserId()) && user.isAdmin())
         {
-            throw new ServiceException("不允许操作超级管理员用户");
+            throw new ServiceException(PROTECTED_ADMIN);
         }
     }
 
@@ -245,7 +249,7 @@ public class SysUserServiceImpl implements ISysUserService
             List<SysUser> users = SpringUtils.getAopProxy(this).selectUserList(user);
             if (StringUtils.isEmpty(users))
             {
-                throw new ServiceException("没有权限访问用户数据！");
+                throw new ServiceException(USER_SCOPE_DENIED);
             }
         }
     }
@@ -485,9 +489,9 @@ public class SysUserServiceImpl implements ISysUserService
     @Override
     public String importUser(List<SysUser> userList, Boolean isUpdateSupport, String operName)
     {
-        if (StringUtils.isNull(userList) || userList.size() == 0)
+        if (CollectionUtils.isEmpty(userList))
         {
-            throw new ServiceException("导入用户数据不能为空！");
+            throw new ServiceException("没有可导入的用户数据，请填写导入模板后重新上传。");
         }
         int successNum = 0;
         int failureNum = 0;
@@ -495,6 +499,9 @@ public class SysUserServiceImpl implements ISysUserService
         StringBuilder failureMsg = new StringBuilder();
         for (SysUser user : userList)
         {
+            // 用导入顺序定位数据，避免在回执和操作日志中展示账号。
+            int position = successNum + failureNum + 1;
+            String label = "<br/>第 " + position + " 条";
             try
             {
                 // 验证是否存在这个用户
@@ -508,7 +515,7 @@ public class SysUserServiceImpl implements ISysUserService
                     user.setCreateBy(operName);
                     userMapper.insertUser(user);
                     successNum++;
-                    successMsg.append("<br/>" + successNum + "、账号 " + user.getUserName() + " 导入成功");
+                    successMsg.append(label).append("导入成功。");
                 }
                 else if (isUpdateSupport)
                 {
@@ -520,31 +527,52 @@ public class SysUserServiceImpl implements ISysUserService
                     user.setUpdateBy(operName);
                     userMapper.updateUser(user);
                     successNum++;
-                    successMsg.append("<br/>" + successNum + "、账号 " + user.getUserName() + " 更新成功");
+                    successMsg.append(label).append("更新成功。");
                 }
                 else
                 {
                     failureNum++;
-                    failureMsg.append("<br/>" + failureNum + "、账号 " + user.getUserName() + " 已存在");
+                    failureMsg.append(label).append("的账号已存在，请更换账号或勾选“是否更新已经存在的用户数据”。");
                 }
             }
             catch (Exception e)
             {
                 failureNum++;
-                String msg = "<br/>" + failureNum + "、账号 " + user.getUserName() + " 导入失败：";
-                failureMsg.append(msg + e.getMessage());
-                log.error(msg, e);
+                failureMsg.append(label).append("导入失败。").append(importFailureHint(e, position));
             }
         }
         if (failureNum > 0)
         {
-            failureMsg.insert(0, "很抱歉，导入失败！共 " + failureNum + " 条数据格式不正确，错误如下：");
-            throw new ServiceException(failureMsg.toString());
+            throw new ServiceException("本次导入成功 " + successNum + " 条，失败 " + failureNum + " 条。" + failureMsg);
         }
-        else
+        return "数据已全部导入成功！共 " + successNum + " 条。" + successMsg;
+    }
+
+    private static String importFailureHint(Exception error, int position)
+    {
+        if (error instanceof ServiceException)
         {
-            successMsg.insert(0, "恭喜您，数据已全部导入成功！共 " + successNum + " 条，数据如下：");
+            Integer code = ((ServiceException) error).getCode();
+            if (Integer.valueOf(HttpStatus.UNAUTHORIZED).equals(code))
+            {
+                throw new ServiceException("登录已过期，请重新登录。", HttpStatus.UNAUTHORIZED);
+            }
+            // 数据范围校验沿用无状态码的业务异常，仅匹配已知提示。
+            if (Integer.valueOf(HttpStatus.FORBIDDEN).equals(code)
+                    || StringUtils.equalsAny(error.getMessage(), USER_SCOPE_DENIED, "没有权限访问部门数据！"))
+            {
+                return "没有操作该用户或所属部门的权限，请联系管理员授权。";
+            }
+            if (PROTECTED_ADMIN.equals(error.getMessage()))
+            {
+                return "不能更新超级管理员，请移除该条数据。";
+            }
         }
-        return successMsg.toString();
+        if (error instanceof ConstraintViolationException)
+        {
+            return "用户信息格式不正确，请按模板检查账号、昵称、邮箱和手机号码。";
+        }
+        log.error("S 导入用户失败，数据序号={}，异常类型={}", position, error.getClass().getSimpleName());
+        return "服务暂时不可用，请稍后重试。若问题持续，请联系管理员。";
     }
 }

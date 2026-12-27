@@ -107,7 +107,7 @@ public class SysRegisterService
         {
             throw new CaptchaExpireException();
         }
-        if (!code.equalsIgnoreCase(captcha))
+        if (!captcha.equalsIgnoreCase(code))
         {
             throw new CaptchaException();
         }

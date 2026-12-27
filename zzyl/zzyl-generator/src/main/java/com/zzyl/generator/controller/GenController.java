@@ -110,7 +110,7 @@ public class GenController extends BaseController
      * 导入表结构（保存）
      */
     @PreAuthorize("@ss.hasPermi('tool:gen:import')")
-    @Log(title = "代码生成", businessType = BusinessType.IMPORT)
+    @Log(title = "代码生成", businessType = BusinessType.IMPORT, isSaveRequestData = false)
     @PostMapping("/importTable")
     public AjaxResult importTableSave(String tables)
     {
@@ -125,7 +125,7 @@ public class GenController extends BaseController
      * 创建表结构（保存）
      */
     @PreAuthorize("@ss.hasRole('admin')")
-    @Log(title = "创建表", businessType = BusinessType.OTHER)
+    @Log(title = "创建表", businessType = BusinessType.OTHER, isSaveRequestData = false)
     @PostMapping("/createTable")
     public AjaxResult createTableSave(String sql)
     {
@@ -153,8 +153,8 @@ public class GenController extends BaseController
         }
         catch (Exception e)
         {
-            logger.error(e.getMessage(), e);
-            return AjaxResult.error("创建表结构异常");
+            logger.error("S 创建或导入表结构失败，异常类型={}", e.getClass().getSimpleName());
+            return AjaxResult.error("建表或导入失败，请先确认表是否已创建。若已创建，请直接导入表结构。");
         }
     }
 

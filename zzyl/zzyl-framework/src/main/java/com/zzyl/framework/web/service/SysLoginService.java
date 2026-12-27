@@ -1,9 +1,14 @@
 package com.zzyl.framework.web.service;
 
+import java.util.Set;
+import java.util.TimerTask;
 import javax.annotation.Resource;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
@@ -17,8 +22,10 @@ import com.zzyl.common.exception.ServiceException;
 import com.zzyl.common.exception.user.BlackListException;
 import com.zzyl.common.exception.user.CaptchaException;
 import com.zzyl.common.exception.user.CaptchaExpireException;
+import com.zzyl.common.exception.user.UserException;
 import com.zzyl.common.exception.user.UserNotExistsException;
 import com.zzyl.common.exception.user.UserPasswordNotMatchException;
+import com.zzyl.common.exception.user.UserPasswordRetryLimitExceedException;
 import com.zzyl.common.utils.DateUtils;
 import com.zzyl.common.utils.MessageUtils;
 import com.zzyl.common.utils.StringUtils;
@@ -37,6 +44,9 @@ import com.zzyl.system.service.ISysUserService;
 @Component
 public class SysLoginService
 {
+    private static final Logger log = LoggerFactory.getLogger(SysLoginService.class);
+    private static final Set<String> ACCOUNT_STATUS_KEYS = Set.of("user.password.delete", "user.blocked");
+
     @Autowired
     private TokenService tokenService;
 
@@ -76,28 +86,58 @@ public class SysLoginService
             // 该方法会去调用UserDetailsServiceImpl.loadUserByUsername
             authentication = authenticationManager.authenticate(authenticationToken);
         }
-        catch (Exception e)
+        catch (RuntimeException e)
         {
-            if (e instanceof BadCredentialsException)
-            {
-                AsyncManager.me().execute(AsyncFactory.recordLogininfor(username, Constants.LOGIN_FAIL, MessageUtils.message("user.password.not.match")));
-                throw new UserPasswordNotMatchException();
-            }
-            else
-            {
-                AsyncManager.me().execute(AsyncFactory.recordLogininfor(username, Constants.LOGIN_FAIL, e.getMessage()));
-                throw new ServiceException(e.getMessage());
-            }
+            RuntimeException failure = safeLoginFailure(e);
+            recordLoginFailure(username, failure.getMessage());
+            throw failure;
         }
         finally
         {
             AuthenticationContextHolder.clearContext();
         }
-        AsyncManager.me().execute(AsyncFactory.recordLogininfor(username, Constants.LOGIN_SUCCESS, MessageUtils.message("user.login.success")));
+        submitLoginRecord(AsyncFactory.recordLogininfor(username, Constants.LOGIN_SUCCESS, MessageUtils.message("user.login.success")));
         LoginUser loginUser = (LoginUser) authentication.getPrincipal();
         recordLoginInfo(loginUser.getUserId());
         // 生成token
         return tokenService.createToken(loginUser);
+    }
+
+    private RuntimeException safeLoginFailure(RuntimeException exception)
+    {
+        // Spring 会用同一种认证异常包装密码校验失败和依赖故障，只还原已知的本地提示。
+        Throwable reason = exception instanceof InternalAuthenticationServiceException && exception.getCause() != null
+                ? exception.getCause() : exception;
+        if (reason instanceof BadCredentialsException || reason instanceof UserPasswordNotMatchException
+                || reason instanceof UserNotExistsException)
+        {
+            return new UserPasswordNotMatchException();
+        }
+        if (reason instanceof UserPasswordRetryLimitExceedException)
+        {
+            var retry = (UserPasswordRetryLimitExceedException) reason;
+            return new ServiceException(MessageUtils.message("user.password.retry.limit.exceed", retry.getArgs()));
+        }
+        if (reason instanceof UserException)
+        {
+            String key = ((UserException) reason).getCode();
+            if (key != null && ACCOUNT_STATUS_KEYS.contains(key))
+            {
+                return new ServiceException(MessageUtils.message(key));
+            }
+        }
+        log.error("S 登录认证失败，异常类型={}", reason.getClass().getSimpleName());
+        return new ServiceException("服务暂时不可用，请稍后重试。若问题持续，请联系管理员。");
+    }
+
+    private void recordLoginFailure(String username, String message)
+    {
+        submitLoginRecord(AsyncFactory.recordLogininfor(username, Constants.LOGIN_FAIL, message));
+    }
+
+    void submitLoginRecord(TimerTask task)
+    {
+        AsyncManager.me().execute(task);
     }
 
     /**
@@ -117,13 +157,13 @@ public class SysLoginService
             String captcha = redisCache.getCacheObject(verifyKey);
             if (captcha == null)
             {
-                AsyncManager.me().execute(AsyncFactory.recordLogininfor(username, Constants.LOGIN_FAIL, MessageUtils.message("user.jcaptcha.expire")));
+                recordLoginFailure(username, MessageUtils.message("user.jcaptcha.expire"));
                 throw new CaptchaExpireException();
             }
             redisCache.deleteObject(verifyKey);
-            if (!code.equalsIgnoreCase(captcha))
+            if (!captcha.equalsIgnoreCase(code))
             {
-                AsyncManager.me().execute(AsyncFactory.recordLogininfor(username, Constants.LOGIN_FAIL, MessageUtils.message("user.jcaptcha.error")));
+                recordLoginFailure(username, MessageUtils.message("user.jcaptcha.error"));
                 throw new CaptchaException();
             }
         }
@@ -139,28 +179,28 @@ public class SysLoginService
         // 用户名或密码为空 错误
         if (StringUtils.isEmpty(username) || StringUtils.isEmpty(password))
         {
-            AsyncManager.me().execute(AsyncFactory.recordLogininfor(username, Constants.LOGIN_FAIL, MessageUtils.message("not.null")));
+            recordLoginFailure(username, MessageUtils.message("not.null"));
             throw new UserNotExistsException();
         }
         // 密码如果不在指定范围内 错误
         if (password.length() < UserConstants.PASSWORD_MIN_LENGTH
                 || password.length() > UserConstants.PASSWORD_MAX_LENGTH)
         {
-            AsyncManager.me().execute(AsyncFactory.recordLogininfor(username, Constants.LOGIN_FAIL, MessageUtils.message("user.password.not.match")));
+            recordLoginFailure(username, MessageUtils.message("user.password.not.match"));
             throw new UserPasswordNotMatchException();
         }
         // 用户名不在指定范围内 错误
         if (username.length() < UserConstants.USERNAME_MIN_LENGTH
                 || username.length() > UserConstants.USERNAME_MAX_LENGTH)
         {
-            AsyncManager.me().execute(AsyncFactory.recordLogininfor(username, Constants.LOGIN_FAIL, MessageUtils.message("user.password.not.match")));
+            recordLoginFailure(username, MessageUtils.message("user.password.not.match"));
             throw new UserPasswordNotMatchException();
         }
         // IP黑名单校验
         String blackStr = configService.selectConfigByKey("sys.login.blackIPList");
         if (IpUtils.isMatchedIp(blackStr, IpUtils.getIpAddr()))
         {
-            AsyncManager.me().execute(AsyncFactory.recordLogininfor(username, Constants.LOGIN_FAIL, MessageUtils.message("login.blocked")));
+            recordLoginFailure(username, MessageUtils.message("login.blocked"));
             throw new BlackListException();
         }
     }

@@ -8,9 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.zzyl.common.constant.Constants;
 import com.zzyl.common.constant.ScheduleConstants;
-import com.zzyl.common.utils.ExceptionUtil;
 import com.zzyl.common.utils.JobMetrics;
-import com.zzyl.common.utils.StringUtils;
 import com.zzyl.common.utils.bean.BeanUtils;
 import com.zzyl.common.utils.spring.SpringUtils;
 import com.zzyl.quartz.domain.SysJob;
@@ -47,7 +45,7 @@ public abstract class AbstractQuartzJob implements Job
         }
         catch (Exception e)
         {
-            log.error("任务执行异常  - ：", e);
+            log.error("S 定时任务执行失败，任务编号={}，异常类型={}", sysJob.getJobId(), e.getClass().getSimpleName());
             after(context, sysJob, e);
         }
     }
@@ -85,8 +83,7 @@ public abstract class AbstractQuartzJob implements Job
         if (e != null)
         {
             sysJobLog.setStatus(Constants.FAIL);
-            String errorMsg = StringUtils.substring(ExceptionUtil.getExceptionMessage(e), 0, 2000);
-            sysJobLog.setExceptionInfo(errorMsg);
+            sysJobLog.setExceptionInfo(SysJobLog.FAILURE_MESSAGE);
         }
         else
         {

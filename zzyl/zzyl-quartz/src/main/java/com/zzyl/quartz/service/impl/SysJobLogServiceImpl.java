@@ -27,7 +27,9 @@ public class SysJobLogServiceImpl implements ISysJobLogService
     @Override
     public List<SysJobLog> selectJobLogList(SysJobLog jobLog)
     {
-        return jobLogMapper.selectJobLogList(jobLog);
+        List<SysJobLog> rows = jobLogMapper.selectJobLogList(jobLog);
+        rows.forEach(this::hideException);
+        return rows;
     }
 
     /**
@@ -39,7 +41,18 @@ public class SysJobLogServiceImpl implements ISysJobLogService
     @Override
     public SysJobLog selectJobLogById(Long jobLogId)
     {
-        return jobLogMapper.selectJobLogById(jobLogId);
+        SysJobLog row = jobLogMapper.selectJobLogById(jobLogId);
+        hideException(row);
+        return row;
+    }
+
+    /** 历史记录可能含有异常原文。列表、详情与导出统一在读取时处理。 */
+    private void hideException(SysJobLog row)
+    {
+        if (row != null && row.getExceptionInfo() != null && !row.getExceptionInfo().isBlank())
+        {
+            row.setExceptionInfo(SysJobLog.FAILURE_MESSAGE);
+        }
     }
 
     /**

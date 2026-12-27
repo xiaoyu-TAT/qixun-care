@@ -10,8 +10,8 @@ import org.springframework.stereotype.Service;
 import com.zzyl.common.core.domain.entity.SysUser;
 import com.zzyl.common.core.domain.model.LoginUser;
 import com.zzyl.common.enums.UserStatus;
-import com.zzyl.common.exception.ServiceException;
-import com.zzyl.common.utils.MessageUtils;
+import com.zzyl.common.exception.user.UserException;
+import com.zzyl.common.exception.user.UserNotExistsException;
 import com.zzyl.common.utils.StringUtils;
 import com.zzyl.system.service.ISysUserService;
 
@@ -41,17 +41,17 @@ public class UserDetailsServiceImpl implements UserDetailsService
         if (StringUtils.isNull(user))
         {
             log.info("登录用户：{} 不存在.", username);
-            throw new ServiceException(MessageUtils.message("user.not.exists"));
+            throw new UserNotExistsException();
         }
         else if (UserStatus.DELETED.getCode().equals(user.getDelFlag()))
         {
             log.info("登录用户：{} 已被删除.", username);
-            throw new ServiceException(MessageUtils.message("user.password.delete"));
+            throw new UserException("user.password.delete", null);
         }
         else if (UserStatus.DISABLE.getCode().equals(user.getStatus()))
         {
             log.info("登录用户：{} 已被停用.", username);
-            throw new ServiceException(MessageUtils.message("user.blocked"));
+            throw new UserException("user.blocked", null);
         }
 
         passwordService.validate(user);

@@ -18,6 +18,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.security.access.AccessDeniedException;
 import com.zzyl.framework.web.service.PermissionService;
 import com.zzyl.common.exception.ServiceException;
+import com.zzyl.common.exception.file.FileNameLengthLimitExceededException;
+import com.zzyl.common.exception.file.FileSizeLimitExceededException;
+import com.zzyl.common.exception.file.InvalidExtensionException;
 import com.zzyl.common.utils.file.AttachmentPaths;
 import com.zzyl.common.utils.file.MimeTypeUtils;
 import com.zzyl.oss.AttachmentStorage;
@@ -131,14 +134,9 @@ public class CommonController
             ajax.put("originalFilename", file.getOriginalFilename());
             return ajax;
         }
-        catch (ServiceException e)
-        {
-            return AjaxResult.error(e.getMessage());
-        }
         catch (Exception e)
         {
-            log.warn("附件上传失败，类型 {}，原因 {}", category, e.getClass().getSimpleName());
-            return AjaxResult.error("上传失败，请检查文件格式与存储配置");
+            return uploadFailure(e);
         }
     }
 
@@ -242,8 +240,8 @@ public class CommonController
             List<String> originalFilenames = new ArrayList<String>();
             for (MultipartFile file : files)
             {
-                // 上传并返回新文件名称
-                String fileName = FileUploadUtils.upload(filePath, file);
+                // 三参重载保留文件校验异常的类型，便于区分输入问题和存储故障。
+                String fileName = FileUploadUtils.upload(filePath, file, MimeTypeUtils.DEFAULT_ALLOWED_EXTENSION);
                 String url = serverConfig.getUrl() + fileName;
                 urls.add(url);
                 fileNames.add(fileName);
@@ -259,8 +257,35 @@ public class CommonController
         }
         catch (Exception e)
         {
-            return AjaxResult.error(e.getMessage());
+            return uploadFailure(e);
         }
+    }
+
+    private static AjaxResult uploadFailure(Exception e)
+    {
+        if (e instanceof InvalidExtensionException)
+        {
+            return AjaxResult.error("文件格式不支持，请重新选择文件。");
+        }
+        if (e instanceof FileNameLengthLimitExceededException)
+        {
+            return AjaxResult.error("文件名过长，请缩短至 " + FileUploadUtils.DEFAULT_FILE_NAME_LENGTH + " 个字符以内。");
+        }
+        if (e instanceof FileSizeLimitExceededException)
+        {
+            return AjaxResult.error("文件过大，请压缩后重新上传。");
+        }
+        if (e instanceof ServiceException)
+        {
+            // 仅保留 AttachmentStorage.save 明确给出的文件校验提示。
+            String message = e.getMessage();
+            if (AttachmentStorage.INVALID_UPLOAD.equals(message) || AttachmentStorage.IMAGE_MISMATCH.equals(message))
+            {
+                return AjaxResult.error(message);
+            }
+        }
+        log.warn("S 文件上传失败，异常类型={}", e.getClass().getSimpleName());
+        return AjaxResult.error("文件上传失败，请稍后重试。若问题持续，请联系管理员。");
     }
 
     /**
