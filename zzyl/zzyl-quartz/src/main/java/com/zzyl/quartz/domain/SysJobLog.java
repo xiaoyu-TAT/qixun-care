@@ -13,6 +13,8 @@ import com.zzyl.common.core.domain.BaseEntity;
  */
 public class SysJobLog extends BaseEntity
 {
+    public static final String FAILURE_MESSAGE = "任务执行失败，请联系管理员核对任务配置和服务状态。";
+
     private static final long serialVersionUID = 1L;
 
     /** ID */

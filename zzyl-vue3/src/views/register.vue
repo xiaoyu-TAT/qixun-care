@@ -42,6 +42,8 @@
           size="large"
           v-model="registerForm.code"
           auto-complete="off"
+          :disabled="!codeUrl"
+          :validate-event="!!codeUrl"
           @keyup.enter="handleRegister"
         >
           <template #prefix><svg-icon icon-class="validCode" class="el-input__icon input-icon" /></template>
@@ -61,7 +63,8 @@
 
 <script setup>
 import { ElMessageBox } from "element-plus"
-import { getCodeImg, register } from "@/api/login"
+import { register } from "@/api/login"
+import { useCaptcha } from "@/composables/useCaptcha"
 import AuthLayout from '@/components/AuthLayout/index.vue'
 
 const router = useRouter()
@@ -100,9 +103,8 @@ const registerRules = {
   code: [{ required: true, trigger: "change", message: "请输入验证码" }]
 }
 
-const codeUrl = ref("")
+const { captchaEnabled, codeUrl, getCode, refreshAfterFailure } = useCaptcha(registerForm)
 const loading = ref(false)
-const captchaEnabled = ref(true)
 
 function handleRegister() {
   proxy.$refs.registerRef.validate(valid => {
@@ -115,22 +117,10 @@ function handleRegister() {
         }).then(() => {
           router.push("/login")
         }).catch(() => {})
-      }).catch(() => {
+      }).catch(error => {
         loading.value = false
-        if (captchaEnabled) {
-          getCode()
-        }
+        refreshAfterFailure(error)
       })
-    }
-  })
-}
-
-function getCode() {
-  getCodeImg().then(res => {
-    captchaEnabled.value = res.captchaEnabled === undefined ? true : res.captchaEnabled
-    if (captchaEnabled.value) {
-      codeUrl.value = "data:image/gif;base64," + res.img
-      registerForm.value.uuid = res.uuid
     }
   })
 }

@@ -26,6 +26,9 @@ import org.springframework.web.multipart.MultipartFile;
 @Service
 public class AttachmentStorage
 {
+    public static final String INVALID_UPLOAD = "请选择文件并指定有效的业务类型";
+    public static final String IMAGE_MISMATCH = "图片内容和格式不匹配";
+
     private static final String LOCAL_STORAGE = "local";
     private static final String OSS_STORAGE = "oss";
     private static final String IMAGE_MIME_PREFIX = "image/";
@@ -45,7 +48,7 @@ public class AttachmentStorage
     {
         if (!AttachmentPaths.isCategory(category) || file == null || file.isEmpty())
         {
-            throw new ServiceException("请选择文件并指定有效的业务类型");
+            throw new ServiceException(INVALID_UPLOAD);
         }
         String[] allowed = "common".equals(category) ? MimeTypeUtils.DEFAULT_ALLOWED_EXTENSION
                 : "health-report".equals(category) ? new String[] {"pdf"}
@@ -58,7 +61,7 @@ public class AttachmentStorage
             String mime = contentType(key);
             if (mime.startsWith(IMAGE_MIME_PREFIX) && !mime.equals(URLConnection.guessContentTypeFromStream(in)))
             {
-                throw new ServiceException("图片内容和格式不匹配");
+                throw new ServiceException(IMAGE_MISMATCH);
             }
             if (oss != null)
             {

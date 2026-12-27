@@ -28,6 +28,8 @@
           v-model="loginForm.code"
           size="large"
           autocomplete="off"
+          :disabled="!codeUrl"
+          :validate-event="!!codeUrl"
           @keyup.enter="handleLogin"
         >
           <template #prefix><svg-icon icon-class="validCode" class="el-input__icon input-icon" /></template>
@@ -47,7 +49,7 @@
 </template>
 
 <script setup>
-import { getCodeImg } from "@/api/login"
+import { useCaptcha } from "@/composables/useCaptcha"
 import Cookies from "js-cookie"
 import useUserStore from '@/store/modules/user'
 import AuthLayout from '@/components/AuthLayout/index.vue'
@@ -72,10 +74,8 @@ const loginRules = {
   code: [{ required: true, trigger: "change", message: "请输入验证码" }]
 }
 
-const codeUrl = ref("")
+const { captchaEnabled, codeUrl, getCode, refreshAfterFailure } = useCaptcha(loginForm)
 const loading = ref(false)
-// 验证码开关
-const captchaEnabled = ref(true)
 // 注册开关
 const register = ref(false)
 const redirect = ref(undefined)
@@ -104,23 +104,10 @@ function handleLogin() {
           return acc
         }, {})
         router.push({ path: redirect.value || "/", query: otherQueryParams })
-      }).catch(() => {
+      }).catch(error => {
         loading.value = false
-        // 重新获取验证码
-        if (captchaEnabled.value) {
-          getCode()
-        }
+        refreshAfterFailure(error)
       })
-    }
-  })
-}
-
-function getCode() {
-  getCodeImg().then(res => {
-    captchaEnabled.value = res.captchaEnabled === undefined ? true : res.captchaEnabled
-    if (captchaEnabled.value) {
-      codeUrl.value = "data:image/gif;base64," + res.img
-      loginForm.value.uuid = res.uuid
     }
   })
 }

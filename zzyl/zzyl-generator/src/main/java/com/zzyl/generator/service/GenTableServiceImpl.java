@@ -194,7 +194,8 @@ public class GenTableServiceImpl implements IGenTableService
         }
         catch (Exception e)
         {
-            throw new ServiceException("导入失败：" + e.getMessage());
+            log.error("S 表结构导入失败，异常类型={}", e.getClass().getSimpleName());
+            throw new ServiceException("表结构导入失败，请稍后重试。若问题持续，请联系管理员。");
         }
     }
 

@@ -11,10 +11,16 @@ import org.springframework.web.bind.MissingPathVariableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import com.zzyl.common.constant.HttpStatus;
 import com.zzyl.common.core.domain.AjaxResult;
 import com.zzyl.common.exception.DemoModeException;
 import com.zzyl.common.exception.ServiceException;
+import com.zzyl.common.exception.user.BlackListException;
+import com.zzyl.common.exception.user.CaptchaException;
+import com.zzyl.common.exception.user.CaptchaExpireException;
+import com.zzyl.common.exception.user.UserNotExistsException;
+import com.zzyl.common.exception.user.UserPasswordNotMatchException;
 import com.zzyl.common.utils.StringUtils;
 
 /**
@@ -80,6 +86,37 @@ public class GlobalExceptionHandler
     {
         log.warn("U 请求参数类型不匹配");
         return AjaxResult.error(INVALID);
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public AjaxResult handleUploadLimit()
+    {
+        return AjaxResult.error("上传内容过大，请压缩文件或分批上传。");
+    }
+
+    /** 验证码和账号校验只按已知异常类型给出操作提示。 */
+    @ExceptionHandler(CaptchaException.class)
+    public AjaxResult handleInvalidCaptcha()
+    {
+        return AjaxResult.error("验证码错误，请重新输入。").put("captchaEnabled", true);
+    }
+
+    @ExceptionHandler(CaptchaExpireException.class)
+    public AjaxResult handleExpiredCaptcha()
+    {
+        return AjaxResult.error("验证码已失效，请刷新验证码后重试。").put("captchaEnabled", true);
+    }
+
+    @ExceptionHandler({UserNotExistsException.class, UserPasswordNotMatchException.class})
+    public AjaxResult handleInvalidCredentials()
+    {
+        return AjaxResult.error("账号或密码错误，请核对后重试。");
+    }
+
+    @ExceptionHandler(BlackListException.class)
+    public AjaxResult handleLoginBlocked()
+    {
+        return AjaxResult.error("当前网络无法登录，请联系管理员。");
     }
 
     /**
