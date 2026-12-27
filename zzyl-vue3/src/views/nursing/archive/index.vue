@@ -1,12 +1,12 @@
 <template>
-  <main class="app-container archive">
+  <main class="app-container qx-workspace archive">
     <header>
       <h1>长者档案</h1>
-      <span>按入住记录查阅 · 敏感信息已隐藏</span>
+      <span>敏感信息已隐藏</span>
     </header>
     <el-empty v-if="!allowed" description="查看档案需要长者档案和入住列表权限，请联系管理员授权。" />
     <div v-else class="layout">
-      <aside aria-label="查找长者">
+      <section class="lookup" aria-label="查找长者">
         <form @submit.prevent="search(name)">
           <el-input v-model="name" aria-label="登记姓名" placeholder="输入登记姓名" autocomplete="off" clearable
             maxlength="50" @clear="search('')" />
@@ -23,7 +23,7 @@
           <span v-else-if="!canHistory">仅在住</span>
         </div>
         <div v-loading="directoryBusy" class="directory">
-          <el-empty v-if="directoryFailed" description="查询失败，请重试。" :image-size="60">
+          <el-empty v-if="directoryFailed" description="入住记录查询失败" :image-size="60">
             <el-button @click="list(directoryPage)">重新查询</el-button>
           </el-empty>
           <el-empty v-else-if="!directoryBusy && !directory.length" description="没有匹配记录，请核对姓名和入住状态。" :image-size="60" />
@@ -38,7 +38,7 @@
         </div>
         <el-pagination v-if="directoryTotal > 6" small :current-page="directoryPage" :page-size="6"
           :pager-count="5" :total="directoryTotal" layout="prev, pager, next" @current-change="list" />
-      </aside>
+      </section>
 
       <section class="content" aria-label="个人照护档案">
         <el-empty v-if="!selected" description="请先核对姓名、证件尾号和床位，再选择一次入住。" />
@@ -174,7 +174,7 @@ onDeactivated(stop)
 </script>
 
 <style scoped>
-.archive { max-width: 1540px; margin: auto; color: var(--el-text-color-primary); font-size: 14px; }
+.archive { color: var(--qx-ink); font-size: 14px; font-variant-numeric: tabular-nums; }
 header, .resident, .toolbar, .caption, .entry > span:first-child {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
 }
@@ -182,26 +182,29 @@ header { margin-bottom: 18px; }
 h1, h2, p, dl, dd { margin: 0; }
 h1, h2 { font-size: 22px; font-weight: 600; }
 p, header span, small, .caption span, dt { color: var(--el-text-color-regular); line-height: 1.6; font-size: 13px; font-weight: 400; }
-.layout { display: grid; grid-template-columns: 278px minmax(0, 1fr); gap: 22px; }
-aside, .content { min-width: 0; }
-aside { padding-right: 18px; border-right: 1px solid var(--el-border-color-light); }
+.layout { display: grid; grid-template-columns: 292px minmax(0, 1fr); gap: 16px; align-items: start; }
+.lookup, .content {
+  min-width: 0; padding: 18px; border: 1px solid var(--qx-border);
+  background: var(--qx-surface); border-radius: 14px; box-shadow: var(--qx-shadow);
+}
+.content { min-height: 350px; }
 form { display: flex; gap: 8px; }
 .stay-filter { width: 100%; margin-top: 10px; }
 .caption { margin: 18px 0 12px; min-height: 24px; }
 .directory { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-height: 90px; margin-bottom: 12px; }
 button.entry { color: var(--el-text-color-regular); text-align: left; border: 1px solid var(--el-border-color-light);
-  background: var(--el-bg-color); padding: 12px; border-radius: 9px; line-height: 1.55; cursor: pointer; overflow-wrap: anywhere; }
-.entry:hover, .entry[aria-pressed="true"] { border-color: var(--el-color-primary); }
-.entry[aria-pressed="true"] { background: var(--el-color-primary-light-9); }
+  background: var(--qx-surface); padding: 12px; border-radius: 12px; line-height: 1.55; cursor: pointer; overflow-wrap: anywhere; }
+.entry:hover, .entry[aria-pressed="true"] { border-color: var(--qx-accent); }
+.entry[aria-pressed="true"] { background: var(--qx-tint); }
 .entry > span { display: block; font-size: 13px; }
 .entry b { font-size: 15px; color: var(--el-text-color-primary); }
 .entry > span:first-child { margin-bottom: 5px; }
-.resident { border-radius: 10px; padding: 18px; background: var(--el-color-primary-light-9); overflow-wrap: anywhere; }
+.resident { border-radius: 12px; padding: 16px; background: var(--qx-tint); overflow-wrap: anywhere; }
 .resident p { margin-top: 6px; }
 nav { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 16px 0 10px; border-bottom: 1px solid var(--el-border-color-light); }
 nav button { font-size: 14px; padding: 10px 0; cursor: pointer; color: var(--el-text-color-regular); background: none;
   border: 0; border-bottom: 3px solid transparent; }
-nav button[aria-pressed="true"] { color: var(--el-color-primary); font-weight: 600; border-color: currentColor; }
+nav button[aria-pressed="true"] { color: var(--qx-accent); font-weight: 600; border-color: currentColor; }
 nav button:disabled { cursor: not-allowed; color: var(--el-text-color-disabled); }
 .panel { min-height: 180px; }
 .toolbar { margin: 18px 0 12px; }
@@ -211,13 +214,12 @@ dl div { padding: 14px 0; border-bottom: 1px solid var(--el-border-color-light);
 dd { margin-top: 5px; font-weight: 500; line-height: 1.6; overflow-wrap: anywhere; }
 @media (max-width: 960px) {
   .layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  aside { border: 0; padding: 0; }
+  .lookup, .content { padding: 12px; }
   .directory { display: flex; overflow-x: auto; padding-bottom: 4px; }
   .entry { flex: 0 0 208px; }
   .directory :deep(.el-empty) { margin: auto; padding: 8px; }
 }
 @media (max-width: 600px) {
-  .archive { padding: 14px 10px; }
   .resident { padding: 12px; }
   h1, h2 { font-size: 19px; }
   nav { gap: 0 14px; }

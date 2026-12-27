@@ -7,7 +7,6 @@
           type="text"
           size="large"
           autocomplete="username"
-          placeholder="请输入账号"
         >
           <template #prefix><svg-icon icon-class="user" class="el-input__icon input-icon" /></template>
         </el-input>
@@ -16,9 +15,9 @@
         <el-input
           v-model="loginForm.password"
           type="password"
+          show-password
           size="large"
           autocomplete="current-password"
-          placeholder="请输入密码"
           @keyup.enter="handleLogin"
         >
           <template #prefix><svg-icon icon-class="password" class="el-input__icon input-icon" /></template>
@@ -29,20 +28,20 @@
           v-model="loginForm.code"
           size="large"
           autocomplete="off"
-          placeholder="请输入验证码"
           @keyup.enter="handleLogin"
         >
           <template #prefix><svg-icon icon-class="validCode" class="el-input__icon input-icon" /></template>
         </el-input>
-        <button type="button" class="login-code" aria-label="刷新验证码" title="点击刷新验证码" @click="getCode">
-          <img :src="codeUrl" alt="验证码" />
+        <button type="button" class="login-code" aria-label="刷新验证码" title="刷新验证码" @click="getCode">
+          <img v-if="codeUrl" :src="codeUrl" alt="验证码" />
+          <span v-else>刷新验证码</span>
         </button>
       </el-form-item>
       <el-checkbox v-model="loginForm.rememberMe" class="remember">记住账号</el-checkbox>
       <el-button :loading="loading" type="primary" size="large" @click.prevent="handleLogin">
-        {{ loading ? '登录中…' : '登录' }}
+        登录
       </el-button>
-      <router-link v-if="register" class="link-type" to="/register">立即注册</router-link>
+      <router-link v-if="register" class="link-type" to="/register">注册账号</router-link>
     </el-form>
   </AuthLayout>
 </template>
@@ -68,8 +67,8 @@ const loginForm = ref({
 })
 
 const loginRules = {
-  username: [{ required: true, trigger: "blur", message: "请输入您的账号" }],
-  password: [{ required: true, trigger: "blur", message: "请输入您的密码" }],
+  username: [{ required: true, trigger: "blur", message: "请输入账号" }],
+  password: [{ required: true, trigger: "blur", message: "请输入密码" }],
   code: [{ required: true, trigger: "change", message: "请输入验证码" }]
 }
 

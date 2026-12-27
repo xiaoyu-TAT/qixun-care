@@ -18,12 +18,12 @@ $menuHover: #18534e;
 // 浅色主题theme-light
 $menuLightBg: #ffffff;
 $menuLightHover: #f0f1f5;
-$menuLightText: #303133;
+$menuLightText: #435c5a;
 $menuLightActiveText: #08756b;
 
 // 基础变量
-$base-sidebar-width: 200px;
-$sideBarWidth: 200px;
+$base-sidebar-width: 224px;
+$sideBarWidth: 224px;
 
 // 菜单暗色变量
 $base-menu-color: #d1e8e3;
@@ -127,17 +127,6 @@ html.dark {
   /* splitpanes default-theme 暗黑模式变量 */
   --splitpanes-default-bg: #141414;
 
-  /* 侧边栏菜单覆盖 */
-   .sidebar-container {
-    .el-menu-item, .menu-title {
-      color: var(--el-text-color-regular);
-    }
-    & .theme-dark .nest-menu .el-sub-menu>.el-sub-menu__title,
-    & .theme-dark .el-sub-menu .el-menu-item {
-      background-color: var(--el-bg-color) !important;
-    }
-  }
-
   /* 顶部栏栏菜单覆盖 */
   .el-menu--horizontal {
     .el-menu-item {
@@ -170,21 +159,6 @@ html.dark {
       &:before,
       &:after {
         background-color: var(--splitpanes-border);
-      }
-    }
-  }
-
-  /* 表格样式覆盖 */
-  .el-table {
-    --el-table-header-bg-color: var(--el-bg-color-overlay) !important;
-    --el-table-header-text-color: var(--el-text-color-regular) !important;
-    --el-table-border-color: var(--el-border-color-light) !important;
-    --el-table-row-hover-bg-color: var(--el-bg-color-overlay) !important;
-
-    .el-table__header-wrapper, .el-table__fixed-header-wrapper {
-      th {
-        background-color: var(--el-bg-color-overlay, #f8f8f9) !important;
-        color: var(--el-text-color-regular, #515a6e);
       }
     }
   }

@@ -1,7 +1,7 @@
 <template>
   <el-drawer v-model="visible" title="院内只读查询" size="min(100%, 480px)" append-to-body
     destroy-on-close @close="reset">
-    <p class="notice">直接查询栖巡业务数据，不经过模型，不写入对话。时间按北京时间计算。</p>
+    <p class="notice">查询结果不发送给 AI，也不写入对话。时间均为北京时间。</p>
     <el-form label-position="top" @submit.prevent="search">
       <el-form-item label="查询内容">
         <el-select v-model="key" aria-label="查询内容" @change="switchTool">
@@ -11,13 +11,13 @@
       <el-form-item v-if="key === 'reservations'" label="探访日期">
         <el-input v-model="date" placeholder="今天、明天或 YYYY-MM-DD" maxlength="10" @input="edit(keyword)" />
       </el-form-item>
-      <el-form-item v-else :label="tool?.list ? '老人 ID 或全部可见记录' : '完整姓名或老人 ID'">
+      <el-form-item v-else :label="tool?.list ? '长者 ID 或全部可见记录' : '完整姓名或长者 ID'">
         <el-input :model-value="keyword" :maxlength="tool?.list ? 10 : 50" clearable
-          :placeholder="tool?.list ? '请输入已确认的老人 ID' : '同名时请按老人 ID 确认'" @input="edit" />
-        <el-button v-if="tool?.list" link type="primary" @click="edit('全部')">选择全部可见记录</el-button>
+          :placeholder="tool?.list ? '已确认的长者 ID' : '同名时请按长者 ID 确认'" @input="edit" />
+        <el-button v-if="tool?.list" link type="primary" @click="edit('全部')">填入全部可见记录</el-button>
       </el-form-item>
       <el-button type="primary" native-type="submit" :loading="loading" :disabled="!valid">查询</el-button>
-      <el-button @click="reset">清空条件</el-button>
+      <el-button @click="reset">重置</el-button>
     </el-form>
 
     <section v-if="result" class="results" aria-live="polite">
@@ -59,7 +59,7 @@ const valid = computed(() => {
   return !!keyword.value.trim() && keyword.value.trim() !== '全部'
 })
 const fields = computed(() => ({
-  id: tool.value?.list ? '记录 ID' : '老人 ID', elderId: '老人 ID', name: '姓名', elderName: '老人',
+  id: tool.value?.list ? '记录 ID' : '长者 ID', elderId: '长者 ID', name: '姓名', elderName: '长者',
   visitorName: '访客', visitTime: '探访时间', age: '年龄', sex: '性别', roomCode: '房间',
   nursingLevel: '护理等级', checkInTime: '入住时间', healthScore: '健康评分', riskLevel: '风险等级',
   assessmentTime: '评估时间', summary: '摘要', projectName: '护理项目', scheduledAt: '计划执行',
@@ -87,10 +87,10 @@ watch(() => props.tools, () => {
 </script>
 
 <style scoped>
-.notice { margin: 0 0 20px; line-height: 1.7; color: var(--el-text-color-secondary); }
-.results { margin-top: 20px; border-top: 1px solid var(--el-border-color-light); }
+.notice { margin: 0 0 20px; line-height: 1.7; color: var(--qx-muted); }
+.results { margin-top: 20px; border-top: 1px solid var(--qx-border); }
 .results .el-button { margin: 0 8px 8px 0; }
-dl { display: grid; grid-template-columns: 6em 1fr; gap: 8px; background: var(--el-fill-color-light); padding: 14px; border-radius: 8px; }
-dt { color: var(--el-text-color-secondary); }
+dl { display: grid; grid-template-columns: 6em 1fr; gap: 8px; background: var(--qx-canvas); padding: 14px; border-radius: 12px; }
+dt { color: var(--qx-muted); }
 dd { margin: 0; overflow-wrap: anywhere; }
 </style>

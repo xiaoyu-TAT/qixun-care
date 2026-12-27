@@ -765,6 +765,7 @@ function tagChange(tagIcon) {
 <style lang="scss" scoped>
 .right-board {
   width: 350px;
+  :deep(.el-slider) { margin-inline: 12px 22px; width: calc(100% - 34px); }
   position: absolute;
   right: 0;
   top: 0;
@@ -782,7 +783,7 @@ function tagChange(tagIcon) {
 
   .field-box {
     position: relative;
-    height: calc(100vh - 50px - 40px - 42px);
+    height: calc(100vh - var(--qx-header-height) - 42px);
     box-sizing: border-box;
     overflow: hidden;
   }

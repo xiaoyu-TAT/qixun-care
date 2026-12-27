@@ -20,7 +20,7 @@
             />
          </el-form-item>
          <el-form-item label="状态" prop="status">
-            <el-select v-model="queryParams.status" placeholder="岗位状态" clearable style="width: 200px">
+            <el-select v-model="queryParams.status" placeholder="全部状态" clearable style="width: 200px">
                <el-option
                   v-for="dict in sys_normal_disable"
                   :key="dict.value"
@@ -39,11 +39,10 @@
          <el-col :span="1.5">
             <el-button
                type="primary"
-               plain
                icon="Plus"
                @click="handleAdd"
                v-hasPermi="['system:post:add']"
-            >新增</el-button>
+            >新增岗位</el-button>
          </el-col>
          <el-col :span="1.5">
             <el-button
@@ -82,7 +81,7 @@
          <el-table-column label="岗位编号" align="center" prop="postId" />
          <el-table-column label="岗位编码" align="center" prop="postCode" />
          <el-table-column label="岗位名称" align="center" prop="postName" />
-         <el-table-column label="岗位排序" align="center" prop="postSort" />
+         <el-table-column label="排序号" align="center" prop="postSort" />
          <el-table-column label="状态" align="center" prop="status">
             <template #default="scope">
                <dict-tag :options="sys_normal_disable" :value="scope.row.status" />
@@ -136,8 +135,8 @@
          </el-form>
          <template #footer>
             <div class="dialog-footer">
-               <el-button type="primary" @click="submitForm">确 定</el-button>
-               <el-button @click="cancel">取 消</el-button>
+               <el-button type="primary" @click="submitForm">保存</el-button>
+               <el-button @click="cancel">取消</el-button>
             </div>
          </template>
       </el-dialog>
@@ -230,7 +229,7 @@ function handleSelectionChange(selection) {
 function handleAdd() {
   reset()
   open.value = true
-  title.value = "添加岗位"
+  title.value = "新增岗位"
 }
 
 /** 修改按钮操作 */
@@ -268,7 +267,7 @@ function submitForm() {
 /** 删除按钮操作 */
 function handleDelete(row) {
   const postIds = row.postId || ids.value
-  proxy.$modal.confirm('是否确认删除岗位编号为"' + postIds + '"的数据项？').then(function() {
+  proxy.$modal.confirm('删除所选岗位？岗位编号为 ' + postIds + '。').then(function() {
     return delPost(postIds)
   }).then(() => {
     getList()

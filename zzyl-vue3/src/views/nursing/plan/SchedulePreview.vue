@@ -3,7 +3,7 @@
     <span v-if="state.failed" class="warning">暂时无法预览，已保留输入。
       <el-button link type="primary" @click="loader.load(input)">重新预览</el-button>
     </span>
-    <span v-else-if="!input.executeTime?.trim()">请先填写执行时间。</span>
+    <span v-else-if="!input.executeTime?.trim()">填写执行时间后可预览排期。</span>
     <span v-else-if="!state.data">正在预览排期…</span>
     <span v-else-if="state.data.error" class="warning">{{ state.data.error }} 可先禁用计划保存草稿。</span>
     <template v-else>
@@ -59,9 +59,10 @@ onActivated(() => {
 
 <style scoped>
 .preview {
-  background: var(--el-fill-color-light);
-  padding: 10px 14px;
-  border-radius: 6px;
+  background: var(--qx-canvas);
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
   color: var(--el-text-color-regular);
   font-size: 13px;
   line-height: 1.7;
@@ -69,7 +70,7 @@ onActivated(() => {
 }
 .dates { display: flex; flex-wrap: wrap; gap: 8px 18px; }
 .dates div { flex: 1 1 140px; }
-.dates strong { display: block; color: var(--el-text-color-primary); }
-p { margin: 6px 0 0; }
-.warning { color: var(--el-color-warning-dark-2); }
+.dates strong { display: block; color: var(--qx-ink); }
+p { margin: 10px 0 0; color: var(--qx-accent); }
+.warning { color: color-mix(in srgb, var(--el-color-warning) 56%, var(--qx-ink)); }
 </style>

@@ -1,0 +1,183 @@
+// 栖巡管理端的导航、内容区及浮层共用一套颜色与间距。
+:root {
+  --qx-navbar-height: 60px;
+  --qx-tabs-height: 36px;
+  --qx-gutter: clamp(16px, 1.7vw, 28px);
+  --qx-canvas: #f4f7f6;
+  --qx-surface: #fff;
+  --qx-soft: #f3f7f6;
+  --qx-border: #e1e9e7;
+  --qx-ink: #193735;
+  --qx-muted: #556d6a;
+  --qx-accent: var(--el-color-primary);
+  --qx-tint: color-mix(in srgb, var(--el-color-primary) 10%, var(--qx-surface));
+  --qx-shadow: 0 2px 6px rgb(25 55 53 / 3%);
+  --el-text-color-primary: var(--qx-ink);
+  --el-text-color-regular: #354e4c;
+  --el-text-color-secondary: var(--qx-muted);
+  --el-text-color-placeholder: #728581;
+  --el-border-color: #d0ddda;
+  --el-border-color-light: var(--qx-border);
+  --el-border-color-lighter: #eaf0ee;
+  --el-fill-color-light: var(--qx-soft);
+  --el-border-radius-base: 8px;
+  --el-border-radius-small: 6px;
+  --el-box-shadow-light: 0 6px 20px rgb(25 55 53 / 7%);
+}
+
+html.dark {
+  --qx-canvas: #101918;
+  --qx-surface: #192624;
+  --qx-soft: #21312f;
+  --qx-border: #314441;
+  --qx-ink: #eaf4f1;
+  --qx-muted: #adc1bd;
+  --qx-accent: color-mix(in srgb, var(--el-color-primary) 38%, #cbffed);
+  --qx-tint: color-mix(in srgb, var(--qx-accent) 14%, var(--qx-surface));
+  --qx-shadow: none;
+  --sidebar-bg: #162320;
+  --sidebar-text: #c4d6d2;
+  --el-bg-color-page: var(--qx-canvas);
+  --el-bg-color: var(--qx-surface);
+  --el-bg-color-overlay: #1c2d2a;
+  --el-fill-color-light: var(--qx-soft);
+  --el-fill-color-blank: var(--qx-surface);
+  --el-text-color-primary: var(--qx-ink);
+  --el-text-color-regular: #d1e0dd;
+  --el-text-color-secondary: var(--qx-muted);
+  --el-text-color-placeholder: #91a8a4;
+  --el-border-color: #475e59;
+  --el-border-color-light: var(--qx-border);
+  --el-border-color-lighter: #2e403c;
+}
+
+body { background: var(--qx-canvas); color: var(--qx-ink); }
+button, input, textarea { font-family: inherit; }
+button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--qx-accent);
+  outline-offset: -2px;
+}
+
+.app-main > .app-container {
+  padding: var(--qx-gutter);
+  min-width: 0;
+  &:not(.home, .qx-workspace, .monitor-panels) {
+    margin: 0 var(--qx-gutter) var(--qx-gutter);
+    background: var(--qx-surface);
+    border: 1px solid var(--qx-border);
+    border-radius: 14px;
+    box-shadow: var(--qx-shadow);
+    &:has(h1) { margin-top: var(--qx-gutter); }
+  }
+}
+
+.app-container h1 { font-size: 22px; font-weight: 650; line-height: 1.4; }
+.app-container > .el-form--inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px 20px;
+  padding-bottom: 18px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--qx-border);
+  .el-form-item { margin: 0; max-width: 100%; }
+  .el-form-item__label { color: var(--qx-muted); }
+  .el-form-item__content { min-width: 0; }
+}
+.app-container .el-row.mb8 {
+  align-items: center;
+  row-gap: 10px;
+  margin-bottom: 16px;
+}
+.el-button:not(.is-circle, .is-round, .is-link, .is-text) { border-radius: 8px; }
+.el-button--primary.is-link, .el-button--primary.is-text { --el-button-text-color: var(--qx-accent); }
+.el-table {
+  --el-table-header-bg-color: var(--qx-soft);
+  --el-table-header-text-color: var(--qx-muted);
+  --el-table-row-hover-bg-color: var(--qx-tint);
+  --el-table-border-color: var(--qx-border);
+  --el-table-text-color: var(--el-text-color-regular);
+  font-variant-numeric: tabular-nums;
+  th.el-table__cell { font-weight: 600; }
+  &.el-table--default td.el-table__cell { padding-block: 11px; }
+  .el-button.is-link { padding: 2px; }
+}
+.el-card { --el-card-border-radius: 12px; --el-card-border-color: var(--qx-border); }
+.el-tag { border-radius: 6px; }
+html:not(.dark) {
+  .el-tag.is-light {
+    &.el-tag--danger { --el-tag-text-color: #b53836; }
+    &.el-tag--success { --el-tag-text-color: #367632; }
+    &.el-tag--warning { --el-tag-text-color: #945a0b; }
+  }
+  .el-button--danger.is-link:not(.is-disabled) { --el-button-text-color: #ba3836; }
+  .el-button--warning.is-link:not(.is-disabled) { --el-button-text-color: #95570e; }
+}
+.el-dialog:not(.is-fullscreen) {
+  max-width: calc(100% - 28px);
+  --el-dialog-border-radius: 16px;
+  --el-dialog-padding-primary: clamp(16px, 2vw, 24px);
+  box-shadow: 0 16px 64px rgba(7, 31, 29, .18);
+  .el-dialog__title { font-size: 18px; font-weight: 600; }
+  .el-dialog__footer { padding-top: 18px; }
+}
+.el-overlay { --el-overlay-color-lighter: rgba(7, 28, 25, .46); }
+.pagination-container .el-pagination {
+  flex-wrap: wrap;
+  row-gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 760px) {
+  :root { --qx-gutter: 12px; }
+  .app-main > .app-container:not(.home, .qx-workspace) { border-radius: 10px; }
+  .app-container > .el-form--inline {
+    gap: 10px;
+    .el-form-item { flex: 1 1 260px; }
+    .el-form-item__content > *:not(.el-button) { max-width: 100%; }
+  }
+  .app-container .el-row.mb8 { row-gap: 8px; }
+  .el-pagination { justify-content: center; }
+  .pagination-container { justify-content: center; }
+}
+
+// 让工具栏的普通操作退到次级，颜色只强调主操作和删除。
+.el-row.mb8 .el-button.is-plain:not(.el-button--danger, .el-button--primary) {
+  --el-button-bg-color: var(--qx-surface);
+  --el-button-border-color: var(--el-border-color);
+  --el-button-text-color: var(--el-text-color-regular);
+  --el-button-hover-bg-color: var(--qx-soft);
+  --el-button-hover-text-color: var(--qx-accent);
+  --el-button-hover-border-color: var(--qx-accent);
+}
+.el-row.mb8 .el-button.is-plain.is-disabled {
+  color: var(--el-text-color-placeholder);
+  border-color: var(--qx-border);
+  background: var(--qx-soft);
+}
+html.dark {
+  .el-button--primary.is-plain:not(.is-disabled) {
+    --el-button-bg-color: var(--qx-tint);
+    --el-button-text-color: var(--qx-accent);
+    --el-button-border-color: var(--el-border-color);
+  }
+  .el-tag--primary {
+    --el-tag-bg-color: var(--qx-tint);
+    --el-tag-text-color: var(--qx-accent);
+    --el-tag-border-color: var(--qx-border);
+  }
+  .el-tabs__item.is-active, .el-tabs__item:hover, .el-checkbox__input.is-checked + .el-checkbox__label {
+    color: var(--qx-accent);
+  }
+}
+
+.app-main > .monitor-panels {
+  padding-top: 0;
+  .el-card__body { overflow-x: auto; }
+  .el-card { box-shadow: var(--qx-shadow); }
+  table { overflow-wrap: anywhere; }
+}
+@media (max-width: 767px) {
+  .monitor-panels .el-col { margin-bottom: 12px; }
+  .monitor-panels .el-card__body > .el-table { min-width: 420px; }
+}

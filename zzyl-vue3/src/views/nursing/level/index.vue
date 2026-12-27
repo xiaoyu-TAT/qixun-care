@@ -1,6 +1,6 @@
 <template>
   <div class="app-container">
-    <el-form :model="queryParams" ref="queryRef" :inline="true" v-show="showSearch" label-width="68px">
+    <el-form :model="queryParams" ref="queryRef" :inline="true" v-show="showSearch">
       <el-form-item label="等级名称" prop="name">
         <el-input
           v-model="queryParams.name"
@@ -10,13 +10,13 @@
         />
       </el-form-item>
       <el-form-item label="护理计划" prop="planId">
-        <el-select v-model="queryParams.planId" filterable clearable placeholder="请选择护理计划"
+        <el-select v-model="queryParams.planId" filterable clearable placeholder="全部计划"
           style="width: 185px" @visible-change="refreshPlans">
           <el-option v-for="plan in plans" :key="plan.id" :label="plan.planName" :value="plan.id" />
         </el-select>
       </el-form-item>
       <el-form-item label="状态" prop="status">
-        <el-select v-model="queryParams.status" style="width: 150px" placeholder="请选择状态" clearable>
+        <el-select v-model="queryParams.status" style="width: 150px" placeholder="全部状态" clearable>
           <el-option
             v-for="dict in statusOptions"
             :key="dict.value"
@@ -35,11 +35,10 @@
       <el-col :span="1.5">
         <el-button
           type="primary"
-          plain
           icon="Plus"
           @click="showEditor()"
           v-hasPermi="['nursing:level:add']"
-        >新增</el-button>
+        >添加护理等级</el-button>
       </el-col>
       <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </el-row>
@@ -49,9 +48,9 @@
         <ListEmpty :loading="loading" :failed="failed" description="暂无符合条件的护理等级" @retry="getList" />
       </template>
       <el-table-column label="序号" align="center" type="index" :index="rowNumber" width="68" />
-      <el-table-column label="等级名称" align="center" prop="name" min-width="120" show-overflow-tooltip />
-      <el-table-column label="护理计划" align="center" prop="planName" min-width="145" show-overflow-tooltip />
-      <el-table-column label="护理费用（元/月）" align="center" prop="fee" min-width="160">
+      <el-table-column label="等级名称" prop="name" min-width="120" show-overflow-tooltip />
+      <el-table-column label="护理计划" prop="planName" min-width="145" show-overflow-tooltip />
+      <el-table-column label="护理费（元/月）" align="right" prop="fee" min-width="160">
         <template #default="{ row }">{{ row.fee.toFixed(2) }}</template>
       </el-table-column>
       <el-table-column label="状态" align="center" prop="status" width="85">
@@ -59,7 +58,7 @@
           <dict-tag :options="statusOptions" :value="scope.row.status"/>
         </template>
       </el-table-column>
-      <el-table-column label="等级说明" align="center" prop="description" min-width="160" show-overflow-tooltip />
+      <el-table-column label="等级说明" prop="description" min-width="160" show-overflow-tooltip />
       <el-table-column label="创建时间" align="center" prop="createTime" width="178">
         <template #default="{ row }">{{ parseTime(row.createTime, '{y}-{m}-{d} {h}:{i}:{s}') }}</template>
       </el-table-column>
@@ -97,10 +96,10 @@
             </el-option>
           </el-select>
         </el-form-item>
-        <el-form-item label="护理费用" prop="fee">
+        <el-form-item label="护理费" prop="fee">
           <el-input-number v-model="form.fee" :min="0" :max="99999999.99" :precision="2"
-            controls-position="right" placeholder="请输入护理费用" />
-          <span class="ml5">元</span>
+            controls-position="right" placeholder="请输入护理费" />
+          <span class="ml5">元 / 月</span>
         </el-form-item>
         <el-form-item label="状态" prop="status">
           <el-radio-group v-model="form.status">
@@ -112,16 +111,16 @@
           </el-radio-group>
         </el-form-item>
         <el-form-item label="等级说明" prop="description">
-          <el-input v-model="form.description" type="textarea" maxlength="255" show-word-limit placeholder="请输入内容" />
+          <el-input v-model="form.description" type="textarea" maxlength="255" show-word-limit />
         </el-form-item>
         <el-form-item label="备注" prop="remark">
-          <el-input v-model="form.remark" type="textarea" maxlength="255" show-word-limit placeholder="请输入内容" />
+          <el-input v-model="form.remark" type="textarea" maxlength="255" show-word-limit />
         </el-form-item>
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" :loading="saving" @click="submitForm">确 定</el-button>
-          <el-button :disabled="saving" @click="open = false">取 消</el-button>
+          <el-button :disabled="saving" @click="open = false">取消</el-button>
+          <el-button type="primary" :loading="saving" @click="submitForm">保存</el-button>
         </div>
       </template>
     </el-dialog>
@@ -138,7 +137,7 @@ const plans = ref([])
 const rules = {
   name: [{ required: true, whitespace: true, message: '请输入等级名称', trigger: 'blur' }],
   planId: [{ required: true, message: '请选择护理计划', trigger: 'change' }],
-  fee: [{ required: true, message: '请输入护理费用', trigger: 'blur' }],
+  fee: [{ required: true, message: '请输入护理费', trigger: 'blur' }],
   status: [{ required: true, message: '请选择状态', trigger: 'change' }]
 }
 

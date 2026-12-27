@@ -1,48 +1,56 @@
 <template>
-  <div class="app-container">
-    <el-form v-show="showSearch" :model="query" :inline="true" @submit.prevent="search">
+  <div class="app-container alerts">
+    <header>
+      <div class="heading">
+        <h1>报警记录</h1>
+        <span class="live" :class="{ connected: alertsConnected }">
+          {{ alertsConnected ? '实时通知已连接' : '实时通知连接中，可手动刷新' }}
+        </span>
+      </div>
+      <div class="tools">
+        <el-switch v-if="voiceSupported" v-model="voiceEnabled" active-text="语音提醒" @change="saveVoice" />
+        <el-button icon="DataAnalysis" @click="stats = true">响应统计</el-button>
+        <el-button v-hasPermi="['nursing:alertData:retry']" icon="Message" @click="failures = true">补发提醒</el-button>
+        <right-toolbar v-model:showSearch="showSearch" @queryTable="refresh" />
+      </div>
+    </header>
+    <el-form v-show="showSearch" class="filters" :model="query" label-position="top" @submit.prevent="search">
       <el-form-item label="设备名称">
-        <el-input v-model.trim="query.deviceName" clearable placeholder="请输入设备名称" @keyup.enter="search" />
+        <el-input v-model.trim="query.deviceName" clearable placeholder="设备名称关键词" @keyup.enter="search" />
       </el-form-item>
       <el-form-item label="报警类型">
-        <el-select v-model="query.type" clearable placeholder="全部类型" style="width: 136px">
+        <el-select v-model="query.type" clearable placeholder="全部类型">
           <el-option label="老人异常" :value="0" />
           <el-option label="设备异常" :value="1" />
         </el-select>
       </el-form-item>
       <el-form-item label="处理状态">
-        <el-select v-model="query.status" :disabled="!!dutyFilter" clearable placeholder="全部状态" style="width: 130px">
+        <el-select v-model="query.status" :disabled="!!dutyFilter" clearable placeholder="全部状态">
           <el-option label="未处理" :value="0" />
           <el-option label="处理中" :value="2" />
           <el-option label="已完成" :value="1" />
         </el-select>
       </el-form-item>
-      <el-form-item label="报警时间">
+      <el-form-item label="报警时间" class="range">
         <el-date-picker v-model="range" type="datetimerange" value-format="YYYY-MM-DD HH:mm:ss"
           start-placeholder="开始时间" end-placeholder="结束时间" range-separator="至"
           :default-time="[new Date(2000, 0, 1), new Date(2000, 0, 1, 23, 59, 59)]" />
       </el-form-item>
-      <el-form-item>
-        <el-button type="primary" icon="Search" @click="search">搜索</el-button>
+      <el-form-item class="filter-actions">
+        <el-button type="primary" icon="Search" @click="search">查询</el-button>
         <el-button icon="Refresh" @click="clear">重置</el-button>
       </el-form-item>
     </el-form>
-    <div class="actions mb8">
-      <el-radio-group :model-value="dutyFilter" @change="filterDuty">
-        <el-radio-button label="">全部报警</el-radio-button>
-        <el-radio-button label="mine">我的处理中</el-radio-button>
-        <el-radio-button label="awaitingMe">待我接班</el-radio-button>
-        <el-radio-button label="overdue">处理超时</el-radio-button>
+    <div class="actions">
+      <el-radio-group :model-value="dutyFilter" aria-label="报警范围" @change="filterDuty">
+        <el-radio-button value="">全部报警</el-radio-button>
+        <el-radio-button value="mine">我在处理</el-radio-button>
+        <el-radio-button value="awaitingMe">待我接班</el-radio-button>
+        <el-radio-button value="overdue">处理超时</el-radio-button>
       </el-radio-group>
-      <el-tag v-if="query.seriesOf" closable @close="clear">同设备连续异常 · 相邻上报间隔不超过 30 分钟</el-tag>
+      <el-tag v-if="query.seriesOf" closable @close="clear">同一设备连续异常，相邻上报间隔不超过 30 分钟</el-tag>
       <el-tag v-if="query.id" type="warning" closable @close="clear">仅查看报警 #{{ query.id }}</el-tag>
-      <span class="live" :class="{ connected: alertsConnected }">{{ alertsConnected ? '实时通知已连接' : '实时通知连接中，可手动刷新' }}</span>
-      <span v-if="lastSuccess">上次查询成功 {{ parseTime(lastSuccess) }}</span>
-      <el-switch v-if="voiceSupported" v-model="voiceEnabled" active-text="语音提醒" @change="saveVoice" />
-      <el-button link type="primary" icon="DataAnalysis" @click="stats = true">响应统计</el-button>
-      <el-button v-hasPermi="['nursing:alertData:retry']" link type="primary" icon="Message"
-        @click="failures = true">补发提醒</el-button>
-      <right-toolbar v-model:showSearch="showSearch" @queryTable="refresh" />
+      <span v-if="lastSuccess" class="updated">上次查询成功 {{ parseTime(lastSuccess) }}</span>
     </div>
     <ResponseStats v-if="stats" @closed="stats = false" />
     <DeliveryFailures v-if="failures" @closed="failures = false" />
@@ -51,36 +59,40 @@
       <el-button type="primary" link :loading="loading" @click="refresh">重新查询</el-button>
     </el-alert>
     <el-table v-loading="loading" :data="rows" row-key="id"
-      :empty-text="loadFailed ? '查询失败，请重试' : loading ? '正在查询' : lastSuccess ? '没有符合条件的报警记录' : '请点击搜索查询报警'">
-      <el-table-column label="报警时间" width="170">
-        <template #default="{ row }">{{ parseTime(row.createTime) }}</template>
+      :empty-text="loadFailed ? '查询失败，请重试' : loading ? '正在查询' : lastSuccess ? '没有符合条件的报警记录' : '筛选条件已更改，请重新查询'">
+      <el-table-column label="报警时间" width="118">
+        <template #default="{ row }">
+          <strong class="time">{{ parseTime(row.createTime, '{h}:{i}:{s}') }}</strong>
+          <small>{{ parseTime(row.createTime, '{y}-{m}-{d}') }}</small>
+        </template>
       </el-table-column>
-      <el-table-column label="报警类型" width="105">
+      <el-table-column label="报警类型" width="100">
         <template #default="{ row }">
           <el-tag :type="row.type === 0 ? 'warning' : 'info'">{{ row.type === 0 ? '老人异常' : '设备异常' }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="设备 / 位置" min-width="155" show-overflow-tooltip>
+      <el-table-column label="设备 / 位置" min-width="136" show-overflow-tooltip>
         <template #default="{ row }">
-          <div>{{ row.deviceName }}</div>
+          <strong>{{ row.deviceName }}</strong>
           <small>{{ row.accessLocation.replaceAll(',', ' / ') }}</small>
         </template>
       </el-table-column>
-      <el-table-column label="报警原因" min-width="205" show-overflow-tooltip>
+      <el-table-column label="报警原因" min-width="172" show-overflow-tooltip>
         <template #default="{ row }">
-          <div>{{ row.alertRuleName }}</div>
+          <strong>{{ row.alertRuleName }}</strong>
           <small>{{ row.alertReason }}</small>
         </template>
       </el-table-column>
-      <el-table-column label="上报值" min-width="100" show-overflow-tooltip>
+      <el-table-column label="上报值" min-width="86" show-overflow-tooltip>
         <template #default="{ row }">{{ valueOf(row) }}</template>
       </el-table-column>
-      <el-table-column label="处理状态" width="100" align="center">
+      <el-table-column label="处理状态" width="94" align="center">
         <template #default="{ row }">
           <el-tag :type="states[row.status].type">{{ states[row.status].label }}</el-tag>
+          <small v-if="row.overdue" class="overdue">处理超时</small>
         </template>
       </el-table-column>
-      <el-table-column label="负责人 / 处理时长" min-width="150">
+      <el-table-column label="负责人 / 处理时长" min-width="144">
         <template #default="{ row }">
           <div v-if="row.status === 2">
             {{ row.ownedByMe ? '本人' : '其他员工' }}
@@ -88,23 +100,24 @@
           </div>
           <div v-if="row.status === 1">{{ row.processorName }}</div>
           <small>{{ elapsed(row) }}</small>
-          <el-tag v-if="row.overdue" size="small" type="danger">处理超时</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="205" fixed="right">
+      <el-table-column label="操作" align="right" width="186" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" @click="show(row, false)">{{ row.status === 2 ? '值班详情' : '查看' }}</el-button>
-          <el-button v-if="!query.seriesOf" link type="primary" @click="series(row.id)">同组</el-button>
-          <el-button v-if="canAct(row)" v-hasPermi="['nursing:alertData:handle']" link type="primary" @click="show(row, true)">
-            {{ row.status === 0 ? '接单' : '处理' }}
-          </el-button>
+          <div class="row-actions">
+            <el-button v-if="canAct(row)" v-hasPermi="['nursing:alertData:handle']" type="primary" plain @click="show(row, true)">
+              {{ row.status === 0 ? '接单' : '处理' }}
+            </el-button>
+            <el-button link type="primary" @click="show(row, false)">{{ row.status === 2 ? '值班详情' : '详情' }}</el-button>
+            <el-button v-if="!query.seriesOf" link @click="series(row.id)">同组</el-button>
+          </div>
         </template>
       </el-table-column>
     </el-table>
     <pagination v-if="total > 0" v-model:page="query.pageNum" v-model:limit="query.pageSize" :total="total" @pagination="refresh" />
     <el-dialog v-if="selected" :model-value="true" :title="claiming ? '确认接单' : handling ? '处理报警' : '报警详情'" append-to-body
       width="min(620px, 94vw)" :close-on-click-modal="false" @close="closeDialog">
-      <el-descriptions :column="2" border>
+      <el-descriptions class="alert-facts" :column="2" border>
         <el-descriptions-item label="报警规则" :span="2">{{ selected.alertRuleName }}</el-descriptions-item>
         <el-descriptions-item label="设备">{{ selected.deviceName }}</el-descriptions-item>
         <el-descriptions-item label="接入位置">{{ selected.accessLocation.replaceAll(',', ' / ') }}</el-descriptions-item>
@@ -126,7 +139,7 @@
           <el-descriptions-item label="处理结果" :span="2">{{ selected.processingResult }}</el-descriptions-item>
         </template>
       </el-descriptions>
-      <p v-if="claiming">接单后，这条报警将由你负责处理并提交结果。</p>
+      <p v-if="claiming">接单后由你负责处理并提交结果。</p>
       <el-form v-else-if="handling" class="resolution" label-position="top" :model="form" ref="editor">
         <el-form-item label="处理结果" prop="processingResult" :rules="{ required: true, whitespace: true, message: '请填写处理结果' }">
           <el-input type="textarea" v-model.trim="form.processingResult" :rows="4" maxlength="500" show-word-limit
@@ -135,8 +148,8 @@
       </el-form>
       <DutyPanel v-else :key="dialogSerial" :record="selected" @changed="dutyChanged" />
       <template #footer>
-        <el-button v-if="handling" type="primary" :loading="saving" @click="submit">{{ claiming ? '确认接单' : '确认处理' }}</el-button>
         <el-button :disabled="saving" @click="closeDialog">{{ handling ? '取消' : '关闭' }}</el-button>
+        <el-button v-if="handling" type="primary" :loading="saving" @click="submit">{{ claiming ? '确认接单' : '提交处理结果' }}</el-button>
       </template>
     </el-dialog>
   </div>
@@ -297,10 +310,60 @@ onDeactivated(stop)
 </script>
 
 <style scoped>
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; font-size: 13px; }
-.live { color: var(--el-text-color-secondary); }
-.live::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--el-color-warning); }
-.live.connected::before { background: var(--el-color-success); }
-small { color: var(--el-text-color-secondary); }
+.alerts { container-type: inline-size; font-variant-numeric: tabular-nums; }
+header, .heading, .tools, .actions, .row-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+header { justify-content: space-between; margin-bottom: 18px; }
+h1 { margin: 0; font-size: 22px; font-weight: 650; color: var(--qx-ink); }
+.live, .updated, small { color: var(--qx-muted); font-size: 13px; }
+.live::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 6px 1px 0;
+  border-radius: 50%;
+  background: var(--el-color-warning);
+}
+.live.connected::before { background: var(--qx-accent); }
+.tools > .el-button, .row-actions > .el-button { margin: 0; }
+.filters {
+  display: grid;
+  grid-template-columns: minmax(128px, 1.25fr) repeat(2, minmax(115px, 1fr)) minmax(350px, 2.2fr) auto;
+  gap: 10px;
+  align-items: end;
+}
+.filters > .el-form-item { margin: 0; min-width: 0; }
+.range :deep(.el-date-editor) { width: 100%; min-width: 0; }
+.actions { margin: 20px 0 14px; }
+.updated { margin-left: auto; }
+strong { font-weight: 550; color: var(--qx-ink); }
+.time { font-size: 15px; }
+small { display: block; line-height: 1.6; overflow: hidden; text-overflow: ellipsis; }
+.overdue { margin-top: 4px; color: var(--el-color-danger); font-weight: 600; }
+.row-actions { justify-content: flex-end; gap: 8px; }
+.row-actions :deep(.el-button:not(.is-link)) { padding-inline: 10px; }
+.alert-facts { overflow-wrap: anywhere; }
 .resolution { margin-top: 18px; }
+@container (max-width: 980px) {
+  .filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .range { grid-column: span 2; }
+}
+@container (max-width: 600px) {
+  .tools, .heading, .actions { gap: 8px; }
+  .tools :deep(.el-button) { padding-inline: 9px; }
+  .tools :deep(.el-button.is-circle) { padding: 0; }
+  .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filters > :first-child, .range, .filter-actions { grid-column: 1/-1; }
+  .range :deep(.el-range-input) { font-size: 12px; }
+  .actions :deep(.el-radio-group) { width: 100%; flex-wrap: nowrap; }
+  .actions :deep(.el-radio-button) { flex: 1; }
+  .actions :deep(.el-radio-button__inner) { width: 100%; padding: 10px 2px; font-size: 13px; }
+  .actions :deep(.el-tag) { height: auto; padding-block: 6px; white-space: normal; line-height: 1.5; }
+  .updated { margin-left: 0; }
+}
+@media (max-width: 560px) {
+  .alert-facts :deep(.el-descriptions__cell) { display: block; width: 100%; padding: 5px 10px !important; }
+  .alert-facts :deep(tr) { display: grid; grid-template-columns: 7.4em minmax(0, 1fr); }
+  .alert-facts :deep(.el-descriptions__table), .alert-facts :deep(tbody) { display: block; }
+}
 </style>

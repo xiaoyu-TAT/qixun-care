@@ -6,15 +6,24 @@
       <section class="task">
         <h3>{{ row.projectName }}</h3>
         <p>{{ row.elderName }} · {{ row.bedNumber }} 床</p>
-        <p>计划时间　{{ time(row.scheduledAt) }}</p>
-        <p>负责人　{{ row.assigneeName || '待分配' }}</p>
+        <dl>
+          <dt>计划时间</dt><dd>{{ time(row.scheduledAt) }}</dd>
+          <dt>负责人</dt><dd>{{ row.assigneeId ? row.assigneeName || '姓名未知' : '未分配' }}</dd>
+        </dl>
       </section>
       <template v-if="mode === 'detail'">
-        <p>护理计划　{{ row.planName }}</p>
-        <p>提醒时限　{{ time(row.dueAt) }}</p>
-        <p>任务状态　{{ statuses[row.status] }}</p>
-        <p v-if="row.executedAt">记录时间　{{ time(row.executedAt) }}</p>
-        <p v-if="row.note" class="note">内部备注　{{ row.note }}</p>
+        <dl>
+          <dt>护理计划</dt><dd>{{ row.planName }}</dd>
+          <dt>提醒时限</dt><dd>{{ time(row.dueAt) }}</dd>
+          <dt>执行状态</dt>
+          <dd :class="{ warning: row.overdue || row.status === 2 }">{{ row.overdue ? '已超时' : statuses[row.status] }}</dd>
+          <template v-if="row.executedAt">
+            <dt>记录时间</dt><dd>{{ time(row.executedAt) }}</dd>
+          </template>
+          <template v-if="row.note">
+            <dt>内部备注</dt><dd class="note">{{ row.note }}</dd>
+          </template>
+        </dl>
         <h4>分配与交班记录</h4>
         <p v-if="loading">正在加载…</p>
         <p v-else-if="!history.length && !failed">暂无分配记录</p>
@@ -34,15 +43,15 @@
       <template v-else-if="chooseNurse">
         <p v-if="mode === 'handover'">对方确认接班前，仍由你负责此任务。</p>
         <p v-if="row.pendingToId" class="warning">重新分配将取消等待中的交班申请。</p>
-        <label>选择{{ mode === 'assign' ? '负责人' : '接班人' }}</label>
-        <el-select v-model="form.userId" placeholder="选择护理员" filterable :disabled="saving || failed"
+        <label>{{ mode === 'assign' ? '负责人' : '接班人' }}</label>
+        <el-select v-model="form.userId" placeholder="选择护理员" :aria-label="mode === 'assign' ? '负责人' : '接班人'" filterable :disabled="saving || failed"
           :loading="loading" no-data-text="暂无可选护理员，请联系管理员核对岗位和权限。">
           <el-option v-for="nurse in nurses" :key="nurse.id" :value="nurse.id"
             :label="nurse.name + (nurse.recommended ? ' · 负责该长者报警' : '')" />
         </el-select>
         <template v-if="mode === 'assign'">
           <el-checkbox v-model="form.saveDuty" :disabled="saving">同时设为 {{ shifts[row.shiftNo] }} 默认负责人</el-checkbox>
-          <p>不勾选时只分配本次任务。勾选后，本次入住后续生成的同班次任务还会按轮班安排确定值班人。</p>
+          <p>默认只分配本次任务。勾选后，本次入住后续生成的同班次任务仍按轮班安排分配。</p>
         </template>
       </template>
 
@@ -53,7 +62,7 @@
           <el-radio :value="true">执行异常</el-radio>
         </el-radio-group>
         <label>内部备注{{ form.abnormal ? '（必填）' : '（选填）' }}</label>
-        <el-input v-model="form.note" type="textarea" :rows="4" :disabled="saving" maxlength="500" show-word-limit
+        <el-input v-model="form.note" type="textarea" aria-label="内部备注" :rows="4" :disabled="saving" maxlength="500" show-word-limit
           placeholder="请简述本次护理情况，不填写证件号和联系方式" />
         <p>提交后家属可见项目、时间和结果，内部备注仅供员工查看。</p>
       </template>
@@ -162,17 +171,23 @@ onBeforeUnmount(() => { active = false })
 
 <style scoped>
 .content { line-height: 1.6; overflow-wrap: anywhere; }
-.task { padding: 16px; margin-bottom: 16px; background: var(--el-fill-color-light); border-radius: 10px; }
+.task { padding: 16px; margin-bottom: 16px; background: var(--qx-tint); border-radius: 12px; }
+.task h3 { font-size: 17px; }
+.task p { margin-top: 4px; font-weight: 500; }
+dl { display: grid; grid-template-columns: 5em minmax(0, 1fr); margin: 12px 0 0; gap: 6px 12px; }
+dt, .history p { color: var(--qx-muted); }
+dd { margin: 0; font-variant-numeric: tabular-nums; }
 h3, h4 { margin: 0; color: var(--el-text-color-primary); }
-h4 { margin-top: 18px; }
+h4 { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--qx-border); }
 p { margin: 7px 0; }
 label { display: block; font-weight: 500; margin: 12px 0 6px; }
 .content :deep(.el-checkbox) { max-width: 100%; height: auto; margin-top: 16px; }
 .content :deep(.el-checkbox__label) { white-space: normal; }
 .note { white-space: pre-wrap; }
 .warning { color: var(--el-color-danger); }
-.history { margin: 0; padding-left: 22px; }
-.history li { margin: 12px 0; }
+.history { margin: 0; padding-left: 18px; }
+.history li { margin: 12px 0; padding-left: 4px; }
+.history li::marker { color: var(--qx-accent); }
 .history p { margin: 2px 0; font-size: 13px; }
 @media (max-width: 680px) {
   .buttons :deep(.el-button), .content :deep(.el-radio), .content :deep(.el-select__wrapper) { min-height: 44px; }

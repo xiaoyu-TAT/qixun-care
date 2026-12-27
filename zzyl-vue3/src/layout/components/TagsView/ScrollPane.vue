@@ -101,7 +101,7 @@ defineExpose({
     bottom: 0px;
   }
   :deep(.el-scrollbar__wrap) {
-    height: 39px;
+    height: var(--qx-tabs-height);
   }
 }
 </style>

@@ -1,14 +1,20 @@
 <template>
   <div class="app-container orders">
     <div class="filters">
-      <el-select v-model="query.status" placeholder="全部状态" clearable aria-label="订单状态" @change="search">
-        <el-option v-for="(state, index) in states" :key="index" :value="index" :label="state" />
-      </el-select>
-      <el-date-picker v-model="query.date" type="date" value-format="YYYY-MM-DD" placeholder="全部服务日期"
-        aria-label="期望服务日期" @change="search" />
+      <div class="filter">
+        订单状态
+        <el-select v-model="query.status" placeholder="全部状态" clearable aria-label="订单状态" @change="search">
+          <el-option v-for="(state, index) in states" :key="index" :value="index" :label="state" />
+        </el-select>
+      </div>
+      <div class="filter">
+        期望服务日期
+        <el-date-picker v-model="query.date" type="date" value-format="YYYY-MM-DD" placeholder="全部日期"
+          aria-label="期望服务日期" @change="search" />
+      </div>
       <el-button icon="Refresh" @click="refresh">刷新</el-button>
     </div>
-    <p class="hint">核对家人和床位后开始服务。在「服务中」由服务人记录完成，无法继续时请填写中止原因。仅完成时生成核对账单，平台不收款。</p>
+    <p class="hint">开始前请核对长者和床位。服务人登记完成后生成核对账单，平台不收款。若服务中止，请填写原因。</p>
     <el-table v-loading="loading" :data="rows" row-key="id">
       <template #empty>
         <ListEmpty :loading="loading" :failed="failed" description="暂无符合条件的护理订单" @retry="refresh" />
@@ -16,13 +22,13 @@
       <el-table-column label="订单号" prop="id" width="92" />
       <el-table-column label="期望服务时间" width="155">
         <template #default="{ row }">
-          <div>{{ shortTime(row.serviceTime) }}</div>
+          <time>{{ shortTime(row.serviceTime) }}</time>
           <span class="muted">{{ shortTime(row.createTime) }} 下单</span>
         </template>
       </el-table-column>
-      <el-table-column label="家人 / 床位" min-width="130">
+      <el-table-column label="长者 / 床位" min-width="130">
         <template #default="{ row }">
-          <div>{{ row.elderName }}</div>
+          <strong>{{ row.elderName }}</strong>
           <span class="muted">{{ row.bedNumber || '请核对绑定与入住' }}</span>
         </template>
       </el-table-column>
@@ -205,10 +211,18 @@ onActivated(() => {
 </script>
 
 <style scoped>
-.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.filters .el-select { width: 138px; }
-.hint, .muted { color: var(--el-text-color-secondary); }
-.hint { font-size: 14px; line-height: 1.6; margin: 12px 0; }
+.filters, .filter { display: flex; align-items: center; gap: 10px; }
+.filters { flex-wrap: wrap; gap: 12px 18px; font-size: 14px; color: var(--qx-ink); }
+.filter .el-select { width: 146px; }
+.filter :deep(.el-date-editor.el-input) { width: 166px; }
+strong { color: var(--qx-ink); font-weight: 600; }
+time { font-variant-numeric: tabular-nums; }
+.hint, .muted { color: var(--qx-muted); }
+.hint { font-size: 13px; line-height: 1.65; margin: 14px 0 18px; }
 .muted { font-size: 12px; }
 .subject { font-size: 16px; font-weight: 600; line-height: 1.6; }
+@media (max-width: 540px) {
+  .filter { width: 100%; justify-content: space-between; }
+  .filter :deep(.el-date-editor.el-input), .filter .el-select { width: calc(100% - 94px); }
+}
 </style>

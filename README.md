@@ -53,7 +53,7 @@ flowchart TD
     alerts -->|WebSocket| web
 ```
 
-- **管理端**使用 Vue 3、Element Plus、Pinia 和 ECharts。工作台按照当前角色的权限展示统计和常用入口。
+- **管理端**使用 Vue 3、Element Plus、Pinia 和 ECharts。[首页](zzyl-vue3/README.md#登录后从哪里开始)按权限显示机构概览与常用功能。护理员可直接进入护理工作台，按计划时间、执行状态和负责人查看任务。
 - **后端**基于 RuoYi-Vue、Spring Boot、Spring Security 和 MyBatis。MySQL 保存业务记录，Redis 缓存护理选项和设备快照。
 - **可选集成**包括 Dify、RAGFlow、微信登录、百度千帆、[华为云 IoTDA](zzyl/iot.md) 和[阿里云 OSS](zzyl/README.md#附件与阿里云-oss)。基础服务可在本机独立启动。附件默认使用本地存储。
 - **家属端**通过独立会员身份访问预约、护理反馈、健康周报、服务订单和账单。游客可浏览房型与服务，涉及长者的操作由服务端逐次核验绑定关系。

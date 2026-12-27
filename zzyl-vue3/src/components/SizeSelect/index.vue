@@ -1,9 +1,9 @@
 <template>
   <div>
     <el-dropdown trigger="click" @command="handleSetSize">
-      <div class="size-icon--style">
+      <button type="button" aria-label="控件大小" class="size-icon--style">
         <svg-icon class-name="size-icon" icon-class="size" />
-      </div>
+      </button>
       <template #dropdown>
         <el-dropdown-menu>
           <el-dropdown-item v-for="item of sizeOptions" :key="item.value" :disabled="size === item.value" :command="item.value">
@@ -30,7 +30,7 @@ const sizeOptions = ref([
 ])
 
 function handleSetSize(size) {
-  proxy.$modal.loading("正在设置布局大小，请稍候...")
+  proxy.$modal.loading("正在调整控件大小…")
   appStore.setSize(size)
   setTimeout("window.location.reload()", 1000)
 }
@@ -39,7 +39,11 @@ function handleSetSize(size) {
 <style lang='scss' scoped>
 .size-icon--style {
   font-size: 18px;
-  line-height: 50px;
-  padding-right: 7px;
+  padding: 6px;
+  border: 0;
+  cursor: pointer;
+  background: none;
+  line-height: 1;
+  color: var(--qx-muted);
 }
 </style>

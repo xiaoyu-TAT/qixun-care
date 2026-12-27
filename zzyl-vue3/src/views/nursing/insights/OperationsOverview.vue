@@ -1,7 +1,7 @@
 <template>
   <section class="operations" aria-label="运营统计">
     <header>
-      <p v-if="report">{{ report.days[0].day }} 至 {{ report.asOf.replace('T', ' ').slice(0, 16) }} · 上海时间</p>
+      <p v-if="report">{{ report.days[0].day }} 至 {{ report.asOf.replace('T', ' ').slice(0, 16) }}</p>
       <div class="controls">
         <el-radio-group :model-value="days" aria-label="统计周期" @change="load">
           <el-radio-button :value="7">近 7 天</el-radio-button>
@@ -15,50 +15,54 @@
         <el-button type="primary" @click="load(days)">重新加载</el-button>
       </el-empty>
       <template v-if="report">
-        <div class="categories" aria-label="选择统计类别">
-          <button v-for="item in cards" :key="item.key" :aria-pressed="item.key === category" @click="selectCategory(item.key)">
-            <span class="name">{{ item.title }}</span>
-            <strong>{{ item.value }}</strong>
-            <span>{{ item.detail }}</span>
-            <span>{{ item.extra }}</span>
-          </button>
-        </div>
-        <p class="note">选择上方类别核对每日数据。账单仅用于费用核对，未接入支付，不能据此认定收入。</p>
-        <section class="trend">
-          <div class="caption">
-            <h3>{{ current.trend }}</h3>
-            <span v-if="focus">{{ focus.day }}　{{ focus.label }}</span>
+        <div class="analysis">
+          <div class="categories" aria-label="选择统计类别">
+            <button v-for="item in cards" :key="item.key" :aria-pressed="item.key === category" @click="selectCategory(item.key)">
+              <span class="name">{{ item.title }}</span>
+              <strong>{{ item.value }}</strong>
+            </button>
           </div>
-          <p>{{ current.rule }}</p>
-          <el-empty v-if="!current.count" :image-size="76" description="该时段暂无此类业务记录。" />
-          <template v-else>
-            <div v-if="bars.some(bar => !bar.missing)" class="plot">
-              <button v-for="bar in bars" :key="bar.day" :aria-label="bar.day + ' ' + bar.label"
-                :class="{ chosen: focus?.day === bar.day }" @mouseenter="focus = bar" @focus="focus = bar" @click="focus = bar">
-                <span :class="{ missing: bar.missing }" :style="{ height: bar.height + '%' }"></span>
-              </button>
+          <section class="trend">
+            <div class="caption">
+              <h3>{{ current.trend }}</h3>
+              <span v-if="focus">{{ focus.day }}　{{ focus.label }}</span>
             </div>
-            <p v-else>暂无有效样本，请查看下方每日记录。</p>
-            <div v-if="bars.some(bar => !bar.missing)" class="dates">
-              <span v-for="i in [0, Math.floor(days / 2), days - 1]" :key="i">{{ bars[i].day.slice(5) }}</span>
+            <div class="summary">
+              <span>{{ current.detail }}</span>
+              <span>{{ current.extra }}</span>
             </div>
-            <div class="rows">
-              <table>
-                <thead>
-                  <tr><th>日期</th><th v-for="field in current.fields" :key="field[0]">{{ field[1] }}</th></tr>
-                </thead>
-                <tbody>
-                  <tr v-for="row in recent" :key="row.day" :class="{ active: focus?.day === row.day }">
-                    <td>{{ row.day }}</td>
-                    <td v-for="field in current.fields" :key="field[0]" :data-label="field[1]">
-                      {{ format(row[field[0]], field[2]) }}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </template>
-        </section>
+            <p>{{ current.rule }}</p>
+            <p v-if="category === 'bills'" class="notice">账单仅供核对费用。系统未接入支付，出账金额不能视为收入。</p>
+            <el-empty v-if="!current.count" :image-size="76" description="该时段暂无此类业务记录。" />
+            <template v-else>
+              <div v-if="bars.some(bar => !bar.missing)" class="plot">
+                <button v-for="bar in bars" :key="bar.day" :aria-label="bar.day + ' ' + bar.label"
+                  :class="{ chosen: focus?.day === bar.day }" @mouseenter="focus = bar" @focus="focus = bar" @click="focus = bar">
+                  <span :class="{ missing: bar.missing }" :style="{ height: bar.height + '%' }"></span>
+                </button>
+              </div>
+              <p v-else>没有可用于绘图的样本，请核对每日记录。</p>
+              <div v-if="bars.some(bar => !bar.missing)" class="dates">
+                <span v-for="i in [0, Math.floor(days / 2), days - 1]" :key="i">{{ bars[i].day.slice(5) }}</span>
+              </div>
+              <div class="rows">
+                <table>
+                  <thead>
+                    <tr><th>日期</th><th v-for="field in current.fields" :key="field[0]">{{ field[1] }}</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="row in recent" :key="row.day" :class="{ active: focus?.day === row.day }">
+                      <td>{{ row.day }}</td>
+                      <td v-for="field in current.fields" :key="field[0]" :data-label="field[1]">
+                        {{ format(row[field[0]], field[2]) }}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </template>
+          </section>
+        </div>
       </template>
     </div>
   </section>
@@ -193,25 +197,41 @@ onBeforeUnmount(stop)
 </script>
 
 <style scoped>
-.operations { font-size: 14px; color: var(--el-text-color-primary); }
+.operations { font-size: 14px; color: var(--qx-ink); }
 .body { min-height: 160px; }
 header, .controls, .caption, .dates { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 header, .caption, .dates { justify-content: space-between; }
 header { margin-bottom: 16px; }
 .controls { margin-left: auto; }
-p, .dates { font-size: 13px; color: var(--el-text-color-regular); line-height: 1.6; }
+p, .dates { font-size: 13px; color: var(--qx-muted); line-height: 1.6; }
 header p, h3 { margin: 0; }
-.categories { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-.categories button, .trend { border: 1px solid var(--el-border-color-light); border-radius: 10px; padding: 18px; }
-.categories button { display: flex; flex-direction: column; gap: 6px; background: var(--el-bg-color); color: var(--el-text-color-regular); font-size: 13px; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
-.categories button[aria-pressed="true"] { border-color: var(--el-color-primary); background: var(--el-color-primary-light-9); }
-strong, .name { color: var(--el-text-color-primary); font-size: 14px; }
-strong { font-size: 24px; margin: 4px 0; font-variant-numeric: tabular-nums; }
-h3 { font-size: 16px; }
-.plot { height: 130px; display: flex; border-bottom: 1px solid var(--el-border-color); background: linear-gradient(var(--el-border-color-lighter) 1px, transparent 1px) 0 0 / 100% 25%; }
+.analysis { display: grid; grid-template-columns: minmax(205px, 23%) minmax(0, 1fr); align-items: start; gap: 24px; }
+.categories { display: grid; gap: 4px; padding: 6px; background: var(--qx-soft); border-radius: 14px; }
+.categories button {
+  display: grid;
+  gap: 7px;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--qx-muted);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.categories button:hover { background: var(--qx-surface); }
+strong { color: var(--qx-ink); font-size: 22px; font-weight: 600; }
+.categories button[aria-pressed="true"] { border-color: var(--qx-accent); background: var(--qx-surface); color: var(--qx-accent); }
+.categories button[aria-pressed="true"] strong { color: inherit; }
+.summary { display: flex; gap: 8px 20px; flex-wrap: wrap; margin-top: 14px; line-height: 1.6; }
+.notice { padding: 8px 12px; border-radius: 8px; background: var(--el-color-warning-light-9); color: var(--el-text-color-regular); }
+.caption span { color: var(--qx-accent); font-weight: 600; font-size: 14px; }
+h3 { font-size: 17px; font-weight: 600; }
+.plot { height: 180px; display: flex; border-bottom: 1px solid var(--qx-border); background: linear-gradient(var(--el-border-color-lighter) 1px, transparent 1px) 0 0 / 100% 25%; }
 .plot button { border: 0; background: none; flex: 1; padding: 0; display: flex; justify-content: center; align-items: flex-end; cursor: pointer; }
-.plot span { width: 68%; max-width: 48px; border-radius: 4px 4px 0 0; background: var(--el-color-primary-light-5); min-height: 2px; }
-.plot .chosen span { background: var(--el-color-primary); }
+.plot span { width: 68%; max-width: 48px; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--qx-accent) 45%, var(--qx-surface)); min-height: 2px; }
+.plot .chosen span { background: var(--qx-accent); }
 .plot .missing { visibility: hidden; }
 .dates { margin-top: 5px; }
 .rows { max-height: 350px; overflow-y: auto; margin-top: 14px; }
@@ -219,22 +239,24 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; }
 th, td { text-align: right; padding: 12px 8px; border-bottom: 1px solid var(--el-border-color-lighter); font-variant-numeric: tabular-nums; }
 th { position: sticky; top: 0; background: var(--el-bg-color); }
 th:first-child, td:first-child { text-align: left; }
-tr.active { background: var(--el-color-primary-light-9); }
-@media (max-width: 920px) {
-  .categories { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .categories button, .trend { padding: 12px; }
+tr.active { background: var(--qx-tint); }
+@container (max-width: 900px) {
+  .analysis { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .categories { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .categories button { padding: 10px; }
 }
-@media (max-width: 600px) {
+@container (max-width: 600px) {
+  .categories { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .controls { width: 100%; justify-content: space-between; gap: 6px; }
   .controls :deep(.el-radio-button__inner), .controls :deep(.el-button) { padding: 0 10px; height: 40px; line-height: 38px; }
   .categories button { font-size: 12px; line-height: 1.4; padding: 10px; }
   strong { font-size: 18px; margin: 0; }
-  .caption { gap: 4px; }
+  .caption, .summary { gap: 4px; }
   thead { display: none; }
   table, tbody { display: block; }
-  tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 10px; border-bottom: 1px solid var(--el-border-color-light); }
+  tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 10px; border-bottom: 1px solid var(--qx-border); }
   td { border-bottom: 0; text-align: left; padding: 4px 0; overflow-wrap: anywhere; }
   td:first-child { font-weight: 600; grid-column: 1 / -1; }
-  td:not(:first-child)::before { content: attr(data-label); display: block; font-size: 12px; color: var(--el-text-color-regular); }
+  td:not(:first-child)::before { content: attr(data-label); display: block; font-size: 12px; color: var(--qx-muted); }
 }
 </style>

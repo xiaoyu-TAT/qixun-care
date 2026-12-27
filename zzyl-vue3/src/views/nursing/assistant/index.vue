@@ -1,5 +1,5 @@
 <template>
-  <main v-if="allowed" class="assistant app-container" @keydown.esc="showHistory = false">
+  <main v-if="allowed" class="assistant app-container qx-workspace" @keydown.esc="showHistory = false">
     <div class="workspace" :class="{ expanded: showHistory }">
       <button v-if="showHistory" class="mobile mask" aria-label="收起历史对话" @click="showHistory = false" />
       <nav class="history" aria-label="历史对话">
@@ -29,8 +29,8 @@
       <section class="chat" aria-label="栖巡护理助手">
         <header class="topic">
           <el-button class="mobile" text icon="Fold" aria-label="查看历史对话" @click="showHistory = true" />
-          <span>{{ title }}</span>
-          <el-button v-if="tools.length" link type="primary" icon="Search" @click="showLookup = true">院内只读查询</el-button>
+          <span class="topic-title" :title="title">{{ title }}</span>
+          <el-button v-if="tools.length" plain type="primary" icon="Search" @click="showLookup = true">院内只读查询</el-button>
           <el-button class="mobile" text icon="Plus" aria-label="新建对话" @click="select()" />
         </header>
         <div ref="thread" class="thread" @scroll.passive="trackPosition">
@@ -40,17 +40,13 @@
           </div>
           <div v-else-if="loading && !messages.length" class="placeholder" role="status">正在加载对话…</div>
           <div v-else-if="!messages.length" class="welcome content">
-            <img :src="logo" width="60" height="60" alt="" />
-            <h1>你好，我是栖巡护理助手</h1>
-            <p>{{ capabilities }}</p>
-            <div class="suggestions">
+            <img :src="logo" width="52" height="52" alt="" />
+            <h1>栖巡护理助手</h1>
+            <div class="suggestions" aria-label="常用问题">
               <button v-for="suggestion in suggestions" :key="suggestion.title" @click="ask(suggestion.query)">
-                <span class="category">
-                  <el-icon><component :is="suggestion.icon" /></el-icon>
-                  {{ suggestion.title }}
-                  <el-icon class="arrow"><Right /></el-icon>
-                </span>
-                {{ suggestion.query }}
+                <el-icon><component :is="suggestion.icon" /></el-icon>
+                <span>{{ suggestion.query }}</span>
+                <el-icon class="arrow"><Right /></el-icon>
               </button>
             </div>
           </div>
@@ -66,11 +62,11 @@
               <div class="reply">
                 <AnswerContent v-if="item.answer" :text="item.answer" />
                 <div v-if="sending && i === messages.length - 1" class="status" role="status">
-                  <el-icon class="is-loading"><Loading /></el-icon>{{ item.answer ? '正在生成…' : '正在查找资料…' }}
+                  <el-icon class="is-loading"><Loading /></el-icon>{{ item.answer ? '正在生成…' : '等待回复…' }}
                 </div>
                 <div v-else-if="item.stopped" class="status">已停止生成</div>
                 <div v-else-if="item.error" class="status error" role="alert">{{ item.error }}
-                  <el-button v-if="tools.length" link type="primary" @click="showLookup = true">改用院内查询</el-button>
+                  <el-button v-if="tools.length" link type="primary" @click="showLookup = true">院内只读查询</el-button>
                 </div>
                 <div v-if="item.sources?.length" class="sources">
                   <span>参考资料</span>
@@ -89,7 +85,7 @@
           <div class="composer">
             <el-input
               ref="editor" v-model="draft" type="textarea" :autosize="{ minRows: 2, maxRows: 5 }"
-              :maxlength="1000" resize="none" aria-label="输入护理问题" placeholder="输入护理问题，请先将个人信息脱敏"
+              :maxlength="1000" resize="none" aria-label="输入护理问题" placeholder="输入护理问题"
               @keydown.enter="onEnter"
             />
             <div class="send-row">
@@ -100,7 +96,7 @@
                 :disabled="busy || !draft.trim()" @click="ask()">发送</el-button>
             </div>
           </div>
-          <div class="hint">AI 回复仅供参考，请以院内制度和医护人员意见为准。</div>
+          <div class="hint">提问前请隐去个人信息。AI 回复仅供参考，请以院内制度和医护人员意见为准。</div>
         </footer>
       </section>
     </div>
@@ -124,19 +120,9 @@ const tools = computed(() => availableTools(permission => checkPermi([permission
 const showLookup = ref(false)
 
 const canQuery = action => checkPermi([`nursing:assistant:${action}`])
-const capabilities = computed(() => {
-  const topics = ['护理规范']
-  if (canQuery('reservation')) topics.push('探访预约')
-  if (canQuery('basic')) topics.push('在住老人档案')
-  if (canQuery('health')) topics.push('最近一次健康评估')
-  if (tools.value.some(t => t.key === 'tasks')) topics.push('今日护理任务')
-  if (tools.value.some(t => t.key === 'alerts')) topics.push('未完成报警')
-  if (tools.value.some(t => t.key === 'contracts')) topics.push('即将到期合同')
-  return '可以帮你查询' + topics.join('、') + '。'
-})
 const suggestions = computed(() => [
   { title: '交接班', icon: 'DocumentChecked', query: '护理员交接班时要交接哪些内容？' },
-  { title: '日常监测', icon: 'FirstAidKit', query: '给老人测量血压时要注意什么？' },
+  { title: '日常监测', icon: 'FirstAidKit', query: '给长者测量血压时要注意什么？' },
   canQuery('reservation')
     ? { title: '探访预约', icon: 'Calendar', query: '今天有哪些待探访预约？请按时间列出。' }
     : { title: '职业规范', icon: 'Reading', query: '护理人员应遵守哪些职业道德要求？' }
@@ -184,8 +170,8 @@ async function older() {
 
 async function confirmRemove(item) {
   try {
-    await ElMessageBox.confirm('删除后将无法恢复这段对话及其全部消息。', '删除对话', {
-      type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消', confirmButtonClass: 'el-button--danger'
+    await ElMessageBox.confirm('这段对话及全部消息将无法恢复。', '删除这段对话？', {
+      type: 'warning', confirmButtonText: '删除对话', cancelButtonText: '取消', confirmButtonClass: 'el-button--danger'
     })
   } catch {
     return
@@ -219,34 +205,23 @@ onBeforeUnmount(stop)
 
 <style scoped>
 .assistant {
-  --header-height: 50px;
-  --ink: #153f3c;
-  --muted: #617673;
-  --accent: #08756b;
-  --wash: #f4f8f7;
-  --tint: #e4f4ef;
-  --line: #dce8e4;
-  height: calc(100vh - var(--header-height));
-  height: calc(100dvh - var(--header-height));
+  --ink: var(--qx-ink);
+  --muted: var(--qx-muted);
+  --accent: var(--qx-accent);
+  --wash: var(--qx-canvas);
+  --tint: var(--qx-tint);
+  --line: var(--qx-border);
+  height: calc(100vh - var(--qx-header-height, 96px));
+  height: calc(100dvh - var(--qx-header-height, 96px));
   min-height: 420px;
-  background: var(--wash);
   color: var(--ink);
   font-size: 14px;
 }
-.hasTagsView .assistant { --header-height: 84px; }
-html.dark .assistant {
-  --ink: var(--el-text-color-primary);
-  --muted: var(--el-text-color-secondary);
-  --accent: #86dbc3;
-  --wash: var(--el-fill-color-extra-light);
-  --tint: #1d433d;
-  --line: var(--el-border-color);
-}
-.workspace, .history, .chat, .history-tools, .record, .record-name, .topic, .author, .category,
+.workspace, .history, .chat, .history-tools, .record, .record-name, .topic, .author,
 .status, .sources, .sources span, .send-row, .thread, .placeholder { display: flex; }
-.history-tools, .record, .record-name, .topic, .author, .category, .status, .sources, .sources span,
+.history-tools, .record, .record-name, .topic, .author, .status, .sources, .sources span,
 .send-row, .placeholder { align-items: center; gap: 8px; }
-.workspace { height: 100%; position: relative; overflow: hidden; background: var(--el-bg-color); border: 1px solid var(--line); border-radius: 14px; }
+.workspace { height: 100%; position: relative; overflow: hidden; background: var(--qx-surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--qx-shadow); }
 .history, .chat, .thread { flex-direction: column; min-width: 0; min-height: 0; }
 .history { width: clamp(210px, 21%, 280px); padding: 20px 12px; border-right: 1px solid var(--line); background: var(--wash); }
 .history-tools { margin: 0 5px; }
@@ -258,7 +233,7 @@ button:not(.el-button) { font: inherit; border: 0; background: none; color: inhe
 .record:hover, .record:focus-within { background: var(--el-bg-color); }
 .record.selected { color: var(--accent); background: var(--tint); }
 .record .record-name { padding: 12px 2px 12px 10px; flex: 1; min-width: 0; }
-.record-name span, .topic span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.record-name span, .topic-title { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .record .delete { display: grid; place-items: center; width: 32px; height: 36px; color: var(--muted); }
 .record .delete:hover { color: var(--el-color-danger); }
 @media (hover: hover) {
@@ -267,23 +242,29 @@ button:not(.el-button) { font: inherit; border: 0; background: none; color: inhe
 .more, .hint { text-align: center; margin-top: 12px; }
 .hint, .send-row { font-size: 12px; color: var(--muted); line-height: 1.5; }
 .chat { flex: 1; position: relative; }
-.topic { min-height: 56px; justify-content: center; font-size: 15px; font-weight: 600; padding: 0 24px; border-bottom: 1px solid var(--line); }
-.topic span { min-width: 0; }
+.topic { min-height: 62px; justify-content: space-between; font-size: 15px; font-weight: 600; padding: 0 24px; border-bottom: 1px solid var(--line); }
+.topic-title { min-width: 0; text-align: left; }
 .topic .el-button { margin-left: 0; }
 .thread { flex: 1; padding: 0 24px; }
 .content { width: min(100%, 800px); margin-inline: auto; }
 .placeholder, .welcome { margin: auto; text-align: center; color: var(--muted); }
-.welcome { padding: 26px 0; }
-.welcome h1 { font-size: clamp(22px, 2vw, 29px); line-height: 1.4; margin: 16px 0 6px; font-weight: 600; color: var(--ink); }
-.welcome p { margin: 0 0 34px; line-height: 1.7; }
-.suggestions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-.suggestions button { text-align: left; line-height: 1.7; color: var(--el-text-color-regular); padding: 16px; border: 1px solid var(--line); border-radius: 12px; }
-.suggestions button:hover, .suggestions button:focus-visible { border-color: var(--accent); background: var(--wash); }
-.category { margin-bottom: 11px; font-weight: 600; color: var(--ink); }
-.category .el-icon:first-child { width: 30px; height: 30px; border-radius: 8px; color: var(--accent); background: var(--tint); font-size: 17px; }
-.suggestions button:nth-child(2) .el-icon:first-child { background: #fff2dd; color: #a16117; }
-.suggestions button:nth-child(3) .el-icon:first-child { background: #e7f1fd; color: #416d9e; }
-.arrow { margin-left: auto; color: var(--muted); }
+.welcome { padding: 24px 0; color: var(--ink); width: min(100%, 540px); }
+.welcome h1 { font-size: clamp(22px, 2vw, 26px); line-height: 1.4; margin: 14px 0 26px; font-weight: 650; }
+.suggestions { display: grid; border-top: 1px solid var(--line); }
+.suggestions button {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 12px;
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  line-height: 1.6;
+}
+.suggestions button:hover, .suggestions button:focus-visible { color: var(--accent); background: var(--wash); }
+.suggestions .el-icon:first-child { width: 32px; height: 32px; flex: none; border-radius: 10px; color: var(--accent); background: var(--tint); font-size: 17px; }
+.suggestions button:nth-child(2) .el-icon:first-child { background: var(--el-color-warning-light-9); color: var(--el-color-warning-dark-2); }
+.arrow { margin-left: auto; color: var(--muted); flex: none; }
 .messages { padding: 6px 0 24px; overflow-wrap: anywhere; }
 .query { width: fit-content; max-width: 82%; padding: 11px 16px; margin: 22px 0 22px auto; border-radius: 14px 14px 3px 14px; background: var(--tint); white-space: pre-wrap; line-height: 1.75; }
 .author { font-weight: 600; }
@@ -305,8 +286,8 @@ button:not(.el-button) { font: inherit; border: 0; background: none; color: inhe
 .answer :deep(th) { background: var(--wash); }
 .footer { position: relative; width: min(calc(100% - 48px), 800px); padding: 10px 0 16px; }
 .latest { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); box-shadow: var(--el-box-shadow-lighter); }
-.composer { padding: 14px; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 3px 16px #103f3d0a; }
-.composer:focus-within { border-color: var(--accent); }
+.composer { padding: 14px; border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--qx-shadow); }
+.composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--tint); }
 .composer :deep(.el-textarea__inner) { padding: 0; box-shadow: none; font-size: 15px; line-height: 1.65; }
 .send-row { margin-top: 8px; }
 .counter { margin-left: auto; }
@@ -317,7 +298,8 @@ button:not(.el-button) { font: inherit; border: 0; background: none; color: inhe
   .history { display: none; position: absolute; inset: 0 auto 0 0; width: min(86%, 300px); z-index: 3; }
   .expanded .history { display: flex; }
   .expanded .mask { position: absolute; inset: 0; z-index: 2; background: #102e2d55; }
-  .topic { justify-content: space-between; min-height: 48px; padding: 0 4px; }
+  .topic { min-height: 54px; padding: 0 6px; gap: 6px; }
+  .topic .mobile { padding-inline: 8px; }
   .thread { padding: 0 14px; }
   .footer { width: calc(100% - 28px); padding-bottom: 8px; }
   .hint { margin-top: 7px; }
@@ -326,12 +308,9 @@ button:not(.el-button) { font: inherit; border: 0; background: none; color: inhe
   .shortcut { display: none; }
   .welcome { padding: 18px 0; }
   .welcome img { width: 44px; height: 44px; }
-  .welcome h1 { font-size: 20px; margin-top: 10px; }
-  .welcome p { margin-bottom: 18px; }
-  .suggestions { grid-template-columns: 1fr; gap: 8px; }
-  .suggestions button { padding: 10px 12px; }
-  .category { margin-bottom: 4px; }
-  .category .el-icon:first-child { width: 23px; height: 23px; font-size: 15px; }
+  .welcome h1 { font-size: 20px; margin: 10px 0 16px; }
+  .suggestions button { padding: 10px 3px; gap: 9px; }
+  .suggestions .el-icon:first-child { width: 26px; height: 26px; font-size: 15px; }
   .reply { padding-left: 0; }
   .composer { padding: 10px; }
 }

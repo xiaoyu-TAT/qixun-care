@@ -4,7 +4,7 @@
     :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy" :before-close="close">
     <div v-loading="loading" ref="content" class="rotation">
       <section v-if="editing" class="editor">
-        <p class="note">原岗是该班次的默认负责人。每周重复执行，每人每天只能值一个岗。</p>
+        <p class="note">原岗人员是该班次的默认负责人。轮班每周重复，每人每天只能值一个岗。</p>
         <div class="fields">
           <label>原岗人员
             <el-select v-if="!original" :model-value="editing.baseUserId" filterable placeholder="选择原岗人员"
@@ -42,12 +42,12 @@
         <div class="line">
           <nav class="switch" aria-label="轮班视图">
             <button :aria-pressed="view === 'day'" @click="view = 'day'">值班查询</button>
-            <button :aria-pressed="view === 'week'" @click="view = 'week'">周轮班配置</button>
+            <button :aria-pressed="view === 'week'" @click="view = 'week'">周轮班表</button>
           </nav>
           <el-button icon="Refresh" text :disabled="busy" @click="reload">重新加载</el-button>
         </div>
-        <p v-if="view === 'day'" class="note">按{{ dirty ? '未保存的草稿' : '当前周模板' }}推算，仅显示已配置的原岗。实际任务请在工作台核对。</p>
-        <p v-else class="note">同一班次、同一默认负责人的入住共用一个原岗。轮班每周重复。未参与轮班的人员沿用默认分工。仅参与替班的人员只在实际值班日和班次接单，其余任务待分配。</p>
+        <p v-if="view === 'day'" class="note">仅显示{{ dirty ? '未保存的草稿' : '周轮班表' }}中的原岗。实际任务请在护理工作台核对。</p>
+        <p v-else class="note">同一班次的同一默认负责人共用一个原岗。轮班每周重复，未参与轮班的人员沿用默认分工。只替班的护理员仅在当班时接单，其余任务待分配。</p>
         <p v-if="failure" class="risk" role="alert">{{ failure }}</p>
         <div v-if="issues.size" class="line problem" role="alert">
           <span>{{ issues.size }} 个原岗有冲突或人员不可用，请调整后保存。</span>
@@ -59,7 +59,7 @@
             <el-date-picker v-model="day" type="date" value-format="YYYY-MM-DD" :clearable="false"
               :editable="false" aria-label="查询值班日期" />
             <el-button @click="day = today()">今天</el-button>
-            <span class="muted">上海时间</span>
+            <span class="muted">北京时间</span>
           </div>
           <nav class="days" aria-label="选择星期">
             <button v-for="(value, i) in week" :key="value" :aria-pressed="day === value"
@@ -128,14 +128,14 @@
     <template #footer>
       <div class="foot">
         <template v-if="editing">
-          <span>加入草稿后还需保存整周。</span>
+          <span>草稿需保存整周后生效。</span>
           <div>
             <el-button @click="cancelEdit">取消编辑</el-button>
             <el-button type="primary" :disabled="!editing.baseUserId" @click="apply">加入草稿</el-button>
           </div>
         </template>
         <template v-else>
-          <span v-if="revision !== null"><b v-if="dirty">未保存 · </b>只影响后续新生成的任务。已生成的任务请在工作台单次转派。</span>
+          <span v-if="revision !== null"><b v-if="dirty">未保存 · </b>仅影响新任务。已有任务请在护理工作台逐项转派。</span>
           <div>
             <el-button :disabled="busy" @click="close">关闭</el-button>
             <el-button v-if="revision !== null" type="primary" :loading="saving"
@@ -366,7 +366,7 @@ onBeforeUnmount(() => { active = false })
   gap: 10px;
 }
 .line, .foot { justify-content: space-between; }
-.muted, .note, .foot { color: var(--el-text-color-regular); font-size: 13px; }
+.muted, .note, .foot { color: var(--qx-muted); font-size: 13px; }
 .note { margin: 10px 0 14px; }
 .risk, .foot b { color: var(--el-color-danger); }
 .problem { background: var(--el-color-danger-light-9); border-radius: 8px; padding: 9px 12px; margin-bottom: 12px; }
@@ -382,7 +382,7 @@ button[aria-pressed] {
 }
 button[aria-pressed]:hover { background: var(--el-color-primary-light-9); color: var(--el-color-primary); }
 .switch button[aria-pressed=true] { background: var(--el-bg-color-overlay); box-shadow: var(--el-box-shadow-lighter); color: var(--el-color-primary); font-weight: 600; }
-.calendar { padding: 14px; background: var(--el-fill-color-lighter); border-radius: 12px; }
+.calendar { padding: 14px; background: var(--qx-canvas); border-radius: 12px; }
 .date :deep(.el-date-editor) { width: 155px; }
 .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 12px; }
 .days button { padding: 7px 0; font-size: 13px; }
@@ -394,7 +394,7 @@ button[aria-pressed]:hover { background: var(--el-color-primary-light-9); color:
 .filters .muted { margin-left: auto; }
 .groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 14px; }
 .groups.single { grid-template-columns: 1fr; }
-.group { border: 1px solid var(--el-border-color-light); border-radius: 10px; overflow: hidden; }
+.group { border: 1px solid var(--qx-border); border-radius: 12px; overflow: hidden; }
 .group h3 { padding: 12px 15px; font-size: 15px; margin: 0; font-weight: 600; background: var(--el-color-primary-light-9); }
 .group h3 small { color: var(--el-text-color-regular); font-weight: 400; }
 .group article, .group p { padding: 11px 0; margin: 0 15px; }

@@ -1,8 +1,8 @@
 <template>
-  <div class="app-container">
+  <div class="app-container monitor-panels">
     <el-row :gutter="10">
-      <el-col :span="8">
-        <el-card style="height: calc(100vh - 125px)">
+      <el-col :span="8" :xs="24">
+        <el-card style="height: max(360px, calc(100vh - var(--qx-header-height) - 100px))">
           <template #header>
             <Collection style="width: 1em; height: 1em; vertical-align: middle;" /> <span style="vertical-align: middle;">缓存列表</span>
             <el-button
@@ -60,8 +60,8 @@
         </el-card>
       </el-col>
 
-      <el-col :span="8">
-        <el-card style="height: calc(100vh - 125px)">
+      <el-col :span="8" :xs="24">
+        <el-card style="height: max(360px, calc(100vh - var(--qx-header-height) - 100px))">
           <template #header>
             <Key style="width: 1em; height: 1em; vertical-align: middle;" /> <span style="vertical-align: middle;">键名列表</span>
             <el-button
@@ -111,8 +111,8 @@
         </el-card>
       </el-col>
 
-      <el-col :span="8">
-        <el-card :bordered="false" style="height: calc(100vh - 125px)">
+      <el-col :span="8" :xs="24">
+        <el-card :bordered="false" style="height: max(360px, calc(100vh - var(--qx-header-height) - 100px))">
           <template #header>
             <Document style="width: 1em; height: 1em; vertical-align: middle;" /> <span style="vertical-align: middle;">缓存内容</span>
             <el-button

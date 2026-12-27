@@ -1,8 +1,8 @@
 <template>
   <div class="app-container">
     <el-form ref="search" v-show="showSearch" :model="query" inline @submit.prevent="filter">
-      <el-form-item label="老人姓名" prop="elderName">
-        <el-input v-model.trim="query.elderName" clearable maxlength="50" placeholder="请输入老人姓名" autocomplete="off" />
+      <el-form-item label="长者姓名" prop="elderName">
+        <el-input v-model.trim="query.elderName" clearable maxlength="50" placeholder="请输入长者姓名" autocomplete="off" />
       </el-form-item>
       <el-form-item label="风险等级" prop="riskLevel">
         <el-select v-model="query.riskLevel" clearable placeholder="全部等级" style="width: 140px">
@@ -23,8 +23,11 @@
       <el-button v-hasPermi="['nursing:healthAssessment:add']" type="primary" icon="Plus" @click="applying = true">发起评估</el-button>
       <right-toolbar v-model:showSearch="showSearch" @queryTable="load" />
     </el-row>
-    <el-table v-loading="loading" :data="rows" empty-text="暂无符合条件的评估记录">
-      <el-table-column label="老人姓名" prop="elderName" min-width="105" show-overflow-tooltip />
+    <el-table v-loading="loading" :data="rows">
+      <template #empty>
+        <ListEmpty :loading="loading" :failed="failed" description="暂无符合条件的评估记录" @retry="load" />
+      </template>
+      <el-table-column label="长者姓名" prop="elderName" min-width="105" show-overflow-tooltip />
       <el-table-column label="性别" width="65" align="center">
         <template #default="{ row }">{{ ['男', '女'][row.gender] || '—' }}</template>
       </el-table-column>
@@ -60,6 +63,7 @@ import { onActivated, onDeactivated, reactive, ref } from 'vue'
 import { checkPermi } from '@/utils/permission'
 import { listAssessments } from '@/api/nursing/healthAssessment'
 import { admission, risks, suggestion } from './report'
+import ListEmpty from '../ListEmpty.vue'
 import AssessmentForm from './AssessmentForm.vue'
 import AssessmentDetail from './AssessmentDetail.vue'
 
@@ -68,6 +72,7 @@ const detail = ref()
 const applying = ref(false)
 const showSearch = ref(true)
 const loading = ref(false)
+const failed = ref(false)
 const rows = ref([])
 const total = ref(0)
 const query = reactive({ pageNum: 1, pageSize: 10, elderName: '', riskLevel: '', admissionStatus: null })
@@ -76,6 +81,7 @@ let sequence = 0
 async function load() {
   const request = ++sequence
   loading.value = true
+  failed.value = false
   try {
     const result = await listAssessments({ ...query })
     if (request !== sequence) return
@@ -83,6 +89,7 @@ async function load() {
     total.value = result.total
   } catch {
     if (request === sequence) {
+      failed.value = true
       rows.value = []
       total.value = 0
     }
@@ -114,6 +121,7 @@ onActivated(() => {
 onDeactivated(() => {
   sequence++
   loading.value = false
+  failed.value = false
   applying.value = false
   rows.value = []
   total.value = 0

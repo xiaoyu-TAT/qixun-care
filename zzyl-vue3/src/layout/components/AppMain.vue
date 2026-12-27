@@ -1,5 +1,6 @@
 <template>
   <section class="app-main">
+    <h1 v-if="route.meta.title" class="page-title">{{ route.meta.title }}</h1>
     <router-view v-slot="{ Component, route }">
       <transition name="fade-transform" mode="out-in">
         <keep-alive :include="tagsViewStore.cachedViews">
@@ -35,26 +36,26 @@ function addIframe() {
 
 <style lang="scss" scoped>
 .app-main {
-  /* 50= navbar  50  */
-  min-height: calc(100vh - 50px);
   width: 100%;
   position: relative;
+  min-height: calc(100vh - var(--qx-header-height));
   overflow: hidden;
 }
 
 .fixed-header + .app-main {
-  padding-top: 50px;
+  padding-top: var(--qx-header-height);
+  min-height: 100vh;
 }
 
-.hasTagsView {
-  .app-main {
-    /* 84 = navbar + tags-view = 50 + 34 */
-    min-height: calc(100vh - 84px);
-  }
-
-  .fixed-header + .app-main {
-    padding-top: 84px;
-  }
+/* 只有普通列表补充路由标题，独立工作区沿用自己的标题和操作栏。 */
+.page-title { display: none; }
+.app-main:has(> .app-container):not(:has(> .home, > .qx-workspace, > .app-container h1)) .page-title {
+  display: block;
+  margin: var(--qx-gutter) var(--qx-gutter) 16px;
+  font-size: 22px;
+  line-height: 1.4;
+  font-weight: 650;
+  color: var(--qx-ink);
 }
 </style>
 
@@ -72,11 +73,11 @@ function addIframe() {
 }
 
 ::-webkit-scrollbar-track {
-  background-color: #f1f1f1;
+  background-color: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: #c0c0c0;
+  background-color: var(--el-border-color-darker);
   border-radius: 3px;
 }
 </style>

@@ -83,16 +83,19 @@ watchEffect(() => {
 getBreadcrumb()
 </script>
 
-<style lang='scss' scoped>
+<style lang="scss" scoped>
 .app-breadcrumb.el-breadcrumb {
-  display: inline-block;
+  display: flex;
+  align-items: center;
   font-size: 14px;
-  line-height: 50px;
-  margin-left: 8px;
-
-  .no-redirect {
-    color: #97a8be;
-    cursor: text;
+  line-height: 1.5;
+  overflow: hidden;
+  white-space: nowrap;
+  :deep(.el-breadcrumb__item:last-child) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .no-redirect { color: var(--qx-muted); }
+  .el-breadcrumb__item:last-child .no-redirect { color: var(--qx-ink); font-weight: 600; }
+  @media (max-width: 750px) {
+    :deep(.el-breadcrumb__item:not(:last-child)) { display: none; }
   }
 }
 </style>

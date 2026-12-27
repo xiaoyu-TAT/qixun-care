@@ -9,11 +9,11 @@
           <el-option v-for="(label, state) in stayStates" :key="state" :value="state" :label="label" />
         </el-select>
       </el-form-item>
-      <el-form-item label="老人姓名" prop="elderName">
-        <el-input v-model.trim="query.elderName" placeholder="请输入老人姓名" clearable maxlength="50" />
+      <el-form-item label="长者姓名" prop="elderName">
+        <el-input v-model.trim="query.elderName" placeholder="姓名关键词" clearable maxlength="50" />
       </el-form-item>
       <el-form-item label="身份证号" prop="idNumber">
-        <el-input v-model.trim="query.idNumber" placeholder="请输入完整身份证号" clearable maxlength="18" autocomplete="off" />
+        <el-input v-model.trim="query.idNumber" placeholder="完整身份证号" clearable maxlength="18" autocomplete="off" />
       </el-form-item>
       <el-form-item>
         <el-button icon="Search" type="primary" native-type="submit">搜索</el-button>
@@ -29,14 +29,14 @@
         <ListEmpty :loading="loading" :failed="failed" description="暂无符合条件的入住记录" @retry="load" />
       </template>
       <el-table-column type="index" label="序号" :index="rowNumber" width="65" align="center" />
-      <el-table-column label="老人姓名" prop="elderName" min-width="142" show-overflow-tooltip>
+      <el-table-column label="长者姓名" prop="elderName" min-width="142" show-overflow-tooltip>
         <template #default="{ row }">
           <template v-if="canViewPortrait">
             <image-preview v-if="row.image" class="portrait" :src="row.image"
               :alt="row.elderName + '的照片'" :width="38" :height="38" />
             <el-avatar v-else :size="38" class="portrait initial" aria-hidden="true">{{ row.elderName?.[0] }}</el-avatar>
           </template>
-          {{ row.elderName }}
+          <strong>{{ row.elderName }}</strong>
         </template>
       </el-table-column>
       <el-table-column label="入住状态" width="126">
@@ -47,7 +47,6 @@
           <div v-if="reminder(row)" class="reminder" :class="{ urgent: row.daysLeft <= 7 }">{{ reminder(row) }}</div>
         </template>
       </el-table-column>
-      <el-table-column label="身份证号" prop="elderIdCardNo" min-width="185" />
       <el-table-column label="入住床位" prop="bedNumber" min-width="105" show-overflow-tooltip />
       <el-table-column label="护理等级" prop="nursingLevelName" min-width="110" show-overflow-tooltip />
       <el-table-column label="入住期限" min-width="196">
@@ -56,6 +55,7 @@
           <div class="end-time">至 {{ row.checkInEndTime }}</div>
         </template>
       </el-table-column>
+      <el-table-column label="身份证号" prop="elderIdCardNo" min-width="185" />
       <el-table-column label="办理人" prop="applicat" min-width="100" show-overflow-tooltip />
       <el-table-column label="办理时间" prop="createTime" width="174" />
       <el-table-column label="操作" width="170" fixed="right" align="center">
@@ -157,8 +157,9 @@ onDeactivated(() => {
 
 <style scoped>
 .portrait { border-radius: 50%; vertical-align: middle; margin-right: 8px; box-shadow: none; }
-.initial { background: var(--el-color-primary-light-9); color: var(--el-color-primary-dark-2); }
-.reminder { margin-top: 3px; font-size: 13px; color: #915500; }
-.urgent { color: #ba2929; font-weight: 600; }
-.end-time { color: var(--el-text-color-secondary); font-size: 13px; }
+.initial { background: var(--qx-tint); color: var(--qx-accent); }
+strong { color: var(--qx-ink); font-weight: 600; }
+.reminder { margin-top: 3px; font-size: 13px; color: color-mix(in srgb, var(--el-color-warning) 56%, var(--qx-ink)); }
+.urgent { color: color-mix(in srgb, var(--el-color-danger) 68%, var(--qx-ink)); font-weight: 600; }
+.end-time { color: var(--qx-muted); font-size: 13px; }
 </style>

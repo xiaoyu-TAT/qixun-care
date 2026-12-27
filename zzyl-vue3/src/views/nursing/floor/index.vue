@@ -1,39 +1,51 @@
 <template>
-  <div class="app-container floor-page" v-loading="loading">
-    <div v-hasPermi="['elder:floor:smart']" class="view-switch">
-      <el-radio-group v-model="smart" @change="modeChanged">
-        <el-radio-button :value="false">普通床位</el-radio-button>
-        <el-radio-button :value="true">智能床位</el-radio-button>
-      </el-radio-group>
-    </div>
-    <smart-beds v-if="smart" />
-    <div v-if="!smart" class="actions">
-      <div class="actions-left">
+  <div class="app-container qx-workspace floor-page" v-loading="loading">
+    <header class="page-head">
+      <h1>床位预览</h1>
+      <div v-hasPermi="['elder:floor:smart']">
+        <el-radio-group v-model="smart" aria-label="床位视图" @change="modeChanged">
+          <el-radio-button :value="false">普通床位</el-radio-button>
+          <el-radio-button :value="true">智能床位</el-radio-button>
+        </el-radio-group>
+      </div>
+      <div v-if="!smart" class="actions">
+        <el-button icon="Refresh" @click="loadFloors">刷新</el-button>
         <el-button v-hasPermi="['elder:floor:add']" type="primary" plain icon="Plus" @click="edit('floor')">新增楼层</el-button>
         <el-button v-if="floor" v-hasPermi="['elder:room:add']" type="primary" icon="Plus" @click="edit('room')">新增房间</el-button>
       </div>
-      <el-button icon="Refresh" @click="loadFloors">刷新</el-button>
-    </div>
-    <el-empty v-if="!smart && !floors.length && !loading" description="暂无楼层，请先新增楼层" />
-    <template v-else-if="!smart && floor">
-      <el-tabs v-model="active" @tab-change="loadRooms">
-        <el-tab-pane v-for="item in floors" :key="item.id" :label="item.name" :name="item.id" />
-      </el-tabs>
-      <div class="summary">
-        <div class="counts">
-          <span>房间 <b>{{ rooms.length }}</b></span>
-          <span>床位 <b>{{ beds.length }}</b></span>
-          <span>已入住 <b>{{ occupied }}</b></span>
-          <span>可入住 <b>{{ available }}</b></span>
-          <span>入住率 <b>{{ rate(occupied, beds.length) }}</b></span>
+    </header>
+    <smart-beds v-if="smart" />
+    <el-empty v-else-if="failed" description="床位加载失败，请刷新重试。" />
+    <el-empty v-else-if="!floors.length && !loading" description="暂无楼层，请先新增楼层。" />
+    <template v-else-if="floor">
+      <section class="floor-overview">
+        <div class="floor-nav">
+          <el-tabs v-model="active" @tab-change="loadRooms">
+            <el-tab-pane v-for="item in floors" :key="item.id" :label="item.name" :name="item.id" />
+          </el-tabs>
+          <div class="floor-actions">
+            <el-button v-hasPermi="['elder:floor:edit']" link type="primary" icon="Edit" @click="edit('floor', floor)">修改楼层</el-button>
+            <el-button v-hasPermi="['elder:floor:remove']" link type="danger" icon="Delete" :disabled="!!rooms.length"
+              @click="remove('floor', floor)">删除楼层</el-button>
+          </div>
         </div>
-        <div>
-          <el-button v-hasPermi="['elder:floor:edit']" link type="primary" icon="Edit" @click="edit('floor', floor)">修改楼层</el-button>
-          <el-button v-hasPermi="['elder:floor:remove']" link type="danger" icon="Delete" :disabled="!!rooms.length"
-            @click="remove('floor', floor)">删除楼层</el-button>
-        </div>
-      </div>
-      <el-empty v-if="!rooms.length && !loading" description="本层暂无房间，请先设置房型再添加房间" />
+        <dl class="counts">
+          <div><dt>房间</dt><dd>{{ rooms.length }}</dd></div>
+          <div><dt>床位</dt><dd>{{ beds.length }}</dd></div>
+          <div><dt>已入住</dt><dd>{{ occupied }}</dd></div>
+          <div class="available"><dt>可入住</dt><dd>{{ available }}</dd></div>
+          <div>
+            <dt>入住率</dt>
+            <dd>
+              {{ rate(occupied, beds.length) }}
+              <span v-if="beds.length" class="occupancy" aria-hidden="true">
+                <span :style="{ width: rate(occupied, beds.length) }"></span>
+              </span>
+            </dd>
+          </div>
+        </dl>
+      </section>
+      <el-empty v-if="!rooms.length && !loading" description="本层暂无房间。新增房间前，请确认有已启用的房型。" />
       <div class="room-grid">
         <article v-for="room in rooms" :key="room.id" class="room">
           <header>
@@ -49,9 +61,10 @@
             <span>¥{{ room.price.toFixed(2) }} / 床 / 月</span>
             <span>入住率 {{ rate(used(room), room.bedVoList.length) }}</span>
           </div>
-          <div v-for="bed in room.bedVoList" :key="bed.id" class="bed-row" :class="{ occupied: bed.bedStatus }">
-            <span class="bed-number"><el-icon><House /></el-icon>{{ bed.bedNumber }}</span>
-            <span>{{ bed.bedStatus ? '已入住' : room.typeStatus ? '空闲' : '已停用' }}</span>
+          <div v-for="bed in room.bedVoList" :key="bed.id" class="bed-row"
+            :class="{ occupied: bed.bedStatus, inactive: !bed.bedStatus && !room.typeStatus }">
+            <span class="bed-number">{{ bed.bedNumber }}</span>
+            <span class="bed-state">{{ bed.bedStatus ? '已入住' : room.typeStatus ? '空闲' : '已停用' }}</span>
             <div v-if="!bed.bedStatus">
               <el-button v-hasPermi="['elder:bed:edit']" type="primary" link @click="edit('bed', bed, room)">修改</el-button>
               <el-button v-hasPermi="['elder:bed:remove']" type="danger" link @click="remove('bed', bed)">删除</el-button>
@@ -74,7 +87,7 @@
       append-to-body destroy-on-close :close-on-click-modal="false">
       <el-form ref="editor" :model="form" label-width="90px" @submit.prevent="save">
         <el-form-item v-if="kind === 'floor'" label="楼层名称" prop="name" :rules="required('楼层名称')">
-          <el-input v-model.trim="form.name" maxlength="50" placeholder="例如 3楼" />
+          <el-input v-model.trim="form.name" maxlength="50" placeholder="例如 3 楼" />
         </el-form-item>
         <template v-if="kind === 'room'">
           <el-form-item label="房间编号" prop="code" :rules="required('房间编号')">
@@ -121,6 +134,7 @@ const active = ref()
 const rooms = ref([])
 const types = ref([])
 const loading = ref(false)
+const failed = ref(false)
 const open = ref(false)
 const saving = ref(false)
 const kind = ref('floor')
@@ -143,6 +157,7 @@ let sequence = 0
 async function loadFloors() {
   const request = ++sequence
   loading.value = true
+  failed.value = false
   try {
     const { data } = await listFloor()
     if (request !== sequence) return
@@ -150,20 +165,24 @@ async function loadFloors() {
     if (!floor.value) active.value = data[0]?.id
     await loadRooms()
   } catch {
-    if (request === sequence) loading.value = false
+    if (request === sequence) {
+      failed.value = true
+      loading.value = false
+    }
   }
 }
 
 async function loadRooms() {
   const request = ++sequence
   loading.value = true
+  failed.value = false
   rooms.value = []
   try {
     if (!active.value) return
     const { data } = await getRoomBedList(active.value)
     if (request === sequence) rooms.value = data
   } catch {
-    // 保留当前楼层，允许重试。
+    if (request === sequence) failed.value = true
   } finally {
     if (request === sequence) loading.value = false
   }
@@ -229,26 +248,69 @@ onActivated(() => {
 </script>
 
 <style scoped>
-.view-switch { margin-bottom: 18px; }
-.type-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 10px; color: var(--el-text-color-secondary); }
-.floor-page { color: var(--el-text-color-primary); }
-.actions, .summary, .room header, .room footer, .room-meta, .counts, .bed-row, .bed-number {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+.floor-page { color: var(--qx-ink); font-variant-numeric: tabular-nums; min-height: 230px; }
+.page-head, .actions, .floor-nav, .room header, .room footer, .room-meta, .type-summary {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
 }
-.actions { margin-bottom: 12px; }
-.summary { margin-bottom: 20px; }
-.counts { gap: 22px; color: var(--el-text-color-regular); }
-.counts b { margin-left: 4px; color: var(--el-color-primary); font-size: 18px; }
-.room-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 345px), 1fr)); gap: 16px; }
-.room {
-  display: flex; flex-direction: column; gap: 12px; padding: 18px;
-  background: var(--el-bg-color); border: 1px solid var(--el-border-color-light); border-radius: 10px;
+.page-head { gap: 14px 22px; margin-bottom: 18px; }
+.page-head h1 { margin: 0; font-size: 23px; font-weight: 600; }
+.actions { margin-left: auto; }
+.actions .el-button { margin: 0; }
+.type-summary { margin-top: 10px; color: var(--qx-muted); }
+.floor-overview, .room {
+  min-width: 0; background: var(--qx-surface); border: 1px solid var(--qx-border);
+  border-radius: 14px; box-shadow: var(--qx-shadow);
 }
+.floor-overview { margin-bottom: 18px; padding: 8px 20px 20px; }
+.floor-nav { border-bottom: 1px solid var(--qx-border); }
+.floor-nav .el-tabs { flex: 1 1 180px; min-width: 0; }
+.floor-nav :deep(.el-tabs__header) { margin: 0; }
+.floor-nav :deep(.el-tabs__nav-wrap::after) { display: none; }
+.floor-nav :deep(.el-tabs__item) { height: 46px; }
+.floor-actions { margin-left: auto; padding: 6px 0; }
+.counts { display: grid; grid-template-columns: repeat(4, 1fr) 1.5fr; margin: 18px 0 0; }
+.counts > div + div { padding-left: clamp(16px, 2.5vw, 44px); border-left: 1px solid var(--qx-border); }
+.counts dt { color: var(--qx-muted); font-size: 13px; }
+.counts dd { margin: 5px 0 0; display: flex; align-items: center; gap: 12px; font-size: 24px; font-weight: 600; }
+.available dd { color: var(--qx-accent); }
+.occupancy { flex: 1; max-width: 132px; border-radius: 6px; background: var(--el-fill-color); overflow: hidden; }
+.occupancy span { display: block; height: 6px; background: var(--el-color-primary); }
+.room-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 16px; }
+.room { display: flex; flex-direction: column; gap: 10px; padding: 18px; }
+.room header, .room footer, .room-meta { justify-content: space-between; }
 .room h3 { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
-.room small { font-size: 14px; font-weight: 400; color: var(--el-text-color-regular); margin-left: 6px; }
-.room-meta, .room footer { color: var(--el-text-color-regular); font-size: 13px; }
-.room footer { border-top: 1px solid var(--el-border-color-light); margin-top: auto; padding-top: 12px; min-height: 38px; }
-.bed-row { border-radius: 6px; padding: 10px 12px; background: #eef9f6; color: #007464; }
-.bed-row.occupied { background: #fff5e5; color: #915411; }
+.room small { font-size: 14px; font-weight: 400; color: var(--qx-muted); margin-left: 6px; }
+.room-meta, .room footer { color: var(--qx-muted); font-size: 13px; }
+.room-meta { padding-bottom: 5px; }
+.room footer { border-top: 1px solid var(--qx-border); margin-top: auto; padding-top: 12px; min-height: 36px; }
+.bed-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto 78px; align-items: center;
+  gap: 10px; border-radius: 9px; padding: 10px 12px; font-size: 14px;
+  background: var(--qx-soft);
+}
 .bed-number { font-weight: 600; overflow-wrap: anywhere; }
+.bed-state { display: inline-flex; align-items: center; gap: 6px; color: var(--qx-accent); font-size: 13px; }
+.bed-state::before { content: ''; width: 7px; height: 7px; background: currentColor; border-radius: 50%; }
+.occupied .bed-state { color: color-mix(in srgb, var(--el-color-warning) 56%, var(--qx-ink)); }
+.inactive .bed-state { color: var(--qx-muted); }
+.bed-row > :last-child { justify-self: end; }
+.bed-row > div { display: flex; justify-content: flex-end; gap: 8px; }
+.bed-row .el-button { margin-left: 0; }
+@media (max-width: 850px) {
+  .actions { margin-left: 0; }
+  .counts { grid-template-columns: repeat(4, minmax(0, 1fr)) 1.2fr; }
+  .counts > div + div { padding-left: 8px; }
+  .counts dd { font-size: 18px; }
+  .occupancy { display: none; }
+  .floor-overview, .room { padding-inline: 12px; }
+}
+@media (max-width: 480px) {
+  .page-head, .actions { gap: 10px 6px; justify-content: space-between; }
+  .actions { width: 100%; }
+  .actions .el-button { padding-inline: 8px; }
+  .floor-nav { display: block; }
+  .counts dt { font-size: 12px; }
+  .counts dd { font-size: 16px; }
+  .bed-row { padding: 10px 8px; gap: 6px; }
+}
 </style>

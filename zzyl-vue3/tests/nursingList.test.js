@@ -28,7 +28,8 @@ after(() => vite.close())
 
 // 挂载实际页面的查询和缓存生命周期，不连接后台。
 async function mount(t, file, request) {
-  const { default: Page } = await vite.ssrLoadModule('/src/views/nursing/' + file + '/index.vue')
+  const path = file.endsWith('.vue') ? file : file + '/index.vue'
+  const { default: Page } = await vite.ssrLoadModule('/src/views/nursing/' + path)
   const { createApp } = createRenderer({
     createComment: () => ({}), createElement: () => ({}),
     insert() {}, remove() {}, parentNode() {}, nextSibling() {}
@@ -38,7 +39,7 @@ async function mount(t, file, request) {
   const app = createApp({ render: () => h(KeepAlive, null, () => visible.value ? h(component) : null) })
   app.provide(ssrContextKey, {})
   app.config.globalProperties.useDict = key => ({ [key]: [] })
-  globalThis.window = { request }
+  globalThis.window = Object.assign(new EventTarget(), { request })
   const vm = app.mount({}).$.subTree.component.subTree.component.setupState
   t.after(() => { app.unmount(); delete globalThis.window })
   await setImmediate()
@@ -47,13 +48,14 @@ async function mount(t, file, request) {
 
 for (const [file, method] of [
   ['checkIn', 'load'], ['order', 'refresh'], ['reservation', 'refresh'],
+  ['device', 'refresh'], ['deviceData', 'refresh'], ['healthAssessment', 'load'],
   ['project', 'getList'], ['plan', 'getList'], ['level', 'getList'], ['roomType', 'getList']
 ]) {
   test(file + ' 加载失败清除旧行，保留分页重试，迟到的失败不覆盖成功空态', async t => {
     const calls = []
     let failOld
     const { vm } = await mount(t, file, async config => {
-      if (config.url.endsWith('/slots')) return { data: [] }
+      if (config.url.endsWith('/slots') || config.url.endsWith('/allProduct')) return { data: [] }
       calls.push(config)
       if (calls.length === 1) return { rows: [{ id: 10 }], total: 12 }
       if (calls.length === 2) throw new Error('模拟故障')
@@ -80,6 +82,47 @@ for (const [file, method] of [
     assert.deepEqual(vm.rows, [])
   })
 }
+
+test('楼层或房间加载失败时不误报为空，重试后保留楼层选择', async t => {
+  let fail = 'floors'
+  const { vm } = await mount(t, 'floor', async config => {
+    if (config.url.endsWith('/list')) {
+      if (fail === 'floors') throw new Error('模拟楼层加载失败')
+      return { data: [{ id: 1 }, { id: 2 }] }
+    }
+    if (fail === 'rooms') throw new Error('模拟房间加载失败')
+    return { data: [] }
+  })
+  assert.equal(vm.failed, true)
+  fail = 'rooms'
+  await vm.loadFloors()
+  assert.equal(vm.failed, true)
+  vm.active = 2
+  fail = null
+  await vm.loadFloors()
+  assert.equal(vm.failed, false)
+  assert.equal(vm.active, 2)
+  assert.deepEqual(vm.rooms, [])
+})
+
+test('智能床位加载失败时区分无设备与请求失败，迟到的失败不覆盖新结果', async t => {
+  globalThis.document = new EventTarget()
+  let calls = 0
+  let rejectOld
+  const { vm } = await mount(t, 'floor/SmartBeds.vue', async () => {
+    if (++calls === 1) throw new Error('模拟失败')
+    if (calls === 2) return new Promise((_, reject) => { rejectOld = reject })
+    return { data: [] }
+  })
+  t.after(() => { delete globalThis.document })
+  assert.equal(vm.failed, true)
+  const old = vm.load(false)
+  await vm.load(true)
+  rejectOld(new Error('迟到的失败'))
+  await old
+  assert.equal(vm.failed, false)
+  assert.deepEqual(vm.floors, [])
+})
 
 test('隐藏入住页后再返回，丢弃旧证件条件的迟到结果，重新加载当前条件', async t => {
   const calls = []
