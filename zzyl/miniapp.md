@@ -79,7 +79,11 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 
 按签约时间、合同 ID 倒序分页。每条记录只包含长者姓名 `elderName`、脱敏编号 `contractNo`、签约日期 `signDate`、有效期 `startTime` 与 `endTime`、状态 `status`。日期按北京时间显示为 `yyyy-MM-dd`，状态为「生效中」。合同编号最多保留末四位，原编号不超过四位时全部遮盖。接口不返回证件、电话、合同原件或下载地址。
 
-升级已有版本时先部署后端，再更新小程序。复用现有入住合同及家人关联表，无需新增 SQL。可用[页面回归](bin/test-mini-contract.cjs)和[合同查询用例](zzyl-admin/src/test/java/com/zzyl/nursing/stay/MemberContractTest.java)分别核对翻页、重新登录、失效绑定和日期边界。
+续签会改变排序，即使总数没变，翻页时也可能出现重复或遗漏。小程序首次显示 10 份，每次加载更多时重新查询要展示的范围并替换列表，单次请求最多 100 份。尾号可能相同，不能用于去重。
+
+升级时先部署后端，再更新小程序。旧版会额外发送 `page` 参数并依赖旧版家人详情结构。服务端对这种请求返回业务码 `400` 和升级提示，不返回合同记录。旧版页面可能无法展示提示，请更新后再进入「我的合同」。复用现有入住合同及家人关联表，无需新增 SQL。
+
+可用[页面回归](bin/test-mini-contract.cjs)、[会员接口测试](zzyl-admin/src/test/java/com/zzyl/security/MemberSecurityTest.java)和[合同查询用例](zzyl-admin/src/test/java/com/zzyl/nursing/stay/MemberContractTest.java)分别核对续签后加载更多、重新登录、旧版请求、失效绑定和日期边界。
 
 ## 微信工程维护与 uni-app 回迁
 

@@ -51,7 +51,7 @@ public class MemberContractTest extends StayFixture
         BookingPage query = new BookingPage();
         query.setPageNum(number);
         query.setPageSize(size);
-        return json.valueToTree(controller.list(member, query)).get("data");
+        return json.valueToTree(controller.list(member, query, null)).get("data");
     }
 
     @Test

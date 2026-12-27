@@ -44,6 +44,7 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -144,6 +145,29 @@ class MemberSecurityTest
     }
 
     @Test
+    void oldContractPageRequiresAnUpgradeBeforeQuerying(@Autowired MemberTokenService tokens) throws Exception
+    {
+        mvc.perform(get(CONTRACTS).servletPath(CONTRACTS).param("page", "1"))
+            .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value(401));
+        FamilyMember member = new FamilyMember();
+        member.setId(21L);
+        String token = tokens.issue(member);
+        for (String page : List.of("1", ""))
+        {
+            mvc.perform(get(CONTRACTS).servletPath(CONTRACTS).header("Authorization", token)
+                    .param("page", page).param("pageNum", "2").param("pageSize", "5"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(400))
+                .andExpect(jsonPath("$.msg").value("请更新栖巡家属端小程序后再查看合同。"))
+                .andExpect(jsonPath("$.data").doesNotExist());
+        }
+        verifyNoInteractions(family);
+        mvc.perform(get(CONTRACTS).servletPath(CONTRACTS).header("Authorization", token)
+                .param("pageNum", "2").param("pageSize", "5"))
+            .andExpect(jsonPath("$.code").value(200)).andExpect(jsonPath("$.data.records").isEmpty());
+        verify(family).contracts(eq(21L), argThat(q -> q.getPageNum() == 2 && q.getPageSize() == 5));
+    }
+
+    @Test
     void contractPageRejectsInvalidInputAndHidesFailures(@Autowired MemberTokenService tokens) throws Exception
     {
         FamilyMember member = new FamilyMember();
@@ -156,7 +180,12 @@ class MemberSecurityTest
             mvc.perform(get(CONTRACTS).servletPath(CONTRACTS).header("Authorization", token)
                 .param("pageSize", size)).andExpect(jsonPath("$.code").value(400));
         verifyNoInteractions(family);
-        when(family.contracts(eq(21L), any(BookingPage.class))).thenThrow(new IllegalStateException("内部错误详情"));
+        when(family.contracts(eq(21L), any(BookingPage.class)))
+            .thenThrow(new AccessDeniedException("内部权限信息"))
+            .thenThrow(new IllegalStateException("内部错误详情"));
+        mvc.perform(get(CONTRACTS).servletPath(CONTRACTS).header("Authorization", token))
+            .andExpect(jsonPath("$.code").value(403)).andExpect(jsonPath("$.data").doesNotExist())
+            .andExpect(jsonPath("$.msg").value("你没有执行该操作的权限，请联系管理员授权。"));
         mvc.perform(get(CONTRACTS).servletPath(CONTRACTS).header("Authorization", token))
             .andExpect(jsonPath("$.code").value(500)).andExpect(jsonPath("$.data").doesNotExist())
             .andExpect(jsonPath("$.msg").value("服务暂时不可用，请稍后重试。若问题持续，请联系管理员。"));
