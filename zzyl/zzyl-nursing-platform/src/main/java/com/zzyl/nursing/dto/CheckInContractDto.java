@@ -10,7 +10,11 @@ import javax.validation.constraints.Size;
 import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 
-/** 合同编号和生效状态在办理时生成。 */
+/**
+ * 合同编号和生效状态在办理时生成。
+ *
+ * @author zzyl
+ */
 @ApiModel("签约信息")
 public class CheckInContractDto
 {

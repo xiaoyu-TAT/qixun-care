@@ -5,6 +5,11 @@ import javax.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * 员工办结报警时提交的处理结果。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 public class AlertResolution

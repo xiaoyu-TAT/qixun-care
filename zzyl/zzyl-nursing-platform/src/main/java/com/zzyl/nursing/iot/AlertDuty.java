@@ -5,6 +5,11 @@ import java.time.LocalDateTime;
 import java.util.List;
 import lombok.Data;
 
+/**
+ * 报警值班详情，包含当前归属、可选接班人和交接记录。
+ *
+ * @author zzyl
+ */
 @Data
 public class AlertDuty
 {

@@ -13,6 +13,11 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+/**
+ * 将护理执行与家属查询的权限、参数和业务异常转换为页面提示。
+ *
+ * @author zzyl
+ */
 @RestControllerAdvice(basePackageClasses = CareController.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @Slf4j

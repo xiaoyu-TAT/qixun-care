@@ -4,6 +4,11 @@ import java.util.List;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
+/**
+ * 报警变更事件，记录触发通知的操作及其收件人。
+ *
+ * @author zzyl
+ */
 @Getter
 @RequiredArgsConstructor
 public class AlertChange

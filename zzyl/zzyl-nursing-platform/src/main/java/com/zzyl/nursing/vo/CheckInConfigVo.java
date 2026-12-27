@@ -6,7 +6,11 @@ import com.zzyl.nursing.domain.CheckInConfig;
 import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 
-/** 按入住记录还原床位、期限和费用。 */
+/**
+ * 按入住记录还原床位、期限和费用。
+ *
+ * @author zzyl
+ */
 @ApiModel("入住配置详情")
 public class CheckInConfigVo extends CheckInConfig
 {

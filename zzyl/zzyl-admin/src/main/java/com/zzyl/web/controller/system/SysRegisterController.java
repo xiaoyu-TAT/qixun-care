@@ -19,6 +19,9 @@ import com.zzyl.system.service.ISysConfigService;
 @RestController
 public class SysRegisterController extends BaseController
 {
+    private static final String REGISTRATION_CONFIG_KEY = "sys.account.registerUser";
+    private static final String REGISTRATION_ENABLED = "true";
+
     @Autowired
     private SysRegisterService registerService;
 
@@ -28,7 +31,7 @@ public class SysRegisterController extends BaseController
     @PostMapping("/register")
     public AjaxResult register(@RequestBody RegisterBody user)
     {
-        if (!("true".equals(configService.selectConfigByKey("sys.account.registerUser"))))
+        if (!REGISTRATION_ENABLED.equals(configService.selectConfigByKey(REGISTRATION_CONFIG_KEY)))
         {
             return error("当前系统没有开启注册功能！");
         }

@@ -11,6 +11,11 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * 供家属核价、下单、取消待服务订单和评价已完成的服务。
+ *
+ * @author zzyl
+ */
 @Api(tags = "小程序 · 护理订单")
 @RestController
 @RequestMapping(value = "/member/orders", produces = "application/json")

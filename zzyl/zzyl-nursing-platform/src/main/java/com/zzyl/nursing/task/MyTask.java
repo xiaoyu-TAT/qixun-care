@@ -7,7 +7,11 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** Spring Task 入门示例。合同调度只由若依 Quartz 管理。 */
+/**
+ * Spring Task 入门示例。合同调度只由若依 Quartz 管理。
+ *
+ * @author zzyl
+ */
 @Component
 @EnableScheduling
 @ConditionalOnProperty(name = "zzyl.demo.spring-task", havingValue = "true")

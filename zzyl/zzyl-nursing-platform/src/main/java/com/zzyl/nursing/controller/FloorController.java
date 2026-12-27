@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.zzyl.common.annotation.Log;
 import com.zzyl.common.core.controller.BaseController;
 import com.zzyl.common.core.domain.AjaxResult;
-import com.zzyl.common.core.domain.R;
+import com.zzyl.common.core.domain.ApiResult;
 import com.zzyl.common.enums.BusinessType;
 import com.zzyl.nursing.service.FacilityService;
 import com.zzyl.nursing.domain.Floor;
@@ -23,6 +23,11 @@ import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import io.swagger.annotations.ApiParam;
 
+/**
+ * 维护楼层信息，并按床位状态提供楼层、房间和床位的级联选项。
+ *
+ * @author zzyl
+ */
 @Api(tags = "楼层管理")
 @RestController
 @RequestMapping("/elder/floor")
@@ -38,25 +43,25 @@ public class FloorController extends BaseController
     @ApiOperation("查询楼层列表")
     @PreAuthorize("@ss.hasPermi('elder:floor:list')")
     @GetMapping("/list")
-    public R<List<Floor>> list()
+    public ApiResult<List<Floor>> list()
     {
-        return R.ok(service.floors());
+        return ApiResult.ok(service.floors());
     }
 
     @ApiOperation("按床位状态查询楼层、房间和床位树")
     @PreAuthorize("@ss.hasAnyPermi('nursing:checkIn:add,nursing:checkIn:move,elder:floor:list')")
     @GetMapping("/getRoomAndBedByBedStatus/{status}")
-    public R<List<TreeVo>> getRoomAndBedByBedStatus(@ApiParam("床位状态（0空闲，1已入住）") @PathVariable("status") int status)
+    public ApiResult<List<TreeVo>> getRoomAndBedByBedStatus(@ApiParam("床位状态（0空闲，1已入住）") @PathVariable("status") int status)
     {
-        return R.ok(service.bedTree(status));
+        return ApiResult.ok(service.bedTree(status));
     }
 
     @ApiOperation("查询楼层详情")
     @PreAuthorize("@ss.hasAnyPermi('elder:floor:query,elder:floor:edit')")
     @GetMapping("/{id}")
-    public R<Floor> detail(@ApiParam("楼层ID") @PathVariable("id") Long id)
+    public ApiResult<Floor> detail(@ApiParam("楼层ID") @PathVariable("id") Long id)
     {
-        return R.ok(service.floor(id));
+        return ApiResult.ok(service.floor(id));
     }
 
     @ApiOperation("新增楼层")

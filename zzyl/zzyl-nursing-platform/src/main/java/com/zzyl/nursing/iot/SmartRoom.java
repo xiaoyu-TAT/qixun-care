@@ -6,6 +6,11 @@ import java.math.BigDecimal;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * 智能监测中的房间信息、床位列表和房间级设备。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 public class SmartRoom

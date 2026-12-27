@@ -4,6 +4,11 @@ import javax.validation.constraints.*;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * 注册、导入或编辑设备时提交的设备信息和绑定目标。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 public class DeviceForm

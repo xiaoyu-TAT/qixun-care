@@ -7,6 +7,11 @@ import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * 护理订单及其履约、评价和账单信息，按查询端返回可用操作。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 @JsonInclude(JsonInclude.Include.NON_NULL)

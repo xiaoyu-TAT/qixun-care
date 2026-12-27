@@ -14,7 +14,7 @@ import com.zzyl.common.core.redis.RedisCache;
 import com.zzyl.common.filter.RepeatedlyRequestWrapper;
 import com.zzyl.common.utils.StringUtils;
 import com.zzyl.common.utils.http.HttpHelper;
-import com.zzyl.framework.interceptor.RepeatSubmitInterceptor;
+import com.zzyl.framework.interceptor.AbstractRepeatSubmitInterceptor;
 
 /**
  * 判断请求url和数据是否和上一次相同，
@@ -23,13 +23,13 @@ import com.zzyl.framework.interceptor.RepeatSubmitInterceptor;
  * @author ruoyi
  */
 @Component
-public class SameUrlDataInterceptor extends RepeatSubmitInterceptor
+public class SameUrlDataInterceptor extends AbstractRepeatSubmitInterceptor
 {
     public final String REPEAT_PARAMS = "repeatParams";
 
     public final String REPEAT_TIME = "repeatTime";
 
-    // 令牌自定义标识
+    /** 令牌自定义标识 */
     @Value("${token.header}")
     private String header;
 
@@ -52,7 +52,7 @@ public class SameUrlDataInterceptor extends RepeatSubmitInterceptor
         {
             nowParams = JSON.toJSONString(request.getParameterMap());
         }
-        Map<String, Object> nowDataMap = new HashMap<String, Object>();
+        Map<String, Object> nowDataMap = new HashMap<>(4);
         nowDataMap.put(REPEAT_PARAMS, nowParams);
         nowDataMap.put(REPEAT_TIME, System.currentTimeMillis());
 
@@ -78,7 +78,7 @@ public class SameUrlDataInterceptor extends RepeatSubmitInterceptor
                 }
             }
         }
-        Map<String, Object> cacheMap = new HashMap<String, Object>();
+        Map<String, Object> cacheMap = new HashMap<>(2);
         cacheMap.put(url, nowDataMap);
         redisCache.setCacheObject(cacheRepeatKey, cacheMap, annotation.interval(), TimeUnit.MILLISECONDS);
         return false;

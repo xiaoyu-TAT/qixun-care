@@ -17,6 +17,11 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * 处理报警提醒的补收、回执和失败补发申请。
+ *
+ * @author zzyl
+ */
 @RestController
 @RequestMapping("/alert-data/notices")
 @Api(tags = "智能监测 · 报警提醒")

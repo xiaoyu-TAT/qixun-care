@@ -5,7 +5,11 @@ import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** 只记录任务类别、执行结果、耗时与失败项数，不采集调用参数。 */
+/**
+ * 只记录任务类别、执行结果、耗时与失败项数，不采集调用参数。
+ *
+ * @author zzyl
+ */
 public final class JobMetrics
 {
     private static final Logger METRICS = LoggerFactory.getLogger("qixun.metrics");
@@ -23,6 +27,11 @@ public final class JobMetrics
     @FunctionalInterface
     public interface Action
     {
+        /**
+         * 执行一次调度任务。
+         *
+         * @throws Exception 任务中断时向调度器传递的异常
+         */
         void run() throws Exception;
     }
 
@@ -30,7 +39,10 @@ public final class JobMetrics
     public static void itemFailed()
     {
         JobMetrics current = CURRENT.get();
-        if (current != null) current.failures++;
+        if (current != null)
+        {
+            current.failures++;
+        }
     }
 
     public static void measure(String target, Action action) throws Exception
@@ -50,8 +62,14 @@ public final class JobMetrics
         finally
         {
             long millis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
-            if (parent == null) CURRENT.remove();
-            else CURRENT.set(parent);
+            if (parent == null)
+            {
+                CURRENT.remove();
+            }
+            else
+            {
+                CURRENT.set(parent);
+            }
             METRICS.info("QX_METRIC JOB {} {} {} {}", job, result, millis, run.failures);
         }
     }

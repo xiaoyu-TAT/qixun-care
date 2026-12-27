@@ -5,6 +5,11 @@ import javax.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * 家属申请关联在住老人时提交的身份核验信息和家属关系。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 public class FamilyBinding

@@ -11,6 +11,11 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * 供家属查询开放时段、预约到访和取消本人的预约。
+ *
+ * @author zzyl
+ */
 @Api(tags = "小程序 · 到访预约")
 @RestController
 @RequestMapping(value = "/member/reservation", produces = "application/json")

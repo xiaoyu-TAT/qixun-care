@@ -6,7 +6,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zzyl.nursing.iot.mapper.DeviceDataMapper;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -18,7 +17,13 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.types.Expiration;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.util.CollectionUtils;
 
+/**
+ * 按设备和绑定版本缓存各属性的最新读数，批量补查未命中的设备。
+ *
+ * @author zzyl
+ */
 @Service
 @Slf4j
 @RequiredArgsConstructor
@@ -43,7 +48,9 @@ public class LatestReadings
             // 重读各属性最新一条，局部上报和迟到的消息都不能覆盖更晚的读数。
             List<DeviceData> values = mapper.latest(List.of(device.getId()));
             if (!values.isEmpty() && device.getBindingVersion().equals(values.get(0).getBindingVersion()))
+            {
                 store(Map.of(key(device.getId(), device.getBindingVersion()), values), SetOption.upsert());
+            }
         }
         catch (RuntimeException e)
         {
@@ -53,7 +60,10 @@ public class LatestReadings
 
     public void fill(List<SensorView> sensors)
     {
-        if (sensors.isEmpty()) return;
+        if (sensors.isEmpty())
+        {
+            return;
+        }
         List<String> keys = sensors.stream().map(d -> key(d.getId(), d.getBindingVersion())).collect(Collectors.toList());
         List<String> cached = load(keys);
         List<SensorView> missing = new ArrayList<>();
@@ -75,11 +85,14 @@ public class LatestReadings
             }
             missing.add(sensor);
         }
-        if (missing.isEmpty()) return;
+        if (missing.isEmpty())
+        {
+            return;
+        }
         List<Long> ids = missing.stream().map(SensorView::getId).collect(Collectors.toList());
         Map<String, List<DeviceData>> byDevice = mapper.latest(ids).stream()
             .collect(Collectors.groupingBy(d -> key(d.getDeviceId(), d.getBindingVersion())));
-        Map<String, List<DeviceData>> snapshots = new HashMap<>();
+        Map<String, List<DeviceData>> snapshots = CollectionUtils.newHashMap(missing.size());
         for (SensorView sensor : missing)
         {
             String key = key(sensor.getId(), sensor.getBindingVersion());
@@ -107,9 +120,11 @@ public class LatestReadings
     {
         try
         {
-            Map<String, byte[]> bytes = new HashMap<>();
+            Map<String, byte[]> bytes = CollectionUtils.newHashMap(snapshots.size());
             for (Map.Entry<String, List<DeviceData>> entry : snapshots.entrySet())
+            {
                 bytes.put(entry.getKey(), json.writeValueAsBytes(entry.getValue()));
+            }
             redis.executePipelined((RedisCallback<Object>) connection -> {
                 bytes.forEach((key, value) -> connection.set(key.getBytes(StandardCharsets.UTF_8), value,
                     Expiration.seconds(120), option));

@@ -27,6 +27,8 @@ public class ReflectUtils
 
     private static final String GETTER_PREFIX = "get";
 
+    private static final String PROPERTY_SEPARATOR = ".";
+
     private static final String CGLIB_CLASS_SEPARATOR = "$$";
 
     private static Logger logger = LoggerFactory.getLogger(ReflectUtils.class);
@@ -39,7 +41,7 @@ public class ReflectUtils
     public static <E> E invokeGetter(Object obj, String propertyName)
     {
         Object object = obj;
-        for (String name : StringUtils.split(propertyName, "."))
+        for (String name : StringUtils.split(propertyName, PROPERTY_SEPARATOR))
         {
             String getterMethodName = GETTER_PREFIX + StringUtils.capitalize(name);
             object = invokeMethod(object, getterMethodName, new Class[] {}, new Object[] {});
@@ -54,7 +56,7 @@ public class ReflectUtils
     public static <E> void invokeSetter(Object obj, String propertyName, E value)
     {
         Object object = obj;
-        String[] names = StringUtils.split(propertyName, ".");
+        String[] names = StringUtils.split(propertyName, PROPERTY_SEPARATOR);
         for (int i = 0; i < names.length; i++)
         {
             if (i < names.length - 1)
@@ -312,8 +314,9 @@ public class ReflectUtils
      */
     public static void makeAccessible(Method method)
     {
-        if ((!Modifier.isPublic(method.getModifiers()) || !Modifier.isPublic(method.getDeclaringClass().getModifiers()))
-                && !method.isAccessible())
+        boolean publicMethod = Modifier.isPublic(method.getModifiers())
+                && Modifier.isPublic(method.getDeclaringClass().getModifiers());
+        if (!publicMethod && !method.isAccessible())
         {
             method.setAccessible(true);
         }
@@ -324,8 +327,10 @@ public class ReflectUtils
      */
     public static void makeAccessible(Field field)
     {
-        if ((!Modifier.isPublic(field.getModifiers()) || !Modifier.isPublic(field.getDeclaringClass().getModifiers())
-                || Modifier.isFinal(field.getModifiers())) && !field.isAccessible())
+        boolean writablePublicField = Modifier.isPublic(field.getModifiers())
+                && Modifier.isPublic(field.getDeclaringClass().getModifiers())
+                && !Modifier.isFinal(field.getModifiers());
+        if (!writablePublicField && !field.isAccessible())
         {
             field.setAccessible(true);
         }

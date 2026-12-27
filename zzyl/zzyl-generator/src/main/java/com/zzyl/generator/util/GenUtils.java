@@ -2,6 +2,8 @@ package com.zzyl.generator.util;
 
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import org.apache.commons.lang3.RegExUtils;
 import com.zzyl.common.constant.GenConstants;
 import com.zzyl.common.utils.StringUtils;
@@ -16,6 +18,26 @@ import com.zzyl.generator.domain.GenTableColumn;
  */
 public class GenUtils
 {
+    private static final Map<String, String> DATE_OR_TIME_TYPES = Map.of(
+            "date", GenConstants.TYPE_LOCAL_DATE, "time", GenConstants.TYPE_LOCAL_TIME);
+    private static final Set<String> MYSQL_INT_ALIASES = Set.of("int", "integer");
+    private static final Set<String> MYSQL_SMALL_INTEGER_TYPES = Set.of("tinyint", "smallint", "mediumint");
+    private static final String MYSQL_BIGINT = "bigint";
+    private static final String MYSQL_UNSIGNED = "unsigned";
+    private static final String TYPE_ARGUMENTS_START = "(";
+    private static final String TYPE_ARGUMENTS_END = ")";
+    private static final int PRECISION_AND_SCALE_COUNT = 2;
+    private static final int MAX_INTEGER_PRECISION = 10;
+    private static final int TEXTAREA_MIN_LENGTH = 500;
+
+    private static final String NAME_SUFFIX = "name";
+    private static final String STATUS_SUFFIX = "status";
+    private static final String TYPE_SUFFIX = "type";
+    private static final String SEX_SUFFIX = "sex";
+    private static final String IMAGE_SUFFIX = "image";
+    private static final String FILE_SUFFIX = "file";
+    private static final String CONTENT_SUFFIX = "content";
+
     /**
      * 初始化表信息
      */
@@ -41,69 +63,73 @@ public class GenUtils
         column.setCreateBy(table.getCreateBy());
         // 设置java字段名
         column.setJavaField(StringUtils.toCamelCase(columnName));
+        initColumnType(column, dataType);
+        initColumnUsage(column, columnName);
+        applyColumnNameConventions(column, columnName);
+    }
+
+    private static void initColumnType(GenTableColumn column, String dataType)
+    {
+        String columnType = column.getColumnType();
         // 设置默认类型
         column.setJavaType(GenConstants.TYPE_STRING);
         column.setQueryType(GenConstants.QUERY_EQ);
 
-        if (arraysContains(GenConstants.COLUMNTYPE_STR, dataType) || arraysContains(GenConstants.COLUMNTYPE_TEXT, dataType))
+        boolean text = arraysContains(GenConstants.COLUMNTYPE_TEXT, dataType);
+        if (text || arraysContains(GenConstants.COLUMNTYPE_STR, dataType))
         {
-            // 字符串长度超过500设置为文本域
-            Integer columnLength = getColumnLength(column.getColumnType());
-            String htmlType = columnLength >= 500 || arraysContains(GenConstants.COLUMNTYPE_TEXT, dataType) ? GenConstants.HTML_TEXTAREA : GenConstants.HTML_INPUT;
-            column.setHtmlType(htmlType);
+            // 文本类型或字符串长度达到 500 时设置为文本域。
+            boolean multiline = getColumnLength(columnType) >= TEXTAREA_MIN_LENGTH || text;
+            column.setHtmlType(multiline ? GenConstants.HTML_TEXTAREA : GenConstants.HTML_INPUT);
         }
         else if (arraysContains(GenConstants.COLUMNTYPE_TIME, dataType))
         {
-            if ("date".equals(dataType))
-            {
-                column.setJavaType(GenConstants.TYPE_LOCAL_DATE);
-            }
-            else if ("time".equals(dataType))
-            {
-                column.setJavaType(GenConstants.TYPE_LOCAL_TIME);
-            }
-            else
-            {
-                column.setJavaType(GenConstants.TYPE_LOCAL_DATE_TIME);
-            }
+            column.setJavaType(DATE_OR_TIME_TYPES.getOrDefault(dataType, GenConstants.TYPE_LOCAL_DATE_TIME));
             column.setHtmlType(GenConstants.HTML_DATETIME);
         }
         else if (arraysContains(GenConstants.COLUMNTYPE_NUMBER, dataType))
         {
             column.setHtmlType(GenConstants.HTML_INPUT);
+            column.setJavaType(numericJavaType(dataType, columnType));
+        }
+    }
 
-            // 整数显示宽度不决定存储范围，MySQL 8 还可能省略宽度。
-            String[] str = StringUtils.split(StringUtils.substringBetween(column.getColumnType(), "(", ")"), ",");
+    private static String numericJavaType(String dataType, String columnType)
+    {
+        // 整数显示宽度不决定存储范围，MySQL 8 还可能省略宽度。
+        if (MYSQL_INT_ALIASES.contains(dataType))
+        {
             // INT UNSIGNED 的上限为 4294967295，超出 Java Integer 范围。
-            if (StringUtils.equalsAny(dataType, "int", "integer")
-                    && StringUtils.containsIgnoreCase(column.getColumnType(), "unsigned"))
-            {
-                column.setJavaType(GenConstants.TYPE_LONG);
-            }
-            else if (StringUtils.equalsAny(dataType, "int", "integer", "tinyint", "smallint", "mediumint"))
-            {
-                column.setJavaType(GenConstants.TYPE_INTEGER);
-            }
-            else if ("bigint".equals(dataType))
-            {
-                column.setJavaType(GenConstants.TYPE_LONG);
-            }
-            else if (str != null && str.length == 2 && Integer.parseInt(str[1].trim()) > 0)
-            {
-                column.setJavaType(GenConstants.TYPE_BIGDECIMAL);
-            }
-            // 如果是整形
-            else if (str != null && str.length == 1 && Integer.parseInt(str[0]) <= 10)
-            {
-                column.setJavaType(GenConstants.TYPE_INTEGER);
-            }
-            // 长整形
-            else
-            {
-                column.setJavaType(GenConstants.TYPE_LONG);
-            }
+            return StringUtils.containsIgnoreCase(columnType, MYSQL_UNSIGNED)
+                    ? GenConstants.TYPE_LONG : GenConstants.TYPE_INTEGER;
+        }
+        if (MYSQL_SMALL_INTEGER_TYPES.contains(dataType))
+        {
+            return GenConstants.TYPE_INTEGER;
+        }
+        if (MYSQL_BIGINT.equals(dataType))
+        {
+            return GenConstants.TYPE_LONG;
         }
 
+        String arguments = StringUtils.substringBetween(columnType, TYPE_ARGUMENTS_START, TYPE_ARGUMENTS_END);
+        String[] precision = StringUtils.split(arguments, ",");
+        if (precision != null && precision.length == PRECISION_AND_SCALE_COUNT
+                && Integer.parseInt(precision[1].trim()) > 0)
+        {
+            return GenConstants.TYPE_BIGDECIMAL;
+        }
+        // 只声明精度且不超过 10 位时沿用整型映射。
+        if (precision != null && precision.length == 1 && Integer.parseInt(precision[0]) <= MAX_INTEGER_PRECISION)
+        {
+            return GenConstants.TYPE_INTEGER;
+        }
+        // 其他数值类型沿用长整型映射。
+        return GenConstants.TYPE_LONG;
+    }
+
+    private static void initColumnUsage(GenTableColumn column, String columnName)
+    {
         // 插入字段（默认所有字段都需要插入）
         column.setIsInsert(GenConstants.REQUIRE);
 
@@ -122,35 +148,38 @@ public class GenUtils
         {
             column.setIsQuery(GenConstants.REQUIRE);
         }
+    }
 
+    private static void applyColumnNameConventions(GenTableColumn column, String columnName)
+    {
         // 查询字段类型
-        if (StringUtils.endsWithIgnoreCase(columnName, "name"))
+        if (StringUtils.endsWithIgnoreCase(columnName, NAME_SUFFIX))
         {
             column.setQueryType(GenConstants.QUERY_LIKE);
         }
         // 状态字段设置单选框
-        if (StringUtils.endsWithIgnoreCase(columnName, "status"))
+        if (StringUtils.endsWithIgnoreCase(columnName, STATUS_SUFFIX))
         {
             column.setHtmlType(GenConstants.HTML_RADIO);
         }
         // 类型&性别字段设置下拉框
-        else if (StringUtils.endsWithIgnoreCase(columnName, "type")
-                || StringUtils.endsWithIgnoreCase(columnName, "sex"))
+        else if (StringUtils.endsWithIgnoreCase(columnName, TYPE_SUFFIX)
+                || StringUtils.endsWithIgnoreCase(columnName, SEX_SUFFIX))
         {
             column.setHtmlType(GenConstants.HTML_SELECT);
         }
         // 图片字段设置图片上传控件
-        else if (StringUtils.endsWithIgnoreCase(columnName, "image"))
+        else if (StringUtils.endsWithIgnoreCase(columnName, IMAGE_SUFFIX))
         {
             column.setHtmlType(GenConstants.HTML_IMAGE_UPLOAD);
         }
         // 文件字段设置文件上传控件
-        else if (StringUtils.endsWithIgnoreCase(columnName, "file"))
+        else if (StringUtils.endsWithIgnoreCase(columnName, FILE_SUFFIX))
         {
             column.setHtmlType(GenConstants.HTML_FILE_UPLOAD);
         }
         // 内容字段设置富文本控件
-        else if (StringUtils.endsWithIgnoreCase(columnName, "content"))
+        else if (StringUtils.endsWithIgnoreCase(columnName, CONTENT_SUFFIX))
         {
             column.setHtmlType(GenConstants.HTML_EDITOR);
         }
@@ -252,7 +281,7 @@ public class GenUtils
      */
     public static String getDbType(String columnType)
     {
-        String type = StringUtils.substringBefore(columnType.trim(), "(");
+        String type = StringUtils.substringBefore(columnType.trim(), TYPE_ARGUMENTS_START);
         return StringUtils.substringBefore(type, " ").toLowerCase(Locale.ROOT);
     }
 
@@ -264,9 +293,9 @@ public class GenUtils
      */
     public static Integer getColumnLength(String columnType)
     {
-        if (StringUtils.indexOf(columnType, "(") > 0)
+        if (StringUtils.indexOf(columnType, TYPE_ARGUMENTS_START) > 0)
         {
-            String length = StringUtils.substringBetween(columnType, "(", ")");
+            String length = StringUtils.substringBetween(columnType, TYPE_ARGUMENTS_START, TYPE_ARGUMENTS_END);
             return Integer.valueOf(length);
         }
         else

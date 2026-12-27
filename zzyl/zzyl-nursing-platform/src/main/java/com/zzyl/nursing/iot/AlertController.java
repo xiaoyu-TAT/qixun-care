@@ -13,6 +13,11 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import com.zzyl.common.exception.ServiceException;
 
+/**
+ * 提供当前员工的报警收件箱、接单和办结接口。
+ *
+ * @author zzyl
+ */
 @Api(tags = "智能监测 · 报警记录")
 @RestController
 @RequestMapping("/alert-data")
@@ -27,7 +32,9 @@ public class AlertController extends BaseController
     public TableDataInfo inbox(AlertQuery query)
     {
         if (query.getStartTime() != null && query.getEndTime() != null && query.getStartTime().isAfter(query.getEndTime()))
+        {
             throw new ServiceException("开始时间不能晚于结束时间，请重新选择。");
+        }
         Long user = getUserId();
         startPage();
         return getDataTable(alerts.inbox(query, user));

@@ -11,7 +11,11 @@ import com.zzyl.common.core.domain.BaseEntity;
 import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 
-/** 房间及其所属楼层和房型信息。 */
+/**
+ * 房间及其所属楼层和房型信息。
+ *
+ * @author zzyl
+ */
 @ApiModel("房间")
 public class Room extends BaseEntity
 {

@@ -5,6 +5,11 @@ import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * 到访预约的展示信息，包含脱敏手机号及可取消、可确认状态。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 public class ReservationView

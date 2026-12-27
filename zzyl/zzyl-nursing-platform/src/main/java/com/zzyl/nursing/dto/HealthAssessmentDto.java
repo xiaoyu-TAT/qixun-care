@@ -5,14 +5,22 @@ import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.Pattern;
 import javax.validation.constraints.Size;
 
+/**
+ * 健康评估申请，关联老人身份、体检机构和已上传的体检报告。
+ *
+ * @author zzyl
+ */
 public class HealthAssessmentDto
 {
+    public static final String ID_CARD_PATTERN = "[0-9]{17}[0-9Xx]";
+    public static final String INVALID_ID_CARD = "身份证号应为18位";
+
     @NotBlank(message = "请填写老人姓名")
     @Size(max = 50, message = "姓名最多50个字")
     private String elderName;
 
     @NotBlank(message = "请填写身份证号")
-    @Pattern(regexp = "[0-9]{17}[0-9Xx]", message = "身份证号应为18位")
+    @Pattern(regexp = ID_CARD_PATTERN, message = INVALID_ID_CARD)
     private String idCard;
 
     @NotBlank(message = "请填写体检机构")

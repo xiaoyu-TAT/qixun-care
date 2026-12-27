@@ -7,6 +7,11 @@ import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * 家属核对护理账单时可查看的金额、服务记录和确认时间。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 @JsonInclude(JsonInclude.Include.NON_NULL)

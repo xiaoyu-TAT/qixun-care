@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.zzyl.common.annotation.Log;
 import com.zzyl.common.core.controller.BaseController;
 import com.zzyl.common.core.domain.AjaxResult;
-import com.zzyl.common.core.domain.R;
+import com.zzyl.common.core.domain.ApiResult;
 import com.zzyl.common.enums.BusinessType;
 import com.zzyl.nursing.domain.NursingProject;
 import com.zzyl.nursing.service.INursingProjectService;
@@ -85,10 +85,10 @@ public class NursingProjectController extends BaseController
     @ApiOperation("查询护理项目详情")
     @PreAuthorize("@ss.hasPermi('nursing:project:query')")
     @GetMapping(value = "/{id}")
-    public R<NursingProject> getInfo(@ApiParam("护理项目ID") @PathVariable("id") Long id)
+    public ApiResult<NursingProject> getInfo(@ApiParam("护理项目ID") @PathVariable("id") Long id)
     {
         NursingProject item = nursingProjectService.selectNursingProjectById(id);
-        return item == null ? R.fail("护理项目不存在") : R.ok(item);
+        return item == null ? ApiResult.fail("护理项目不存在") : ApiResult.ok(item);
     }
 
     /**
@@ -134,8 +134,8 @@ public class NursingProjectController extends BaseController
     @ApiOperation("查询全部护理项目选项")
     @GetMapping("/all")
     @PreAuthorize("@ss.hasAnyPermi('nursing:project:list,nursing:plan:add,nursing:plan:edit')")
-    public R<List<NursingProjectVo>> all()
+    public ApiResult<List<NursingProjectVo>> all()
     {
-        return R.ok(nursingProjectService.selectAll());
+        return ApiResult.ok(nursingProjectService.selectAll());
     }
 }

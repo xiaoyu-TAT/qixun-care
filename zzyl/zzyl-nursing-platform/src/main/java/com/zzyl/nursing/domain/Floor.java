@@ -9,7 +9,11 @@ import com.zzyl.common.core.domain.BaseEntity;
 import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 
-/** 楼层信息，按排序号和 ID 排列。 */
+/**
+ * 楼层信息，按排序号和 ID 排列。
+ *
+ * @author zzyl
+ */
 @ApiModel("楼层")
 public class Floor extends BaseEntity
 {

@@ -13,7 +13,7 @@ import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import com.zzyl.common.config.RuoYiConfig;
 import com.zzyl.common.constant.Constants;
-import com.zzyl.framework.interceptor.RepeatSubmitInterceptor;
+import com.zzyl.framework.interceptor.AbstractRepeatSubmitInterceptor;
 
 /**
  * 通用配置
@@ -24,7 +24,7 @@ import com.zzyl.framework.interceptor.RepeatSubmitInterceptor;
 public class ResourcesConfig implements WebMvcConfigurer
 {
     @Autowired
-    private RepeatSubmitInterceptor repeatSubmitInterceptor;
+    private AbstractRepeatSubmitInterceptor repeatSubmitInterceptor;
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry)

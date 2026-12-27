@@ -4,6 +4,11 @@ import lombok.Getter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+/**
+ * IoTDA 应用接入、属性上报队列和门禁指令配置。
+ *
+ * @author zzyl
+ */
 @Getter
 @Component
 public class IotSettings

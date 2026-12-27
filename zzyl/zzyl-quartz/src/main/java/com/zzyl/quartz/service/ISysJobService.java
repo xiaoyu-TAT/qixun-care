@@ -32,7 +32,8 @@ public interface ISysJobService
      * 暂停任务
      * 
      * @param job 调度信息
-     * @return 结果
+     * @return 受影响的任务记录数
+     * @throws SchedulerException 调度器暂停任务失败
      */
     public int pauseJob(SysJob job) throws SchedulerException;
 
@@ -40,7 +41,8 @@ public interface ISysJobService
      * 恢复任务
      * 
      * @param job 调度信息
-     * @return 结果
+     * @return 受影响的任务记录数
+     * @throws SchedulerException 调度器恢复任务失败
      */
     public int resumeJob(SysJob job) throws SchedulerException;
 
@@ -48,7 +50,8 @@ public interface ISysJobService
      * 删除任务后，所对应的trigger也将被删除
      * 
      * @param job 调度信息
-     * @return 结果
+     * @return 受影响的任务记录数
+     * @throws SchedulerException 调度器移除任务或关联触发器失败
      */
     public int deleteJob(SysJob job) throws SchedulerException;
 
@@ -56,7 +59,7 @@ public interface ISysJobService
      * 批量删除调度信息
      * 
      * @param jobIds 需要删除的任务ID
-     * @return 结果
+     * @throws SchedulerException 调度器删除批次中的任务失败
      */
     public void deleteJobByIds(Long[] jobIds) throws SchedulerException;
 
@@ -64,7 +67,8 @@ public interface ISysJobService
      * 任务调度状态修改
      * 
      * @param job 调度信息
-     * @return 结果
+     * @return 受影响的任务记录数
+     * @throws SchedulerException 调度器无法按目标状态暂停或恢复任务
      */
     public int changeStatus(SysJob job) throws SchedulerException;
 
@@ -72,7 +76,8 @@ public interface ISysJobService
      * 立即运行任务
      * 
      * @param job 调度信息
-     * @return 结果
+     * @return 调度器中存在该任务并已发出触发请求时返回 true，否则返回 false
+     * @throws SchedulerException 调度器检查任务是否存在或触发任务失败
      */
     public boolean run(SysJob job) throws SchedulerException;
 
@@ -80,7 +85,9 @@ public interface ISysJobService
      * 新增任务
      * 
      * @param job 调度信息
-     * @return 结果
+     * @return 受影响的任务记录数
+     * @throws SchedulerException 调度器注册新任务或设置初始暂停状态失败
+     * @throws TaskException 指定的错过触发时间处理策略不适用于 Cron 任务
      */
     public int insertJob(SysJob job) throws SchedulerException, TaskException;
 
@@ -88,7 +95,9 @@ public interface ISysJobService
      * 更新任务
      * 
      * @param job 调度信息
-     * @return 结果
+     * @return 受影响的任务记录数
+     * @throws SchedulerException 调度器移除旧任务或按新配置重新调度失败
+     * @throws TaskException 指定的错过触发时间处理策略不适用于 Cron 任务
      */
     public int updateJob(SysJob job) throws SchedulerException, TaskException;
 

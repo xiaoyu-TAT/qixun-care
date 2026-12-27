@@ -7,6 +7,11 @@ import javax.validation.constraints.Positive;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * 在住老人的责任护理员分配记录，护理员列表为空时清除分配。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 public class CareAssignment

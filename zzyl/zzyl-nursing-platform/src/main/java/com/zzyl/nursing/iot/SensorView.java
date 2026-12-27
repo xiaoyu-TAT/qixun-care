@@ -5,6 +5,11 @@ import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * 智能床位页面展示的设备、报警状态和最新属性读数。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 public class SensorView

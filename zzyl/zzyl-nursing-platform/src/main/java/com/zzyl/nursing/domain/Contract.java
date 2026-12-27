@@ -6,7 +6,11 @@ import java.time.LocalDateTime;
 import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 
-/** 本次入住关联的签约记录。 */
+/**
+ * 本次入住关联的签约记录。
+ *
+ * @author zzyl
+ */
 @ApiModel("入住合同")
 public class Contract extends BaseEntity
 {

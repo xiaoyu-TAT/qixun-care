@@ -53,7 +53,17 @@ public interface INursingPlanService extends IService<NursingPlan>
      */
     public int deleteNursingPlanByIds(Long[] ids);
 
+    /**
+     * 查询编排护理计划时使用的项目选项。
+     *
+     * @return 按项目顺序排列的编号、名称和启用状态
+     */
     List<NursingOption> selectProjectOptions();
 
+    /**
+     * 查询全部护理计划及其等级绑定关系。
+     *
+     * @return 按排序号和计划编号排列的计划列表
+     */
     List<NursingPlan> selectAllPlans();
 }

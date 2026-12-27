@@ -354,7 +354,7 @@ public class GenTableColumn extends BaseEntity
         StringBuffer sb = new StringBuffer();
         if (StringUtils.isNotEmpty(remarks))
         {
-            for (String value : remarks.split(" "))
+            for (String value : remarks.split(StringUtils.SPACE))
             {
                 if (StringUtils.isNotEmpty(value))
                 {

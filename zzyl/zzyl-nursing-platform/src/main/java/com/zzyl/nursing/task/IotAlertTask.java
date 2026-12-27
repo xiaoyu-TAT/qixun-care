@@ -9,6 +9,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+/**
+ * 评估上一分钟的设备数据并检查设备上报是否超时。
+ *
+ * @author zzyl
+ */
 @Component("iotAlertTask")
 @RequiredArgsConstructor
 public class IotAlertTask

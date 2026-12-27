@@ -14,7 +14,11 @@ import com.zzyl.common.core.domain.BaseEntity;
 import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 
-/** 房型定价与房间容量。 */
+/**
+ * 房型定价与房间容量。
+ *
+ * @author zzyl
+ */
 @ApiModel("房型")
 public class RoomType extends BaseEntity
 {

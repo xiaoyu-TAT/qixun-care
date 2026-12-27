@@ -21,6 +21,20 @@ import com.zzyl.generator.domain.GenTableColumn;
  */
 public class VelocityUtils
 {
+    private static final String ELEMENT_PLUS = "element-plus";
+    private static final String JAVA_TEMPLATE_DIR = "vm/java/";
+    private static final String DOMAIN_TEMPLATE = "domain.java.vm";
+    private static final String SUB_DOMAIN_TEMPLATE = "sub-domain.java.vm";
+    private static final String MAPPER_TEMPLATE = "mapper.java.vm";
+    private static final String SERVICE_TEMPLATE = "service.java.vm";
+    private static final String SERVICE_IMPL_TEMPLATE = "serviceImpl.java.vm";
+    private static final String CONTROLLER_TEMPLATE = "controller.java.vm";
+    private static final String MAPPER_XML_TEMPLATE = "mapper.xml.vm";
+    private static final String MENU_SQL_TEMPLATE = "sql.vm";
+    private static final String API_TEMPLATE = "api.js.vm";
+    private static final String INDEX_TEMPLATE = "index.vue.vm";
+    private static final String TREE_INDEX_TEMPLATE = "index-tree.vue.vm";
+
     /** 项目空间路径 */
     private static final String PROJECT_PATH = "main/java";
 
@@ -133,33 +147,39 @@ public class VelocityUtils
     public static List<String> getTemplateList(String tplCategory, String tplWebType)
     {
         String useWebType = "vm/vue";
-        if ("element-plus".equals(tplWebType))
+        if (ELEMENT_PLUS.equals(tplWebType))
         {
             useWebType = "vm/vue/v3";
         }
         List<String> templates = new ArrayList<String>();
-        templates.add("vm/java/domain.java.vm");
-        templates.add("vm/java/mapper.java.vm");
-        templates.add("vm/java/service.java.vm");
-        templates.add("vm/java/serviceImpl.java.vm");
-        templates.add("vm/java/controller.java.vm");
-        templates.add("vm/xml/mapper.xml.vm");
-        templates.add("vm/sql/sql.vm");
-        templates.add("vm/js/api.js.vm");
+        templates.add(JAVA_TEMPLATE_DIR + DOMAIN_TEMPLATE);
+        templates.add(JAVA_TEMPLATE_DIR + MAPPER_TEMPLATE);
+        templates.add(JAVA_TEMPLATE_DIR + SERVICE_TEMPLATE);
+        templates.add(JAVA_TEMPLATE_DIR + SERVICE_IMPL_TEMPLATE);
+        templates.add(JAVA_TEMPLATE_DIR + CONTROLLER_TEMPLATE);
+        templates.add("vm/xml/" + MAPPER_XML_TEMPLATE);
+        templates.add("vm/sql/" + MENU_SQL_TEMPLATE);
+        templates.add("vm/js/" + API_TEMPLATE);
         if (GenConstants.TPL_CRUD.equals(tplCategory))
         {
-            templates.add(useWebType + "/index.vue.vm");
+            templates.add(useWebType + "/" + INDEX_TEMPLATE);
         }
         else if (GenConstants.TPL_TREE.equals(tplCategory))
         {
-            templates.add(useWebType + "/index-tree.vue.vm");
+            templates.add(useWebType + "/" + TREE_INDEX_TEMPLATE);
         }
         else if (GenConstants.TPL_SUB.equals(tplCategory))
         {
-            templates.add(useWebType + "/index.vue.vm");
-            templates.add("vm/java/sub-domain.java.vm");
+            templates.add(useWebType + "/" + INDEX_TEMPLATE);
+            templates.add(JAVA_TEMPLATE_DIR + SUB_DOMAIN_TEMPLATE);
         }
         return templates;
+    }
+
+    /** 自定义生成路径仅写入后端代码，前端页面和菜单脚本随压缩包提供。 */
+    public static boolean isBackendTemplate(String template)
+    {
+        return !StringUtils.containsAny(template, MENU_SQL_TEMPLATE, API_TEMPLATE, INDEX_TEMPLATE, TREE_INDEX_TEMPLATE);
     }
 
     /**
@@ -182,47 +202,43 @@ public class VelocityUtils
         String mybatisPath = MYBATIS_PATH + "/" + moduleName;
         String vuePath = "vue";
 
-        if (template.contains("domain.java.vm"))
+        if (template.contains(DOMAIN_TEMPLATE))
         {
             fileName = StringUtils.format("{}/domain/{}.java", javaPath, className);
         }
-        if (template.contains("sub-domain.java.vm") && StringUtils.equals(GenConstants.TPL_SUB, genTable.getTplCategory()))
+        if (template.contains(SUB_DOMAIN_TEMPLATE) && StringUtils.equals(GenConstants.TPL_SUB, genTable.getTplCategory()))
         {
             fileName = StringUtils.format("{}/domain/{}.java", javaPath, genTable.getSubTable().getClassName());
         }
-        else if (template.contains("mapper.java.vm"))
+        else if (template.contains(MAPPER_TEMPLATE))
         {
             fileName = StringUtils.format("{}/mapper/{}Mapper.java", javaPath, className);
         }
-        else if (template.contains("service.java.vm"))
+        else if (template.contains(SERVICE_TEMPLATE))
         {
             fileName = StringUtils.format("{}/service/I{}Service.java", javaPath, className);
         }
-        else if (template.contains("serviceImpl.java.vm"))
+        else if (template.contains(SERVICE_IMPL_TEMPLATE))
         {
             fileName = StringUtils.format("{}/service/impl/{}ServiceImpl.java", javaPath, className);
         }
-        else if (template.contains("controller.java.vm"))
+        else if (template.contains(CONTROLLER_TEMPLATE))
         {
             fileName = StringUtils.format("{}/controller/{}Controller.java", javaPath, className);
         }
-        else if (template.contains("mapper.xml.vm"))
+        else if (template.contains(MAPPER_XML_TEMPLATE))
         {
             fileName = StringUtils.format("{}/{}Mapper.xml", mybatisPath, className);
         }
-        else if (template.contains("sql.vm"))
+        else if (template.contains(MENU_SQL_TEMPLATE))
         {
             fileName = businessName + "Menu.sql";
         }
-        else if (template.contains("api.js.vm"))
+        else if (template.contains(API_TEMPLATE))
         {
             fileName = StringUtils.format("{}/api/{}/{}.js", vuePath, moduleName, businessName);
         }
-        else if (template.contains("index.vue.vm"))
-        {
-            fileName = StringUtils.format("{}/views/{}/{}/index.vue", vuePath, moduleName, businessName);
-        }
-        else if (template.contains("index-tree.vue.vm"))
+        else if (template.contains(INDEX_TEMPLATE) || template.contains(TREE_INDEX_TEMPLATE))
         {
             fileName = StringUtils.format("{}/views/{}/{}/index.vue", vuePath, moduleName, businessName);
         }

@@ -12,6 +12,11 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * 按当前设备绑定筛选并批量保存上报读数，提供历史列表和时序查询。
+ *
+ * @author zzyl
+ */
 @Service
 @RequiredArgsConstructor
 public class ReportService
@@ -29,21 +34,29 @@ public class ReportService
     {
         if (!StringUtils.hasText(query.getIotId()) || !StringUtils.hasText(query.getServiceId())
                 || !StringUtils.hasText(query.getFunctionId()))
+        {
             throw new ServiceException("请先选择要查看的设备和指标。");
+        }
         List<PropertyReading> values = data.series(query);
         Collections.reverse(values);
         return values;
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void accept(DeviceReport report)
     {
         Device device = devices.lockByIotId(report.getIotId());
-        if (device == null || device.isOfflineSample() || !device.getProductKey().equals(report.getProductKey())) return;
+        if (device == null || device.isOfflineSample() || !device.getProductKey().equals(report.getProductKey()))
+        {
+            return;
+        }
         List<PropertyReading> current = report.getValues().stream()
             .filter(value -> !value.getEventTime().isBefore(device.getBindingTime()))
             .collect(Collectors.toList());
-        if (current.isEmpty()) return;
+        if (current.isEmpty())
+        {
+            return;
+        }
         data.insertBatch(device, current);
         events.publishEvent(new ReportStored(device));
     }

@@ -13,6 +13,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * 按员工权限提供长者健康趋势和全院运营统计。
+ *
+ * @author zzyl
+ */
 @Api(tags = "照护分析 · 健康和运营统计")
 @RestController
 @RequestMapping("/nursing/insights")
@@ -36,7 +41,10 @@ public class InsightMetricsController extends BaseController
         var window = new MetricWindow(days, MetricWindow.now());
         Long user = getUserId();
         boolean manager = SecurityUtils.hasPermi("nursing:care:manage");
-        if (checkInId == null) return success(health.residents(user, manager, window.getNow()));
+        if (checkInId == null)
+        {
+            return success(health.residents(user, manager, window.getNow()));
+        }
         return success(health.report(user, manager, checkInId, window));
     }
 

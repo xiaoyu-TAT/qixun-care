@@ -33,15 +33,15 @@ public class TokenService
 {
     private static final Logger log = LoggerFactory.getLogger(TokenService.class);
 
-    // 令牌自定义标识
+    /** 令牌自定义标识 */
     @Value("${token.header}")
     private String header;
 
-    // 令牌秘钥
+    /** 令牌秘钥 */
     @Value("${token.secret}")
     private String secret;
 
-    // 令牌有效期（默认30分钟）
+    /** 令牌有效期（默认30分钟） */
     @Value("${token.expireTime}")
     private int expireTime;
 
@@ -113,12 +113,12 @@ public class TokenService
      */
     public String createToken(LoginUser loginUser)
     {
-        String token = IdUtils.fastUUID();
+        String token = IdUtils.fastUuid();
         loginUser.setToken(token);
         setUserAgent(loginUser);
         refreshToken(loginUser);
 
-        Map<String, Object> claims = new HashMap<>();
+        Map<String, Object> claims = new HashMap<>(2);
         claims.put(Constants.LOGIN_USER_KEY, token);
         return createToken(claims);
     }
@@ -163,7 +163,7 @@ public class TokenService
         UserAgent userAgent = UserAgent.parseUserAgentString(ServletUtils.getRequest().getHeader("User-Agent"));
         String ip = IpUtils.getIpAddr();
         loginUser.setIpaddr(ip);
-        loginUser.setLoginLocation(AddressUtils.getRealAddressByIP(ip));
+        loginUser.setLoginLocation(AddressUtils.getRealAddressByIp(ip));
         loginUser.setBrowser(userAgent.getBrowser().getName());
         loginUser.setOs(userAgent.getOperatingSystem().getName());
     }

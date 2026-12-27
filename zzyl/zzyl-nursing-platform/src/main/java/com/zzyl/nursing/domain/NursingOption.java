@@ -3,7 +3,11 @@ package com.zzyl.nursing.domain;
 import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 
-/** 关联选择器只返回编号、名称、状态和计划已绑定的等级编号。 */
+/**
+ * 关联选择器只返回编号、名称、状态和计划已绑定的等级编号。
+ *
+ * @author zzyl
+ */
 @ApiModel("护理项目或计划选项")
 public class NursingOption
 {

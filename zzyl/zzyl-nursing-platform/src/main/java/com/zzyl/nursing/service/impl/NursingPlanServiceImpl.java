@@ -19,9 +19,16 @@ import com.zzyl.nursing.domain.NursingProjectPlan;
 import com.zzyl.nursing.mapper.NursingPlanMapper;
 import com.zzyl.nursing.service.INursingPlanService;
 
+/**
+ * 维护护理计划和关联项目，启用计划前核对各项目的执行周期与时间。
+ *
+ * @author zzyl
+ */
 @Service
 public class NursingPlanServiceImpl extends ServiceImpl<NursingPlanMapper, NursingPlan> implements INursingPlanService
 {
+    private static final String PLAN_MISSING_ON_STATUS_CHANGE = "护理计划不存在，请刷新列表。";
+
     private final NursingLookupCache cache;
 
     public NursingPlanServiceImpl(NursingPlanMapper mapper, NursingLookupCache cache)
@@ -49,7 +56,7 @@ public class NursingPlanServiceImpl extends ServiceImpl<NursingPlanMapper, Nursi
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int insertNursingPlan(NursingPlan plan)
     {
         validateSchedule(plan, false);
@@ -68,7 +75,7 @@ public class NursingPlanServiceImpl extends ServiceImpl<NursingPlanMapper, Nursi
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int updateNursingPlan(NursingPlan plan)
     {
         validateSchedule(plan, true);
@@ -98,7 +105,10 @@ public class NursingPlanServiceImpl extends ServiceImpl<NursingPlanMapper, Nursi
         {
             // 列表启用只发编号与状态。在同一事务中锁定现存明细，避免校验后被并发编辑替换。
             NursingPlan stored = baseMapper.lockPlanDetail(plan.getId());
-            if (stored == null) throw new ServiceException("护理计划不存在，请刷新列表。");
+            if (stored == null)
+            {
+                throw new ServiceException(PLAN_MISSING_ON_STATUS_CHANGE);
+            }
             if (plan.getPlanName() == null)
             {
                 plan.setPlanName(stored.getPlanName());
@@ -107,7 +117,10 @@ public class NursingPlanServiceImpl extends ServiceImpl<NursingPlanMapper, Nursi
             }
             items = stored.getNursingProjectPlanList();
         }
-        if (!enabled || items == null) return;
+        if (!enabled || items == null)
+        {
+            return;
+        }
         for (int i = 0; i < items.size(); i++)
         {
             NursingProjectPlan item = items.get(i);
@@ -158,7 +171,7 @@ public class NursingPlanServiceImpl extends ServiceImpl<NursingPlanMapper, Nursi
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int deleteNursingPlanByIds(Long[] ids)
     {
         // 关联明细由外键级联删除，等级正在使用的计划禁止删除。

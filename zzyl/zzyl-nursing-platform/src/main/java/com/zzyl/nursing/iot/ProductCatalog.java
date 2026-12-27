@@ -9,6 +9,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
+/**
+ * 按 IoTDA 应用同步和缓存产品目录，校验设备接入时选择的产品。
+ *
+ * @author zzyl
+ */
 @Service
 @RequiredArgsConstructor
 public class ProductCatalog
@@ -41,7 +46,10 @@ public class ProductCatalog
     public List<Product> list()
     {
         String value = redis.opsForValue().get(key());
-        if (value == null) return List.of();
+        if (value == null)
+        {
+            return List.of();
+        }
         try
         {
             return json.readValue(value, new TypeReference<List<Product>>() {});
@@ -55,7 +63,9 @@ public class ProductCatalog
     public Product require(String key)
     {
         if (Device.SAMPLE_PRODUCT.equals(key))
+        {
             throw new ServiceException("离线样例仅供查看，请选择云端产品。");
+        }
         return list().stream().filter(p -> p.getProductId().equals(key)).findFirst()
             .orElseThrow(() -> new ServiceException("未找到所属产品，请先同步产品再选择。"));
     }

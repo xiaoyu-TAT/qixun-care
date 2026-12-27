@@ -12,6 +12,11 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * 提供报警规则维护、可选设备查询和护理员分配接口。
+ *
+ * @author zzyl
+ */
 @Api(tags = "智能监测 · 报警规则")
 @RestController
 @RequestMapping("/alert-rule")

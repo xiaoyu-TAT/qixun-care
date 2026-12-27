@@ -19,6 +19,11 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * 供员工查询护理订单、登记服务进度和取消待服务订单。
+ *
+ * @author zzyl
+ */
 @Api(tags = "护理订单管理")
 @RestController
 @RequestMapping(value = "/nursing/order", produces = "application/json")

@@ -14,6 +14,11 @@ import com.zzyl.nursing.domain.NursingOption;
 import com.zzyl.nursing.mapper.NursingLevelMapper;
 import com.zzyl.nursing.service.INursingLevelService;
 
+/**
+ * 维护护理等级与计划的绑定关系，变更后同步失效等级和计划缓存。
+ *
+ * @author zzyl
+ */
 @Service
 public class NursingLevelServiceImpl extends ServiceImpl<NursingLevelMapper, NursingLevel> implements INursingLevelService
 {

@@ -10,6 +10,11 @@ import lombok.Getter;
 import lombok.Setter;
 import org.springframework.format.annotation.DateTimeFormat;
 
+/**
+ * 护理工作台的筛选条件，按计划执行日生成左闭右开的查询区间。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 public class CareQuery

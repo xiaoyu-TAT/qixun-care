@@ -28,11 +28,11 @@ public class PermitAllUrlProperties implements InitializingBean, ApplicationCont
 {
     private static final Pattern PATTERN = Pattern.compile("\\{(.*?)\\}");
 
+    public static final String ASTERISK = "*";
+
     private ApplicationContext applicationContext;
 
     private List<String> urls = new ArrayList<>();
-
-    public String ASTERISK = "*";
 
     @Override
     public void afterPropertiesSet()

@@ -8,6 +8,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * 提供本人收到的报警在指定天数内的响应统计。
+ *
+ * @author zzyl
+ */
 @RestController
 @RequestMapping("/alert-data")
 @Api(tags = "智能监测 · 报警响应")

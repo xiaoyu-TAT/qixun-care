@@ -4,6 +4,11 @@ import com.zzyl.nursing.domain.NursingProjectPlan;
 import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 
+/**
+ * 展示护理计划中的项目及执行安排，项目编号和周期按字符串返回。
+ *
+ * @author zzyl
+ */
 @ApiModel("护理项目执行明细")
 public class NursingProjectPlanVo
 {

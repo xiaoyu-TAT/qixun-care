@@ -9,6 +9,9 @@ import com.zzyl.common.utils.StringUtils;
  */
 public class PageDomain
 {
+    private static final String TABLE_SORT_ASCENDING = "ascending";
+    private static final String TABLE_SORT_DESCENDING = "descending";
+
     /** 当前记录起始索引 */
     private Integer pageNum;
 
@@ -73,11 +76,11 @@ public class PageDomain
         if (StringUtils.isNotEmpty(isAsc))
         {
             // 兼容前端排序类型
-            if ("ascending".equals(isAsc))
+            if (TABLE_SORT_ASCENDING.equals(isAsc))
             {
                 isAsc = "asc";
             }
-            else if ("descending".equals(isAsc))
+            else if (TABLE_SORT_DESCENDING.equals(isAsc))
             {
                 isAsc = "desc";
             }

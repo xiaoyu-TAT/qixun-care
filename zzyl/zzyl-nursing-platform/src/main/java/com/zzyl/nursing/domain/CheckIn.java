@@ -6,7 +6,11 @@ import com.zzyl.common.core.domain.BaseEntity;
 import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 
-/** 入住快照，remark 仅存本次家属信息。 */
+/**
+ * 入住快照，remark 仅存本次家属信息。
+ *
+ * @author zzyl
+ */
 @ApiModel("入住记录")
 public class CheckIn extends BaseEntity
 {

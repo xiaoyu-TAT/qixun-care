@@ -109,7 +109,10 @@ public class GlobalExceptionHandler
     public AjaxResult handleBindException(BindException e)
     {
         log.warn("U 请求参数校验未通过");
-        if (e.getFieldError() != null && e.getFieldError().isBindingFailure()) return AjaxResult.error(INVALID);
+        if (e.getFieldError() != null && e.getFieldError().isBindingFailure())
+        {
+            return AjaxResult.error(INVALID);
+        }
         return AjaxResult.error(e.hasErrors() ? e.getAllErrors().get(0).getDefaultMessage() : INVALID);
     }
 

@@ -8,6 +8,11 @@ import javax.validation.constraints.Positive;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * 护理任务变更请求，使用任务版本校验分配、交班和执行操作。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 public class CareRequest

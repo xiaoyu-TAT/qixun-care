@@ -25,13 +25,29 @@ public interface FamilyMemberMapper
      */
     FamilyMember findByOpenId(@Param("openId") String openId);
 
-    /** 绑定手机号时，从会员记录获取已验证的微信身份。 */
+    /**
+     * 绑定手机号时，从会员记录获取已验证的微信身份。
+     *
+     * @param memberId 登录会员编号
+     * @return 会员对应的微信 OpenID，会员不存在时返回 {@code null}
+     */
     String findOpenId(@Param("memberId") Long memberId);
 
-    /** 仅返回是否绑定，避免向页面暴露手机号。 */
+    /**
+     * 仅返回是否绑定，避免向页面暴露手机号。
+     *
+     * @param memberId 登录会员编号
+     * @return 该会员是否已有非空手机号
+     */
     boolean hasPhone(@Param("memberId") Long memberId);
 
-    /** 为当前会员保存微信验证的手机号。 */
+    /**
+     * 为当前会员保存微信验证的手机号。
+     *
+     * @param memberId 登录会员编号
+     * @param phone 通过微信验证的手机号
+     * @return 数据库报告的受影响会员记录数
+     */
     int updatePhone(@Param("memberId") Long memberId, @Param("phone") String phone);
 
     /**

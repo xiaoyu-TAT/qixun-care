@@ -10,6 +10,11 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * 为有报警或看板查看权限的登录用户签发一次性连接票据。
+ *
+ * @author zzyl
+ */
 @Api(tags = "智能监测 · 实时通知")
 @RestController
 @RequiredArgsConstructor

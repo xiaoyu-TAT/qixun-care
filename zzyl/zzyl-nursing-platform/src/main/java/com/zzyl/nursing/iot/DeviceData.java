@@ -4,6 +4,11 @@ import lombok.Getter;
 import lombok.Setter;
 import java.time.LocalDateTime;
 
+/**
+ * 单项属性的上报读数及上报时对应的设备和绑定信息。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)

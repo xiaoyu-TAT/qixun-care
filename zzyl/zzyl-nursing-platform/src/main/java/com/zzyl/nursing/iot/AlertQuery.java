@@ -5,6 +5,11 @@ import lombok.Getter;
 import lombok.Setter;
 import org.springframework.format.annotation.DateTimeFormat;
 
+/**
+ * 报警收件箱的筛选条件，支持按本人职责和同一段异常查询。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 public class AlertQuery

@@ -4,11 +4,14 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import com.zzyl.common.exception.ServiceException;
 import com.zzyl.common.utils.file.AttachmentPaths;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.core.env.MapPropertySource;
 import org.springframework.mock.web.MockMultipartFile;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -27,11 +30,28 @@ class AttachmentStorageTest
     }
 
     @SuppressWarnings("unchecked")
-    private AttachmentStorage storage(AliyunOSSOperator client)
+    private AttachmentStorage storage(AliyunOssClient client)
     {
-        ObjectProvider<AliyunOSSOperator> provider = mock(ObjectProvider.class);
+        ObjectProvider<AliyunOssClient> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(client);
         return new AttachmentStorage(provider, directory.toString());
+    }
+
+    @Test
+    void preservesOssBeanNamesAndEnableSwitch()
+    {
+        // 只检查组件注册，不创建 SDK 客户端或读取凭据。
+        for (boolean enabled : new boolean[] {false, true})
+        {
+            try (var context = new AnnotationConfigApplicationContext())
+            {
+                context.getEnvironment().getPropertySources().addFirst(
+                        new MapPropertySource("test", Map.of("aliyun.oss.enabled", enabled)));
+                context.register(AliyunOssSettings.class, AliyunOssClient.class);
+                assertTrue(context.containsBeanDefinition("aliyunOSSProperties"));
+                assertEquals(enabled, context.containsBeanDefinition("aliyunOSSOperator"));
+            }
+        }
     }
 
     @Test
@@ -41,7 +61,7 @@ class AttachmentStorageTest
         assertTrue(path.matches(AttachmentPaths.IDENTITY));
         assertFalse(path.contains("example"));
         assertNotEquals(path, storage(null).save("identity", image()));
-        AliyunOSSOperator oss = mock(AliyunOSSOperator.class);
+        AliyunOssClient oss = mock(AliyunOssClient.class);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         storage(oss).read("local", path.substring((AttachmentPaths.ROOT + "local/").length()), out);
         assertArrayEquals(data, out.toByteArray());
@@ -66,7 +86,7 @@ class AttachmentStorageTest
     @Test
     void ossKeySeparatesBusinessCategories() throws Exception
     {
-        AliyunOSSOperator oss = mock(AliyunOSSOperator.class);
+        AliyunOssClient oss = mock(AliyunOssClient.class);
         String path = storage(oss).save("nursing-project", image());
         assertTrue(path.matches(AttachmentPaths.PROJECT));
         assertFalse(path.matches(AttachmentPaths.IDENTITY));

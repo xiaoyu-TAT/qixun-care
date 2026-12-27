@@ -4,7 +4,11 @@ import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.Setter;
 
-/** 护理工作台上的任务快照。家属端使用独立的查询投影。 */
+/**
+ * 护理工作台上的任务快照。家属端使用独立的查询投影。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 public class CareTask

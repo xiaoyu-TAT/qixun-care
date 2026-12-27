@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.zzyl.common.annotation.Log;
 import com.zzyl.common.core.controller.BaseController;
 import com.zzyl.common.core.domain.AjaxResult;
-import com.zzyl.common.core.domain.R;
+import com.zzyl.common.core.domain.ApiResult;
 import com.zzyl.common.enums.BusinessType;
 import com.zzyl.nursing.domain.NursingLevel;
 import com.zzyl.nursing.service.INursingLevelService;
@@ -85,10 +85,10 @@ public class NursingLevelController extends BaseController
     @ApiOperation("查询护理等级详情")
     @PreAuthorize("@ss.hasPermi('nursing:level:query')")
     @GetMapping(value = "/{id}")
-    public R<NursingLevel> getInfo(@ApiParam("护理等级ID") @PathVariable("id") Long id)
+    public ApiResult<NursingLevel> getInfo(@ApiParam("护理等级ID") @PathVariable("id") Long id)
     {
         NursingLevel item = nursingLevelService.selectNursingLevelById(id);
-        return item == null ? R.fail("护理等级不存在") : R.ok(item);
+        return item == null ? ApiResult.fail("护理等级不存在") : ApiResult.ok(item);
     }
 
     /**
@@ -135,16 +135,16 @@ public class NursingLevelController extends BaseController
     @ApiOperation("查询护理等级的计划选项")
     @PreAuthorize("@ss.hasAnyPermi('nursing:level:list,nursing:level:add,nursing:level:edit')")
     @GetMapping("/planOptions")
-    public R<List<NursingOption>> planOptions()
+    public ApiResult<List<NursingOption>> planOptions()
     {
-        return R.ok(nursingLevelService.selectPlanOptions());
+        return ApiResult.ok(nursingLevelService.selectPlanOptions());
     }
 
     @ApiOperation("查询已启用的护理等级")
     @GetMapping({"/all", "/listAll"})
     @PreAuthorize("@ss.hasAnyPermi('nursing:level:list,nursing:checkIn:add')")
-    public R<List<NursingLevel>> all()
+    public ApiResult<List<NursingLevel>> all()
     {
-        return R.ok(nursingLevelService.selectEnabledLevels());
+        return ApiResult.ok(nursingLevelService.selectEnabledLevels());
     }
 }

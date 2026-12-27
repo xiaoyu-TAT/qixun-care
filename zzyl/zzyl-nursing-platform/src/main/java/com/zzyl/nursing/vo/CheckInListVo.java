@@ -7,7 +7,11 @@ import lombok.Setter;
 import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 
-/** 入住列表不加载家属、证件图片和合同内容。 */
+/**
+ * 入住列表不加载家属、证件图片和合同内容。
+ *
+ * @author zzyl
+ */
 @ApiModel("在住老人列表项")
 public class CheckInListVo
 {

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.zzyl.common.constant.HttpStatus;
 import com.zzyl.common.exception.ServiceException;
 import java.io.IOException;
 import java.io.InputStream;
@@ -20,10 +21,17 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
-/** 百度千帆 V2 文本生成。错误信息中不能包含请求、模型原文或认证信息。 */
+/**
+ * 百度千帆 V2 文本生成。错误信息中不能包含请求、模型原文或认证信息。
+ *
+ * @author zzyl
+ */
 @Component
 public class QianfanClient
 {
+    private static final String FINISH_REASON_FIELD = "finish_reason";
+    private static final String NORMAL_COMPLETION = "stop";
+
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private final ObjectMapper json = new ObjectMapper()
         .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
@@ -70,17 +78,18 @@ public class QianfanClient
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(payload))).build();
             HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            if (response.statusCode() == 401 || response.statusCode() == 403)
+            if (response.statusCode() == HttpStatus.UNAUTHORIZED || response.statusCode() == HttpStatus.FORBIDDEN)
             {
                 throw new ServiceException("千帆鉴权失败，请检查 API Key 和模型权限");
             }
-            if (response.statusCode() != 200)
+            if (response.statusCode() != HttpStatus.SUCCESS)
             {
                 throw new ServiceException("千帆请求失败，请检查模型配置或稍后重试");
             }
             JsonNode choice = json.readTree(response.body()).path("choices").path(0);
             String content = choice.path("message").path("content").textValue();
-            if (content == null || content.isBlank() || !"stop".equals(choice.path("finish_reason").asText("stop")))
+            String finishReason = choice.path(FINISH_REASON_FIELD).asText(NORMAL_COMPLETION);
+            if (content == null || content.isBlank() || !NORMAL_COMPLETION.equals(finishReason))
             {
                 throw new ServiceException("千帆未返回完整评估结果，请重试");
             }
@@ -113,8 +122,9 @@ public class QianfanClient
     {
         URI uri = URI.create(baseUrl + (baseUrl.endsWith("/") ? "" : "/") + "chat/completions");
         boolean localTest = "http".equals(uri.getScheme()) && "127.0.0.1".equals(uri.getHost());
-        if (uri.getHost() == null || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null
-            || (!localTest && !"https".equals(uri.getScheme())))
+        boolean allowedScheme = localTest || "https".equals(uri.getScheme());
+        boolean hasExtraComponents = uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null;
+        if (uri.getHost() == null || hasExtraComponents || !allowedScheme)
         {
             throw new ServiceException("请检查千帆服务地址，远程调用必须使用 HTTPS");
         }

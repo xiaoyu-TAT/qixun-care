@@ -12,6 +12,11 @@ import lombok.Value;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+/**
+ * 逐次入住生成护理任务，记录最近一次扫描结果和当日失败情况。
+ *
+ * @author zzyl
+ */
 @Component("careTaskJob")
 @RequiredArgsConstructor
 @Slf4j
@@ -59,13 +64,21 @@ public class CareTaskJob
             throw error;
         }
         if (!result.getSkipped().isEmpty())
+        {
             log.warn("U 护理计划时点待核对，明细数={}", result.getSkipped().size());
+        }
 
         // 每分钟刷新一次，保留当日最近一次失败，避免两次工作台刷新之间漏掉短暂故障。
         Report previous = latest;
         Failure failure = previous == null ? null : previous.getLastFailure();
-        if (failure != null && !failure.getScannedAt().toLocalDate().equals(now.toLocalDate())) failure = null;
-        if (result.getFailed() > 0) failure = new Failure(now, Set.copyOf(result.getFailedStayIds()));
+        if (failure != null && !failure.getScannedAt().toLocalDate().equals(now.toLocalDate()))
+        {
+            failure = null;
+        }
+        if (result.getFailed() > 0)
+        {
+            failure = new Failure(now, Set.copyOf(result.getFailedStayIds()));
+        }
         latest = new Report(now, result, failure);
     }
 

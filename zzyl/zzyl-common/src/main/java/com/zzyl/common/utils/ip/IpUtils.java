@@ -9,15 +9,35 @@ import com.zzyl.common.utils.StringUtils;
 /**
  * 获取IP方法
  * 
- * @author ruoyi
+ * @author zzyl
  */
 public class IpUtils
 {
+    private static final String UNKNOWN_IP = "unknown";
+    private static final String PROXY_IP_SEPARATOR = ",";
+    private static final String IP_WILDCARD = "*";
+    private static final String LOOPBACK_IPV4 = "127.0.0.1";
+    private static final String LOOPBACK_IPV6 = "0:0:0:0:0:0:0:1";
+    private static final int MAX_PROXY_IP_LENGTH = 255;
+    private static final int IPV4_OCTETS = Integer.BYTES;
+    private static final int MAX_IPV4_OCTET = 0xFF;
+    private static final int PRIVATE_PREFIX_OCTETS = 2;
+
+    /** 10.x.x.x/8 的首字节 */
+    private static final byte PRIVATE_10_PREFIX = 10;
+    /** 172.16.x.x/12 的首字节及第二字节范围 */
+    private static final byte PRIVATE_172_PREFIX = (byte) 172;
+    private static final byte PRIVATE_172_SECOND_MIN = 16;
+    private static final byte PRIVATE_172_SECOND_MAX = 31;
+    /** 192.168.x.x/16 的前两个字节 */
+    private static final byte PRIVATE_192_PREFIX = (byte) 192;
+    private static final byte PRIVATE_192_SECOND = (byte) 168;
+
     public final static String REGX_0_255 = "(25[0-5]|2[0-4]\\d|1\\d{2}|[1-9]\\d|\\d)";
-    // 匹配 ip
+    /** 匹配点分十进制 IPv4 地址 */
     public final static String REGX_IP = "((" + REGX_0_255 + "\\.){3}" + REGX_0_255 + ")";
     public final static String REGX_IP_WILDCARD = "(((\\*\\.){3}\\*)|(" + REGX_0_255 + "(\\.\\*){3})|(" + REGX_0_255 + "\\." + REGX_0_255 + ")(\\.\\*){2}" + "|((" + REGX_0_255 + "\\.){3}\\*))";
-    // 匹配网段
+    /** 匹配以连字符分隔起止 IPv4 地址的网段 */
     public final static String REGX_IP_SEG = "(" + REGX_IP + "\\-" + REGX_IP + ")";
 
     /**
@@ -40,32 +60,37 @@ public class IpUtils
     {
         if (request == null)
         {
-            return "unknown";
+            return UNKNOWN_IP;
         }
         String ip = request.getHeader("x-forwarded-for");
-        if (ip == null || ip.length() == 0 || "unknown".equalsIgnoreCase(ip))
+        if (isMissingProxyHeader(ip))
         {
             ip = request.getHeader("Proxy-Client-IP");
         }
-        if (ip == null || ip.length() == 0 || "unknown".equalsIgnoreCase(ip))
+        if (isMissingProxyHeader(ip))
         {
             ip = request.getHeader("X-Forwarded-For");
         }
-        if (ip == null || ip.length() == 0 || "unknown".equalsIgnoreCase(ip))
+        if (isMissingProxyHeader(ip))
         {
             ip = request.getHeader("WL-Proxy-Client-IP");
         }
-        if (ip == null || ip.length() == 0 || "unknown".equalsIgnoreCase(ip))
+        if (isMissingProxyHeader(ip))
         {
             ip = request.getHeader("X-Real-IP");
         }
 
-        if (ip == null || ip.length() == 0 || "unknown".equalsIgnoreCase(ip))
+        if (isMissingProxyHeader(ip))
         {
             ip = request.getRemoteAddr();
         }
 
-        return "0:0:0:0:0:0:0:1".equals(ip) ? "127.0.0.1" : getMultistageReverseProxyIp(ip);
+        return LOOPBACK_IPV6.equals(ip) ? LOOPBACK_IPV4 : getMultistageReverseProxyIp(ip);
+    }
+
+    private static boolean isMissingProxyHeader(String ip)
+    {
+        return ip == null || ip.isEmpty() || UNKNOWN_IP.equalsIgnoreCase(ip);
     }
 
     /**
@@ -77,7 +102,7 @@ public class IpUtils
     public static boolean internalIp(String ip)
     {
         byte[] addr = textToNumericFormatV4(ip);
-        return internalIp(addr) || "127.0.0.1".equals(ip);
+        return internalIp(addr) || LOOPBACK_IPV4.equals(ip);
     }
 
     /**
@@ -88,36 +113,21 @@ public class IpUtils
      */
     private static boolean internalIp(byte[] addr)
     {
-        if (StringUtils.isNull(addr) || addr.length < 2)
+        if (StringUtils.isNull(addr) || addr.length < PRIVATE_PREFIX_OCTETS)
         {
             return true;
         }
-        final byte b0 = addr[0];
-        final byte b1 = addr[1];
-        // 10.x.x.x/8
-        final byte SECTION_1 = 0x0A;
-        // 172.16.x.x/12
-        final byte SECTION_2 = (byte) 0xAC;
-        final byte SECTION_3 = (byte) 0x10;
-        final byte SECTION_4 = (byte) 0x1F;
-        // 192.168.x.x/16
-        final byte SECTION_5 = (byte) 0xC0;
-        final byte SECTION_6 = (byte) 0xA8;
-        switch (b0)
+        byte secondOctet = addr[1];
+        switch (addr[0])
         {
-            case SECTION_1:
+            case PRIVATE_10_PREFIX:
                 return true;
-            case SECTION_2:
-                if (b1 >= SECTION_3 && b1 <= SECTION_4)
-                {
-                    return true;
-                }
-            case SECTION_5:
-                switch (b1)
-                {
-                    case SECTION_6:
-                        return true;
-                }
+            case PRIVATE_172_PREFIX:
+                // 原逻辑未命中 16 至 31 时会继续匹配第二段 168，保留该判定。
+                boolean inPrivateRange = secondOctet >= PRIVATE_172_SECOND_MIN && secondOctet <= PRIVATE_172_SECOND_MAX;
+                return inPrivateRange || secondOctet == PRIVATE_192_SECOND;
+            case PRIVATE_192_PREFIX:
+                return secondOctet == PRIVATE_192_SECOND;
             default:
                 return false;
         }
@@ -136,72 +146,36 @@ public class IpUtils
             return null;
         }
 
-        byte[] bytes = new byte[4];
         String[] elements = text.split("\\.", -1);
+        if (elements.length > IPV4_OCTETS)
+        {
+            return null;
+        }
+        byte[] bytes = new byte[IPV4_OCTETS];
+        int lastIndex = elements.length - 1;
         try
         {
-            long l;
-            int i;
-            switch (elements.length)
+            for (int i = 0; i < lastIndex; i++)
             {
-                case 1:
-                    l = Long.parseLong(elements[0]);
-                    if ((l < 0L) || (l > 4294967295L))
-                    {
-                        return null;
-                    }
-                    bytes[0] = (byte) (int) (l >> 24 & 0xFF);
-                    bytes[1] = (byte) (int) ((l & 0xFFFFFF) >> 16 & 0xFF);
-                    bytes[2] = (byte) (int) ((l & 0xFFFF) >> 8 & 0xFF);
-                    bytes[3] = (byte) (int) (l & 0xFF);
-                    break;
-                case 2:
-                    l = Integer.parseInt(elements[0]);
-                    if ((l < 0L) || (l > 255L))
-                    {
-                        return null;
-                    }
-                    bytes[0] = (byte) (int) (l & 0xFF);
-                    l = Integer.parseInt(elements[1]);
-                    if ((l < 0L) || (l > 16777215L))
-                    {
-                        return null;
-                    }
-                    bytes[1] = (byte) (int) (l >> 16 & 0xFF);
-                    bytes[2] = (byte) (int) ((l & 0xFFFF) >> 8 & 0xFF);
-                    bytes[3] = (byte) (int) (l & 0xFF);
-                    break;
-                case 3:
-                    for (i = 0; i < 2; ++i)
-                    {
-                        l = Integer.parseInt(elements[i]);
-                        if ((l < 0L) || (l > 255L))
-                        {
-                            return null;
-                        }
-                        bytes[i] = (byte) (int) (l & 0xFF);
-                    }
-                    l = Integer.parseInt(elements[2]);
-                    if ((l < 0L) || (l > 65535L))
-                    {
-                        return null;
-                    }
-                    bytes[2] = (byte) (int) (l >> 8 & 0xFF);
-                    bytes[3] = (byte) (int) (l & 0xFF);
-                    break;
-                case 4:
-                    for (i = 0; i < 4; ++i)
-                    {
-                        l = Integer.parseInt(elements[i]);
-                        if ((l < 0L) || (l > 255L))
-                        {
-                            return null;
-                        }
-                        bytes[i] = (byte) (int) (l & 0xFF);
-                    }
-                    break;
-                default:
+                int octet = Integer.parseInt(elements[i]);
+                if (octet < 0 || octet > MAX_IPV4_OCTET)
+                {
                     return null;
+                }
+                bytes[i] = (byte) octet;
+            }
+
+            // 兼容一至四段写法，最后一段按网络字节序填满剩余的字节。
+            long tail = Long.parseLong(elements[lastIndex]);
+            int tailBits = (IPV4_OCTETS - lastIndex) * Byte.SIZE;
+            if (tail < 0 || tail >= (1L << tailBits))
+            {
+                return null;
+            }
+            for (int i = IPV4_OCTETS - 1; i >= lastIndex; i--)
+            {
+                bytes[i] = (byte) tail;
+                tail >>>= Byte.SIZE;
             }
         }
         catch (NumberFormatException e)
@@ -225,7 +199,7 @@ public class IpUtils
         catch (UnknownHostException e)
         {
         }
-        return "127.0.0.1";
+        return LOOPBACK_IPV4;
     }
 
     /**
@@ -254,19 +228,19 @@ public class IpUtils
     public static String getMultistageReverseProxyIp(String ip)
     {
         // 多级反向代理检测
-        if (ip != null && ip.indexOf(",") > 0)
+        if (ip != null && ip.indexOf(PROXY_IP_SEPARATOR) > 0)
         {
-            final String[] ips = ip.trim().split(",");
+            final String[] ips = ip.trim().split(PROXY_IP_SEPARATOR);
             for (String subIp : ips)
             {
-                if (false == isUnknown(subIp))
+                if (!isUnknown(subIp))
                 {
                     ip = subIp;
                     break;
                 }
             }
         }
-        return StringUtils.substring(ip, 0, 255);
+        return StringUtils.substring(ip, 0, MAX_PROXY_IP_LENGTH);
     }
 
     /**
@@ -277,13 +251,13 @@ public class IpUtils
      */
     public static boolean isUnknown(String checkString)
     {
-        return StringUtils.isBlank(checkString) || "unknown".equalsIgnoreCase(checkString);
+        return StringUtils.isBlank(checkString) || UNKNOWN_IP.equalsIgnoreCase(checkString);
     }
 
     /**
      * 是否为IP
      */
-    public static boolean isIP(String ip)
+    public static boolean isIp(String ip)
     {
         return StringUtils.isNotBlank(ip) && ip.matches(REGX_IP);
     }
@@ -304,7 +278,7 @@ public class IpUtils
         String[] s1 = ipWildCard.split("\\.");
         String[] s2 = ip.split("\\.");
         boolean isMatchedSeg = true;
-        for (int i = 0; i < s1.length && !s1[i].equals("*"); i++)
+        for (int i = 0; i < s1.length && !IP_WILDCARD.equals(s1[i]); i++)
         {
             if (!s1[i].equals(s2[i]))
             {
@@ -318,7 +292,7 @@ public class IpUtils
     /**
      * 是否为特定格式如:“10.10.10.1-10.10.10.99”的ip段字符串
      */
-    public static boolean isIPSegment(String ipSeg)
+    public static boolean isIpSegment(String ipSeg)
     {
         return StringUtils.isNotBlank(ipSeg) && ipSeg.matches(REGX_IP_SEG);
     }
@@ -333,11 +307,11 @@ public class IpUtils
         String[] sipe = iparea.substring(idx + 1).split("\\.");
         String[] sipt = ip.split("\\.");
         long ips = 0L, ipe = 0L, ipt = 0L;
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < IPV4_OCTETS; ++i)
         {
-            ips = ips << 8 | Integer.parseInt(sips[i]);
-            ipe = ipe << 8 | Integer.parseInt(sipe[i]);
-            ipt = ipt << 8 | Integer.parseInt(sipt[i]);
+            ips = ips << Byte.SIZE | Integer.parseInt(sips[i]);
+            ipe = ipe << Byte.SIZE | Integer.parseInt(sipe[i]);
+            ipt = ipt << Byte.SIZE | Integer.parseInt(sipt[i]);
         }
         if (ips > ipe)
         {
@@ -364,7 +338,7 @@ public class IpUtils
         String[] ips = filter.split(";");
         for (String iStr : ips)
         {
-            if (isIP(iStr) && iStr.equals(ip))
+            if (isIp(iStr) && iStr.equals(ip))
             {
                 return true;
             }
@@ -372,7 +346,7 @@ public class IpUtils
             {
                 return true;
             }
-            else if (isIPSegment(iStr) && ipIsInNetNoCheck(iStr, ip))
+            else if (isIpSegment(iStr) && ipIsInNetNoCheck(iStr, ip))
             {
                 return true;
             }

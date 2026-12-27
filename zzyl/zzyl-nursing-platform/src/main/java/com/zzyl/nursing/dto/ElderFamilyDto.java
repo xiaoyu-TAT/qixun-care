@@ -6,7 +6,11 @@ import javax.validation.constraints.Size;
 import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 
-/** 家属关系依次为子女、配偶、亲属、朋友、社工和其他。 */
+/**
+ * 家属关系依次为子女、配偶、亲属、朋友、社工和其他。
+ *
+ * @author zzyl
+ */
 @ApiModel("家属登记信息")
 public class ElderFamilyDto
 {

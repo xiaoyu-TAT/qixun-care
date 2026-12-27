@@ -5,12 +5,13 @@ import java.io.UnsupportedEncodingException;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.Map;
 import javax.servlet.ServletRequest;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
+import org.springframework.http.MediaType;
+import org.springframework.util.CollectionUtils;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -24,6 +25,10 @@ import com.zzyl.common.core.text.Convert;
  */
 public class ServletUtils
 {
+    private static final String AJAX_REQUEST_MARKER = "XMLHttpRequest";
+    private static final String JSON_SUFFIX = ".json";
+    private static final String XML_SUFFIX = ".xml";
+
     /**
      * 获取String参数
      */
@@ -92,8 +97,9 @@ public class ServletUtils
      */
     public static Map<String, String> getParamMap(ServletRequest request)
     {
-        Map<String, String> params = new HashMap<>();
-        for (Map.Entry<String, String[]> entry : getParams(request).entrySet())
+        Map<String, String[]> requestParams = getParams(request);
+        Map<String, String> params = CollectionUtils.newHashMap(requestParams.size());
+        for (Map.Entry<String, String[]> entry : requestParams.entrySet())
         {
             params.put(entry.getKey(), StringUtils.join(entry.getValue(), ","));
         }
@@ -141,7 +147,7 @@ public class ServletUtils
         try
         {
             response.setStatus(200);
-            response.setContentType("application/json");
+            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
             response.setCharacterEncoding("utf-8");
             response.getWriter().print(string);
         }
@@ -159,19 +165,19 @@ public class ServletUtils
     public static boolean isAjaxRequest(HttpServletRequest request)
     {
         String accept = request.getHeader("accept");
-        if (accept != null && accept.contains("application/json"))
+        if (accept != null && accept.contains(MediaType.APPLICATION_JSON_VALUE))
         {
             return true;
         }
 
         String xRequestedWith = request.getHeader("X-Requested-With");
-        if (xRequestedWith != null && xRequestedWith.contains("XMLHttpRequest"))
+        if (xRequestedWith != null && xRequestedWith.contains(AJAX_REQUEST_MARKER))
         {
             return true;
         }
 
         String uri = request.getRequestURI();
-        if (StringUtils.inStringIgnoreCase(uri, ".json", ".xml"))
+        if (StringUtils.inStringIgnoreCase(uri, JSON_SUFFIX, XML_SUFFIX))
         {
             return true;
         }

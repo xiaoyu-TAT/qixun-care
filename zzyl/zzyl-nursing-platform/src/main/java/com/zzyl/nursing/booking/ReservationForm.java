@@ -6,6 +6,11 @@ import javax.validation.constraints.*;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * 参观与探访共用的预约信息，探访时通过家属绑定确定长者。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 public class ReservationForm

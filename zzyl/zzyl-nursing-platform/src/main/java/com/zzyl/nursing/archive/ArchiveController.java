@@ -23,6 +23,11 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+/**
+ * 按栏目权限提供长者入住、照护与健康档案查询。
+ *
+ * @author zzyl
+ */
 @Api(tags = "长者照护档案")
 @RestController
 @RequestMapping(value = "/nursing/archive", produces = "application/json")

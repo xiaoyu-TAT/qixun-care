@@ -12,6 +12,11 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * 管理端的产品同步、设备注册与绑定、门禁控制接口。
+ *
+ * @author zzyl
+ */
 @Api(tags = "智能监测 · 设备管理")
 @RestController
 @RequestMapping("/nursing/device")

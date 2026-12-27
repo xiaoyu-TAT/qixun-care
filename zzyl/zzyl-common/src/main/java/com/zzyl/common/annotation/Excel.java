@@ -165,7 +165,13 @@ public @interface Excel
 
     public enum Type
     {
-        ALL(0), EXPORT(1), IMPORT(2);
+        /** 导入和导出时均使用该字段 */
+        ALL(0),
+        /** 仅导出时写入该字段 */
+        EXPORT(1),
+        /** 仅导入时读取该字段 */
+        IMPORT(2);
+
         private final int value;
 
         Type(int value)
@@ -181,7 +187,15 @@ public @interface Excel
 
     public enum ColumnType
     {
-        NUMERIC(0), STRING(1), IMAGE(2), TEXT(3);
+        /** 数值单元格 */
+        NUMERIC(0),
+        /** 普通字符串单元格 */
+        STRING(1),
+        /** 嵌入图片的单元格 */
+        IMAGE(2),
+        /** 强制使用 Excel 文本格式的单元格 */
+        TEXT(3);
+
         private final int value;
 
         ColumnType(int value)

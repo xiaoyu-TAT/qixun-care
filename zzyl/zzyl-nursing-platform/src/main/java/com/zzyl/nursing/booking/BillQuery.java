@@ -6,6 +6,11 @@ import javax.validation.constraints.Pattern;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * 家属按成账月份、长者和核对状态筛选护理账单的条件。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 public class BillQuery extends BookingPage

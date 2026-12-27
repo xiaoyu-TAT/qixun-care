@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.zzyl.common.annotation.Log;
 import com.zzyl.common.core.controller.BaseController;
 import com.zzyl.common.core.domain.AjaxResult;
-import com.zzyl.common.core.domain.R;
+import com.zzyl.common.core.domain.ApiResult;
 import com.zzyl.common.enums.BusinessType;
 import com.zzyl.nursing.service.FacilityService;
 import com.zzyl.common.core.page.TableDataInfo;
@@ -25,6 +25,11 @@ import io.swagger.annotations.ApiImplicitParams;
 import io.swagger.annotations.ApiOperation;
 import io.swagger.annotations.ApiParam;
 
+/**
+ * 维护房型容量与价格，提供新建房间时可选的启用房型。
+ *
+ * @author zzyl
+ */
 @Api(tags = "房型管理")
 @RestController
 @RequestMapping("/elder/roomType")
@@ -53,19 +58,19 @@ public class RoomTypeController extends BaseController
     @ApiOperation("查询已启用的房型")
     @PreAuthorize("@ss.hasAnyPermi('elder:roomType:list,elder:floor:list,elder:room:add,elder:room:edit')")
     @GetMapping("/listAll")
-    public R<List<RoomType>> options()
+    public ApiResult<List<RoomType>> options()
     {
         RoomType enabled = new RoomType();
         enabled.setStatus(1);
-        return R.ok(service.types(enabled));
+        return ApiResult.ok(service.types(enabled));
     }
 
     @ApiOperation("查询房型详情")
     @PreAuthorize("@ss.hasAnyPermi('elder:roomType:query,elder:roomType:edit')")
     @GetMapping("/{id}")
-    public R<RoomType> detail(@ApiParam("房型ID") @PathVariable("id") Long id)
+    public ApiResult<RoomType> detail(@ApiParam("房型ID") @PathVariable("id") Long id)
     {
-        return R.ok(service.type(id));
+        return ApiResult.ok(service.type(id));
     }
 
     @ApiOperation("新增房型")

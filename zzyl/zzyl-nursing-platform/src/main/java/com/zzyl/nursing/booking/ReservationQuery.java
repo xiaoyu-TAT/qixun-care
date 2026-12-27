@@ -5,6 +5,11 @@ import javax.validation.constraints.Min;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * 按到访类型和预约状态分页查询预约记录的条件。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 public class ReservationQuery extends BookingPage

@@ -69,6 +69,43 @@ class DeviceServiceTest
     }
 
     @Test
+    void identifiesTheConflictingDeviceFieldBeforeRegisteringInTheCloud()
+    {
+        when(mapper.conflict(any())).thenReturn("名称", "标识码");
+        ServiceException name = assertThrows(ServiceException.class, () -> service.register(form, "tester"));
+        ServiceException node = assertThrows(ServiceException.class, () -> service.register(form, "tester"));
+        assertEquals("设备名称已存在，请重新填写。", name.getMessage());
+        assertEquals("设备标识码已存在，请重新填写。", node.getMessage());
+        verifyNoInteractions(cloud);
+    }
+
+    @Test
+    void allowsOnlyTheFourBindingTargets()
+    {
+        for (int type : List.of(-1, 0, 1, 2))
+        {
+            service.bindings(type);
+            verify(mapper).bindings(type);
+        }
+        assertThrows(ServiceException.class, () -> service.bindings(-2));
+        assertThrows(ServiceException.class, () -> service.bindings(3));
+        verifyNoMoreInteractions(mapper);
+    }
+
+    @Test
+    void limitsCommandHistoryToOneHourOneDayOrOneWeek()
+    {
+        for (int hours : List.of(1, 24, 168))
+        {
+            service.commands("gate", hours);
+        }
+        assertThrows(ServiceException.class, () -> service.commands("gate", 0));
+        assertThrows(ServiceException.class, () -> service.commands("gate", 7));
+        assertThrows(ServiceException.class, () -> service.commands("gate", 169));
+        verify(mapper, times(3)).commands(eq("gate"), any(LocalDateTime.class));
+    }
+
+    @Test
     void existingDeviceMustBelongToTheSelectedProductAndNode()
     {
         form.setIotId("other_watch01");

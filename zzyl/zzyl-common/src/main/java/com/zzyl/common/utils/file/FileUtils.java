@@ -9,6 +9,7 @@ import java.io.OutputStream;
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import org.apache.commons.io.IOUtils;
@@ -22,10 +23,15 @@ import org.apache.commons.io.FilenameUtils;
 /**
  * 文件处理工具类
  * 
- * @author ruoyi
+ * @author zzyl
  */
 public class FileUtils
 {
+    private static final String PARENT_DIRECTORY = "..";
+    private static final String IE_USER_AGENT = "MSIE";
+    private static final String FIREFOX_USER_AGENT = "Firefox";
+    private static final String CHROME_USER_AGENT = "Chrome";
+
     public static String FILENAME_PATTERN = "[a-zA-Z0-9_\\-\\|\\.\\u4e00-\\u9fa5]+";
 
     /**
@@ -91,7 +97,7 @@ public class FileUtils
         try
         {
             String extension = getFileExtendName(data);
-            pathName = DateUtils.datePath() + "/" + IdUtils.fastUUID() + "." + extension;
+            pathName = DateUtils.datePath() + "/" + IdUtils.fastUuid() + "." + extension;
             File file = FileUploadUtils.getAbsoluteFile(uploadDir, pathName);
             fos = new FileOutputStream(file);
             fos.write(data);
@@ -141,7 +147,7 @@ public class FileUtils
     public static boolean checkAllowDownload(String resource)
     {
         // 禁止目录上跳级别
-        if (StringUtils.contains(resource, ".."))
+        if (StringUtils.contains(resource, PARENT_DIRECTORY))
         {
             return false;
         }
@@ -167,18 +173,18 @@ public class FileUtils
     {
         final String agent = request.getHeader("USER-AGENT");
         String filename = fileName;
-        if (agent.contains("MSIE"))
+        if (agent.contains(IE_USER_AGENT))
         {
             // IE浏览器
             filename = URLEncoder.encode(filename, "utf-8");
             filename = filename.replace("+", " ");
         }
-        else if (agent.contains("Firefox"))
+        else if (agent.contains(FIREFOX_USER_AGENT))
         {
             // 火狐浏览器
             filename = new String(fileName.getBytes(), "ISO8859-1");
         }
-        else if (agent.contains("Chrome"))
+        else if (agent.contains(CHROME_USER_AGENT))
         {
             // google浏览器
             filename = URLEncoder.encode(filename, "utf-8");
@@ -234,25 +240,7 @@ public class FileUtils
      */
     public static String getFileExtendName(byte[] photoByte)
     {
-        String strFileExtendName = "jpg";
-        if ((photoByte[0] == 71) && (photoByte[1] == 73) && (photoByte[2] == 70) && (photoByte[3] == 56)
-                && ((photoByte[4] == 55) || (photoByte[4] == 57)) && (photoByte[5] == 97))
-        {
-            strFileExtendName = "gif";
-        }
-        else if ((photoByte[6] == 74) && (photoByte[7] == 70) && (photoByte[8] == 73) && (photoByte[9] == 70))
-        {
-            strFileExtendName = "jpg";
-        }
-        else if ((photoByte[0] == 66) && (photoByte[1] == 77))
-        {
-            strFileExtendName = "bmp";
-        }
-        else if ((photoByte[1] == 80) && (photoByte[2] == 78) && (photoByte[3] == 71))
-        {
-            strFileExtendName = "png";
-        }
-        return strFileExtendName;
+        return FileTypeUtils.getFileExtendName(photoByte).toLowerCase(Locale.ROOT);
     }
 
     /**

@@ -11,21 +11,27 @@ public class EscapeUtil
 {
     public static final String RE_HTML_MARK = "(<[^<]*?>)|(<[\\s]*?/[^<]*?>)|(<[^<]*?/[\\s]*?>)";
 
-    private static final char[][] TEXT = new char[64][];
+    private static final int HTML_ESCAPE_TABLE_SIZE = 64;
+    private static final char[][] TEXT = new char[HTML_ESCAPE_TABLE_SIZE][];
 
     static
     {
-        for (int i = 0; i < 64; i++)
+        for (int i = 0; i < TEXT.length; i++)
         {
             TEXT[i] = new char[] { (char) i };
         }
 
         // special HTML characters
-        TEXT['\''] = "&#039;".toCharArray(); // 单引号
-        TEXT['"'] = "&#34;".toCharArray(); // 双引号
-        TEXT['&'] = "&#38;".toCharArray(); // &符
-        TEXT['<'] = "&#60;".toCharArray(); // 小于号
-        TEXT['>'] = "&#62;".toCharArray(); // 大于号
+        // 单引号
+        TEXT['\''] = "&#039;".toCharArray();
+        // 双引号
+        TEXT['"'] = "&#34;".toCharArray();
+        // &符
+        TEXT['&'] = "&#38;".toCharArray();
+        // 小于号
+        TEXT['<'] = "&#60;".toCharArray();
+        // 大于号
+        TEXT['>'] = "&#62;".toCharArray();
     }
 
     /**
@@ -58,7 +64,7 @@ public class EscapeUtil
      */
     public static String clean(String content)
     {
-        return new HTMLFilter().filter(content);
+        return new HtmlTagFilter().filter(content);
     }
 
     /**

@@ -25,7 +25,7 @@ import com.zzyl.nursing.dto.NursingPlanDto;
 import com.zzyl.common.annotation.Log;
 import com.zzyl.common.core.controller.BaseController;
 import com.zzyl.common.core.domain.AjaxResult;
-import com.zzyl.common.core.domain.R;
+import com.zzyl.common.core.domain.ApiResult;
 import com.zzyl.common.enums.BusinessType;
 import com.zzyl.nursing.domain.NursingPlan;
 import com.zzyl.nursing.service.INursingPlanService;
@@ -69,7 +69,10 @@ public class NursingPlanController extends BaseController
     public TableDataInfo<NursingPlan> list(@ApiParam("计划名称、排序号和启用状态") NursingPlan nursingPlan,
             @ApiParam("未指定 planName 时使用的计划名称") @RequestParam(required = false) String name)
     {
-        if (nursingPlan.getPlanName() == null) nursingPlan.setPlanName(name);
+        if (nursingPlan.getPlanName() == null)
+        {
+            nursingPlan.setPlanName(name);
+        }
         // 读取 pageNum 和 pageSize，让下一次列表查询由 PageHelper 分页。
         startPage();
         List<NursingPlan> list = nursingPlanService.selectNursingPlanList(nursingPlan);
@@ -97,10 +100,10 @@ public class NursingPlanController extends BaseController
     @ApiOperation("查询护理计划及项目执行明细")
     @PreAuthorize("@ss.hasPermi('nursing:plan:query')")
     @GetMapping(value = "/{id}")
-    public R<NursingPlanVo> getInfo(@ApiParam("护理计划ID") @PathVariable("id") Long id)
+    public ApiResult<NursingPlanVo> getInfo(@ApiParam("护理计划ID") @PathVariable("id") Long id)
     {
         NursingPlan item = nursingPlanService.selectNursingPlanById(id);
-        return item == null ? R.fail("护理计划不存在") : R.ok(new NursingPlanVo(item));
+        return item == null ? ApiResult.fail("护理计划不存在") : ApiResult.ok(new NursingPlanVo(item));
     }
 
     /**
@@ -149,9 +152,9 @@ public class NursingPlanController extends BaseController
     @ApiOperation("查询护理计划的项目选项")
     @PreAuthorize("@ss.hasAnyPermi('nursing:plan:add,nursing:plan:edit')")
     @GetMapping("/projectOptions")
-    public R<List<NursingOption>> projectOptions()
+    public ApiResult<List<NursingOption>> projectOptions()
     {
-        return R.ok(nursingPlanService.selectProjectOptions());
+        return ApiResult.ok(nursingPlanService.selectProjectOptions());
     }
 
     @Getter
@@ -168,19 +171,19 @@ public class NursingPlanController extends BaseController
     @ApiOperation("预览护理项目三天排期和下次执行时间")
     @PreAuthorize("@ss.hasAnyPermi('nursing:plan:add,nursing:plan:edit')")
     @PostMapping("/preview")
-    public R<CareSchedule.Preview> preview(@Validated @RequestBody PreviewRequest request)
+    public ApiResult<CareSchedule.Preview> preview(@Validated @RequestBody PreviewRequest request)
     {
         LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Shanghai"));
         LocalDate anchor = request.getReferenceDay() == null ? now.toLocalDate() : request.getReferenceDay();
-        return R.ok(CareSchedule.preview(anchor, now, request.getExecuteCycle(),
+        return ApiResult.ok(CareSchedule.preview(anchor, now, request.getExecuteCycle(),
             request.getExecuteFrequency(), request.getExecuteTime()));
     }
 
     @ApiOperation("查询全部护理计划及关联的等级ID")
     @GetMapping("/all")
     @PreAuthorize("@ss.hasAnyPermi('nursing:plan:list,nursing:level:list,nursing:level:add,nursing:level:edit')")
-    public R<List<NursingPlan>> all()
+    public ApiResult<List<NursingPlan>> all()
     {
-        return R.ok(nursingPlanService.selectAllPlans());
+        return ApiResult.ok(nursingPlanService.selectAllPlans());
     }
 }

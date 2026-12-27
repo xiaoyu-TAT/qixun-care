@@ -16,6 +16,11 @@ import lombok.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * 按日期合并全院各类业务统计，分别计算护理与账单的日均值。
+ *
+ * @author zzyl
+ */
 @Service
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
@@ -148,8 +153,14 @@ public class OperationsMetrics
         int billDays = 0;
         for (Day day : series.values())
         {
-            if (day.getDueTasks() > 0) careDays++;
-            if (day.getBills() > 0) billDays++;
+            if (day.getDueTasks() > 0)
+            {
+                careDays++;
+            }
+            if (day.getBills() > 0)
+            {
+                billDays++;
+            }
         }
         return new Report(window.getNow(), mapper.beds(), total, new ArrayList<>(series.values()), careDays, billDays);
     }

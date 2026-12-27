@@ -57,7 +57,9 @@
 
 运行 `./bin/check-java.sh`，使用阿里 P3C 检查各模块源码。首次执行时脚本从 Maven Central 下载工具并校验摘要，随后将报告写入 `target/p3c.xml`。也可以在 IDEA 中使用 Alibaba Java Coding Guidelines 插件。
 
-规约告警供人工复核，不会阻止打包。如果 PMD 提示数据流迭代超限，请单独检查对应方法。脚本返回非零状态时，先确认工具下载、校验和扫描是否完整。
+使用 JDK 17 和 Python 3。脚本对所有 `zzyl-*/src/main/java` 全量检查，不设历史豁免。任意一条违规、工具执行失败、源码解析失败或报告损坏都会返回非零状态。日志按文件、行号和规则列出违规位置。修复后重新运行同一命令。
+
+GitHub Actions 在 `Backend Tests & Build` 打包前执行检查，并用 `./bin/test-check-java.sh` 验证合规、违规和解析失败三种情况。Jenkins 在构建镜像前独立复扫并归档 `target/p3c.xml`，失败时停止交付。回退沿用原有历史镜像核验和审批流程。
 
 ## GitHub Actions 验收
 

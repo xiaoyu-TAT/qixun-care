@@ -32,6 +32,11 @@ jobs:
           java-version: '17'
           cache: maven
           cache-dependency-path: zzyl/**/pom.xml
+      - name: 检查 Java 编码规约并验证零违规门禁
+        working-directory: zzyl
+        run: |
+          ./bin/check-java.sh
+          ./bin/test-check-java.sh
       - name: 运行后端测试并打包
         working-directory: zzyl
         run: mvn -B -ntp -pl zzyl-admin -am clean package

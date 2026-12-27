@@ -3,6 +3,11 @@ package com.zzyl.nursing.iot;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * 家属已绑定的在住老人及其床位和手表信息。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 public class MemberElder

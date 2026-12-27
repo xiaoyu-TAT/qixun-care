@@ -42,6 +42,8 @@ public class LogAspect
 {
     private static final Logger log = LoggerFactory.getLogger(LogAspect.class);
 
+    private static final String NURSING_PACKAGE_PREFIX = "com.zzyl.nursing.";
+
     /** 排除敏感属性字段 */
     public static final String[] EXCLUDE_PROPERTIES = {
         "password", "oldPassword", "newPassword", "confirmPassword", "token", "accessToken", "refreshToken",
@@ -156,7 +158,7 @@ public class LogAspect
         operLog.setOperatorType(log.operatorType().ordinal());
         // 护理业务只审计操作，不把表单、附件、照护备注或响应正文复制到日志。
         Object target = joinPoint.getTarget();
-        if (target != null && target.getClass().getName().startsWith("com.zzyl.nursing."))
+        if (target != null && target.getClass().getName().startsWith(NURSING_PACKAGE_PREFIX))
         {
             return;
         }

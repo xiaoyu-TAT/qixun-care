@@ -6,6 +6,11 @@ import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * 报警提醒的投递信息，用于补收、回执和重试。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 @JsonInclude(JsonInclude.Include.NON_NULL)

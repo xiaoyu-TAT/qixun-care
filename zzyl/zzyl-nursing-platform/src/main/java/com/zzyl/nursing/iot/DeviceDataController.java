@@ -11,6 +11,11 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * 管理端的设备历史读数分页和单项指标趋势查询接口。
+ *
+ * @author zzyl
+ */
 @Api(tags = "智能监测 · 设备历史数据")
 @RestController
 @RequestMapping("/nursing/data")

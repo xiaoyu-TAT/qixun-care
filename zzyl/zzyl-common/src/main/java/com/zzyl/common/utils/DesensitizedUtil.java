@@ -7,6 +7,9 @@ package com.zzyl.common.utils;
  */
 public class DesensitizedUtil
 {
+    private static final int STANDARD_PLATE_LENGTH = 7;
+    private static final int NEW_ENERGY_PLATE_LENGTH = 8;
+
     /**
      * 密码的全部字符都用*代替，比如：******
      *
@@ -35,11 +38,11 @@ public class DesensitizedUtil
             return StringUtils.EMPTY;
         }
         // 普通车牌
-        if (carLicense.length() == 7)
+        if (carLicense.length() == STANDARD_PLATE_LENGTH)
         {
             carLicense = StringUtils.hide(carLicense, 3, 6);
         }
-        else if (carLicense.length() == 8)
+        else if (carLicense.length() == NEW_ENERGY_PLATE_LENGTH)
         {
             // 新能源车牌
             carLicense = StringUtils.hide(carLicense, 3, 7);
