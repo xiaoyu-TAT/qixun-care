@@ -1,5 +1,6 @@
 package com.zzyl.nursing.task;
 
+import com.zzyl.common.utils.JobMetrics;
 import com.zzyl.nursing.care.CarePlanner;
 import com.zzyl.nursing.care.mapper.CareTaskMapper;
 import java.time.LocalDateTime;
@@ -35,6 +36,7 @@ public class CareTaskJob
             }
             catch (RuntimeException e)
             {
+                JobMetrics.itemFailed();
                 result.failedStay();
                 log.error("S 护理任务生成失败，异常类型={}", e.getClass().getSimpleName());
             }

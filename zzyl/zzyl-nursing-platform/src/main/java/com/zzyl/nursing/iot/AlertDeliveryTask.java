@@ -1,5 +1,6 @@
 package com.zzyl.nursing.iot;
 
+import com.zzyl.common.utils.JobMetrics;
 import com.zzyl.nursing.iot.mapper.AlertDeliveryMapper;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +29,7 @@ public class AlertDeliveryTask
             }
             catch (RuntimeException e)
             {
+                JobMetrics.itemFailed();
                 log.warn("S 报警升级中断，编号={}，异常类型={}", id, e.getClass().getSimpleName());
             }
         }
@@ -40,6 +42,7 @@ public class AlertDeliveryTask
             }
             catch (RuntimeException e)
             {
+                JobMetrics.itemFailed();
                 log.warn("S 报警提醒重试中断，编号={}，异常类型={}", candidate.getId(), e.getClass().getSimpleName());
             }
         }

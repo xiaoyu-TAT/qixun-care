@@ -59,7 +59,10 @@ jobs:
           java -cp "$tool" groovy.ui.GroovyMain deploy/test_jenkins.groovy
       - name: 核对迁移清单与交付规则
         working-directory: zzyl
-        run: python3 -B -m unittest discover -s deploy -p 'test_*.py'
+        run: |
+          python3 -B -m unittest discover -s deploy -p 'test_*.py'
+          python3 -B -m unittest discover -s deploy/logging -p 'test_*.py'
+          ruby deploy/logging/test_logback.rb
       - name: 离线核对开发样例的关联、时间边界与收件范围
         working-directory: zzyl
         run: ./demo/run.sh test

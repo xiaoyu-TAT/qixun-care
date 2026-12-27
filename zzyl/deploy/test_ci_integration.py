@@ -4,10 +4,17 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from ci_integration import check_reports, run_ci, run_tests
+from ci_integration import ROOT, SUITES, check_reports, run_ci, run_tests
 
 
 class IntegrationTests(unittest.TestCase):
+    def test_integration_suites_are_registered_once(self):
+        # Maven 的默认测试不执行 *IT，新增的临时库用例必须单独登记并核对报告。
+        sources = ROOT / "zzyl-admin/src/test/java"
+        names = [path.stem for path in sources.rglob("*IT.java")]
+        self.assertCountEqual([*names, "RedisTest"], SUITES)
+        self.assertEqual(len(SUITES), len(set(SUITES)))
+
     def test_never_falls_back_to_a_development_service(self):
         with patch("subprocess.run") as command:
             with self.assertRaises(ValueError):
