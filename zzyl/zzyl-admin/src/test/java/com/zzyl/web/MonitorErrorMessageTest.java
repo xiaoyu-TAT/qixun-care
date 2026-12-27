@@ -18,12 +18,14 @@ import com.zzyl.system.service.impl.SysLogininforServiceImpl;
 import com.zzyl.system.service.impl.SysOperLogServiceImpl;
 import java.io.ByteArrayInputStream;
 import java.util.List;
+import java.util.Locale;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.quartz.JobDataMap;
 import org.quartz.JobExecutionContext;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
+import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -92,6 +94,28 @@ class MonitorErrorMessageTest
         job.setStatus(Constants.FAIL);
         job.setExceptionInfo("java.lang.IllegalStateException: " + RAW);
         return job;
+    }
+
+    @Test
+    void loginLogAcceptsGroupedMinutesFromMessageTemplateOnly() throws Exception
+    {
+        var messages = new ResourceBundleMessageSource();
+        messages.setBasename("i18n/messages");
+        messages.setDefaultEncoding("UTF-8");
+        String lock = messages.getMessage("user.password.retry.limit.exceed", new Object[] {5, 1440}, Locale.CHINA);
+        assertTrue(lock.contains("1,440"));
+        var mapper = mock(SysLogininforMapper.class);
+        var service = new SysLogininforServiceImpl();
+        ReflectionTestUtils.setField(service, "logininforMapper", mapper);
+        var query = new SysLogininfor();
+        var rows = List.of(login(lock), login(lock + RAW), login(lock.replace("1,440", "14,40")));
+        when(mapper.selectLogininforList(query)).thenReturn(rows);
+
+        assertSame(rows, service.selectLogininforList(query));
+        assertEquals(lock, rows.get(0).getMsg());
+        assertEquals("登录失败，请联系管理员核对登录记录。", rows.get(1).getMsg());
+        assertEquals(rows.get(1).getMsg(), rows.get(2).getMsg());
+        checkExport(SysLogininfor.class, rows);
     }
 
     @Test
