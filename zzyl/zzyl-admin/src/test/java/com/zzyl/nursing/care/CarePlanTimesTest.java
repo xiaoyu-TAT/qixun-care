@@ -30,7 +30,8 @@ class CarePlanTimesTest
     private void loadCatalog() throws IOException
     {
         String catalog = Files.readString(Path.of("../sql/22-care-catalog.sql"));
-        db.execute("create table nursing_plan(id bigint primary key, sort_no int, plan_name varchar, status int, create_by bigint)");
+        db.execute("create table nursing_plan(id bigint primary key, sort_no int, plan_name varchar, status int, create_by bigint, remark varchar)");
+        db.execute("create table nursing_level(plan_id bigint, name varchar, create_by bigint, description varchar)");
         db.execute("create table nursing_project(id bigint primary key, name varchar)");
         db.execute("create table nursing_project_plan(plan_id bigint, project_id bigint, execute_time varchar(50), "
             + "execute_cycle int, execute_frequency int, create_by bigint, update_by bigint, remark varchar, "
@@ -44,7 +45,8 @@ class CarePlanTimesTest
                 db.execute(statement.replace(" DEFAULT CHARSET=utf8mb4", ""));
         }
         // 模拟库中已有其他目录，计划和项目编号与素材序号不同。
-        db.update("insert into nursing_plan select 100+seq,seq,name,1,1 from care_plan");
+        db.update("insert into nursing_plan select 100+seq,seq,name,1,1,null from care_plan");
+        db.update("insert into nursing_level select 100+seq,level_name,1,detail from care_plan");
         db.update("insert into nursing_project select 200+seq,name from care_service");
         int start = catalog.indexOf("INSERT INTO nursing_project_plan");
         assertEquals(36, db.update(catalog.substring(start, catalog.indexOf(';', start))));
@@ -90,6 +92,18 @@ class CarePlanTimesTest
             if (frequency == 1) assertEquals(first.toString(), expression);
             else assertThrows(IllegalArgumentException.class, () -> CareSchedule.parse(cycle, frequency, first.toString()));
         }
+    }
+
+    @Test
+    void matchingNamesAndFirstTimesDoNotIdentifyAnImportedPlan() throws IOException
+    {
+        loadCatalog();
+        db.update("delete from nursing_level where plan_id=105");
+        db.update("update nursing_plan set sort_no=0 where id=103");
+        db.update("update nursing_plan set remark='院内草稿' where id=104");
+        db.update("update nursing_level set name='院内分级' where plan_id=102");
+        db.update("update nursing_level set description='自定义' where plan_id=106");
+        assertEquals(0, migrate());
     }
 
     @Test

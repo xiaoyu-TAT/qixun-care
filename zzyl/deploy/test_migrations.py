@@ -163,7 +163,8 @@ class MigrationTests(unittest.TestCase):
             "40": {"check:care_order.ck_care_order_service", "permission:nursing:order:start"},
             "41": {"permission:nursing:archive:list"},
             "42": {"permission:nursing:assistant:tasks", "permission:nursing:assistant:contracts"},
-            "43": {"column:nursing_plan.plan_name", "column:nursing_project.name"},
+            "43": {"column:nursing_plan.plan_name", "column:nursing_project.name", "column:nursing_plan.sort_no",
+                   "column:nursing_level.description", "column:nursing_level.plan_id", "column:nursing_project_plan.remark"},
             "44": {"unique:care_rotation.uk_rotation_day(day_no,user_id)", "check:care_rotation.ck_rotation_day"},
         }
         with tempfile.TemporaryDirectory() as folder:

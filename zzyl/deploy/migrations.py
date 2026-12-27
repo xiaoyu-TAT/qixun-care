@@ -191,9 +191,12 @@ def required_objects(files):
         "42": {"permission:nursing:assistant:tasks", "permission:nursing:assistant:alerts",
                "permission:nursing:assistant:contracts"},
         # 43 仅修正原始样例。预检核对所需字段，是否执行过须查维护记录。
-        "43": {"column:nursing_plan.plan_name", "column:nursing_project.name"}
+        "43": {"column:nursing_project.id", "column:nursing_project.name"}
+              | {"column:nursing_plan." + name for name in ("id", "plan_name", "sort_no", "create_by", "remark")}
+              | {"column:nursing_level." + name for name in ("plan_id", "name", "create_by", "description")}
               | {"column:nursing_project_plan." + name for name in
-                 ("plan_id", "project_id", "execute_time", "execute_cycle", "execute_frequency")},
+                 ("plan_id", "project_id", "execute_time", "execute_cycle", "execute_frequency",
+                  "create_by", "update_by", "remark")},
         "44": {"engine:care_rotation.innodb", "definition:care_rotation",
                "unique:care_rotation.primary(shift_no,base_user_id,day_no)",
                "unique:care_rotation.uk_rotation_day(day_no,user_id)",

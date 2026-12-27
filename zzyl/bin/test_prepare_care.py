@@ -27,5 +27,10 @@ class PrepareCareTest(unittest.TestCase):
         scripts = script.parents[1] / "sql"
         seed = (scripts / "22-care-catalog.sql").read_text(encoding="utf-8")
         repair = (scripts / "43-care-plan-times.sql").read_text(encoding="utf-8")
-        self.assertEqual(1, sql.count(repair))
-        self.assertLess(sql.index(seed), sql.index(repair))
+        only_new = "JOIN care_plan added ON added.seq = p.sort_no AND added.name = p.plan_name"
+        scoped = repair.replace("-- 导入时限定本批新增计划", only_new)
+        self.assertEqual(1, sql.count(only_new))
+        self.assertIn(seed.split("COMMIT;")[0], sql)
+        self.assertLess(sql.index("INSERT INTO nursing_level"), sql.index(scoped))
+        self.assertEqual(1, sql.count("COMMIT;"))
+        self.assertLess(sql.index(scoped), sql.index("COMMIT;"))

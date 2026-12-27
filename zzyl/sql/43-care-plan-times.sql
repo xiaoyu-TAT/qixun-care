@@ -30,6 +30,19 @@ JOIN (
         UNION ALL SELECT '床旁专护计划', '翻身拍背', 0, 6, '06:00:00', '06:00,09:30,12:30,15:50,19:30,22:00'
     ) s
     JOIN nursing_plan p ON CAST(p.plan_name AS BINARY) = CAST(s.plan_name AS BINARY) AND p.create_by = 1
+    -- 同名的院内草稿可能使用同样的首时点，须同时匹配 22 号目录的原始分级。
+    JOIN (
+        SELECT 2 AS seq, '自主生活支持' AS name, '四级护理等级' AS level_name, '以自主生活为主，提供床铺整理、衣物洗护和定期陪伴。' AS detail
+        UNION ALL SELECT 3, '生活协助计划', '三级护理等级', '协助日常洗漱、更衣和沐浴，安排定期洗发、修甲和衣物收送。'
+        UNION ALL SELECT 4, '日常起居与活动陪护', '二级护理等级', '日常协助用餐、清洁和沐浴，按周安排活动陪护及谈心。'
+        UNION ALL SELECT 5, '全日生活照料', '一级护理等级', '早晚协助个人清洁，三餐提供进餐支持，按照护安排协助更换卧位。'
+        UNION ALL SELECT 6, '床旁专护计划', '特级护理等级', '以床旁照护为主，分时段安排进餐、清洁、体位照护及床品整理。'
+    ) catalog ON p.sort_no = catalog.seq AND CAST(p.plan_name AS BINARY) = CAST(catalog.name AS BINARY)
+        AND p.remark IS NULL
+    JOIN nursing_level l ON l.plan_id = p.id AND l.create_by = 1
+        AND CAST(l.name AS BINARY) = CAST(catalog.level_name AS BINARY)
+        AND CAST(l.description AS BINARY) = CAST(catalog.detail AS BINARY)
+    -- 导入时限定本批新增计划
     JOIN nursing_project j ON CAST(j.name AS BINARY) = CAST(s.project_name AS BINARY)
 ) seed ON d.plan_id = seed.plan_id AND d.project_id = seed.project_id
     AND d.execute_cycle = seed.cycle AND d.execute_frequency = seed.frequency
