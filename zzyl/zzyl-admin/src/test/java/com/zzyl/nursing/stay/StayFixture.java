@@ -6,7 +6,9 @@ import com.zzyl.nursing.mapper.CheckInMapper;
 import com.zzyl.nursing.mapper.ContractMapper;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.mybatis.spring.SqlSessionFactoryBean;
@@ -17,7 +19,7 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
 
-abstract class StayFixture
+public abstract class StayFixture
 {
     JdbcTemplate db;
     TransactionTemplate tx;
@@ -28,11 +30,27 @@ abstract class StayFixture
     MemberHealthMapper health;
     LocalDateTime now;
 
+    public static LocalDateTime shanghaiNow()
+    {
+        return LocalDateTime.now(ZoneId.of("Asia/Shanghai"));
+    }
+
+    public static LocalDate shanghaiToday()
+    {
+        return shanghaiNow().toLocalDate();
+    }
+
     @BeforeEach
     void setup() throws Exception
     {
-        var source = new DriverManagerDataSource("jdbc:h2:mem:" + UUID.randomUUID() + ";MODE=MySQL;DB_CLOSE_DELAY=-1");
+        var source = new DriverManagerDataSource("jdbc:h2:mem:" + UUID.randomUUID()
+            + ";MODE=MySQL;DB_CLOSE_DELAY=-1;BUILTIN_ALIAS_OVERRIDE=TRUE");
         db = new JdbcTemplate(source);
+        // H2 1.4 不支持 SET TIME ZONE，仅让本用例的内存库与部署的 MySQL 一样使用上海时间。
+        String clock = StayFixture.class.getName();
+        db.execute("create alias now for \"" + clock + ".shanghaiNow\"");
+        db.execute("create alias current_timestamp for \"" + clock + ".shanghaiNow\"");
+        db.execute("create alias current_date for \"" + clock + ".shanghaiToday\"");
         tx = new TransactionTemplate(new DataSourceTransactionManager(source));
         var factory = new SqlSessionFactoryBean();
         factory.setDataSource(source);
