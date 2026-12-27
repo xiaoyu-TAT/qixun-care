@@ -124,7 +124,9 @@ export default defineComponent({
     }
     Object.keys(confClone).forEach(key => {
       const val = confClone[key]
-      if (dataObject[key]) {
+      if (key === 'label' && confClone.tag === 'el-input') {
+        dataObject.attrs['aria-label'] = val
+      } else if (dataObject[key]) {
         dataObject[key] = val
       } else if (isAttr(key)) {
         dataObject.attrs[key] = val

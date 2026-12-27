@@ -1,19 +1,24 @@
 <template>
   <div class="app-container alerts">
-    <header>
-      <div class="heading">
-        <h1>报警记录</h1>
-        <span class="live" :class="{ connected: alertsConnected }">
-          {{ alertsConnected ? '实时通知已连接' : '实时通知连接中，可手动刷新' }}
-        </span>
-      </div>
+    <FolioHead title="报警记录" scene="reeds">
+      <p class="live" :class="{ connected: alertsConnected }" role="status">
+        {{ alertsConnected ? '实时通知已连接' : '实时通知连接中，可手动刷新' }}
+      </p>
+    </FolioHead>
+    <div class="page-actions">
+      <el-radio-group :model-value="dutyFilter" aria-label="报警范围" @change="filterDuty">
+        <el-radio-button value="">全部报警</el-radio-button>
+        <el-radio-button value="mine">我在处理</el-radio-button>
+        <el-radio-button value="awaitingMe">待我接班</el-radio-button>
+        <el-radio-button value="overdue">处理超时</el-radio-button>
+      </el-radio-group>
       <div class="tools">
         <el-switch v-if="voiceSupported" v-model="voiceEnabled" active-text="语音提醒" @change="saveVoice" />
-        <el-button icon="DataAnalysis" @click="stats = true">响应统计</el-button>
-        <el-button v-hasPermi="['nursing:alertData:retry']" icon="Message" @click="failures = true">补发提醒</el-button>
+        <el-button text icon="DataAnalysis" @click="stats = true">响应统计</el-button>
+        <el-button v-hasPermi="['nursing:alertData:retry']" text icon="Message" @click="failures = true">补发提醒</el-button>
         <right-toolbar v-model:showSearch="showSearch" @queryTable="refresh" />
       </div>
-    </header>
+    </div>
     <el-form v-show="showSearch" class="filters" :model="query" label-position="top" @submit.prevent="search">
       <el-form-item label="设备名称">
         <el-input v-model.trim="query.deviceName" clearable placeholder="设备名称关键词" @keyup.enter="search" />
@@ -37,17 +42,11 @@
           :default-time="[new Date(2000, 0, 1), new Date(2000, 0, 1, 23, 59, 59)]" />
       </el-form-item>
       <el-form-item class="filter-actions">
-        <el-button type="primary" icon="Search" @click="search">查询</el-button>
-        <el-button icon="Refresh" @click="clear">重置</el-button>
+        <el-button type="primary" link icon="Search" @click="search">查询</el-button>
+        <el-button link @click="clear">重置</el-button>
       </el-form-item>
     </el-form>
-    <div class="actions">
-      <el-radio-group :model-value="dutyFilter" aria-label="报警范围" @change="filterDuty">
-        <el-radio-button value="">全部报警</el-radio-button>
-        <el-radio-button value="mine">我在处理</el-radio-button>
-        <el-radio-button value="awaitingMe">待我接班</el-radio-button>
-        <el-radio-button value="overdue">处理超时</el-radio-button>
-      </el-radio-group>
+    <div v-if="query.seriesOf || query.id || lastSuccess" class="actions">
       <el-tag v-if="query.seriesOf" closable @close="clear">同一设备连续异常，相邻上报间隔不超过 30 分钟</el-tag>
       <el-tag v-if="query.id" type="warning" closable @close="clear">仅查看报警 #{{ query.id }}</el-tag>
       <span v-if="lastSuccess" class="updated">上次查询成功 {{ parseTime(lastSuccess) }}</span>
@@ -68,7 +67,7 @@
       </el-table-column>
       <el-table-column label="报警类型" width="100">
         <template #default="{ row }">
-          <el-tag :type="row.type === 0 ? 'warning' : 'info'">{{ row.type === 0 ? '老人异常' : '设备异常' }}</el-tag>
+          <span :class="{ personal: row.type === 0 }">{{ row.type === 0 ? '老人异常' : '设备异常' }}</span>
         </template>
       </el-table-column>
       <el-table-column label="设备 / 位置" min-width="136" show-overflow-tooltip>
@@ -88,7 +87,7 @@
       </el-table-column>
       <el-table-column label="处理状态" width="94" align="center">
         <template #default="{ row }">
-          <el-tag :type="states[row.status].type">{{ states[row.status].label }}</el-tag>
+          <span class="state" :class="states[row.status].type">{{ states[row.status].label }}</span>
           <small v-if="row.overdue" class="overdue">处理超时</small>
         </template>
       </el-table-column>
@@ -105,7 +104,7 @@
       <el-table-column label="操作" align="right" width="186" fixed="right">
         <template #default="{ row }">
           <div class="row-actions">
-            <el-button v-if="canAct(row)" v-hasPermi="['nursing:alertData:handle']" type="primary" plain @click="show(row, true)">
+            <el-button v-if="canAct(row)" v-hasPermi="['nursing:alertData:handle']" type="primary" link class="primary-action" @click="show(row, true)">
               {{ row.status === 0 ? '接单' : '处理' }}
             </el-button>
             <el-button link type="primary" @click="show(row, false)">{{ row.status === 2 ? '值班详情' : '详情' }}</el-button>
@@ -156,6 +155,7 @@
 </template>
 
 <script setup name="AlertData">
+import FolioHead from '@/components/FolioHead/index.vue'
 import { computed, getCurrentInstance, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { claimAlert, resolveAlert } from '@/api/nursing/alert'
@@ -310,11 +310,8 @@ onDeactivated(stop)
 </script>
 
 <style scoped>
-.alerts { container-type: inline-size; font-variant-numeric: tabular-nums; }
-header, .heading, .tools, .actions, .row-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
-header { justify-content: space-between; margin-bottom: 18px; }
-h1 { margin: 0; font-size: 22px; font-weight: 650; color: var(--qx-ink); }
-.live, .updated, small { color: var(--qx-muted); font-size: 13px; }
+.tools, .actions, .row-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.updated, small { color: var(--qx-muted); font-size: 13px; }
 .live::before {
   content: '';
   display: inline-block;
@@ -324,24 +321,47 @@ h1 { margin: 0; font-size: 22px; font-weight: 650; color: var(--qx-ink); }
   border-radius: 50%;
   background: var(--el-color-warning);
 }
-.live.connected::before { background: var(--qx-accent); }
+.live.connected::before { background: var(--positive); }
+.page-actions :deep(.el-radio-button__inner) {
+  background: transparent; border: 0; color: var(--secondary); font-size: 15px;
+  padding: 16px 0; border-radius: 0; box-shadow: none;
+}
+.page-actions :deep(.el-radio-group) { gap: 0 clamp(16px, 2cqi, 34px); }
+.page-actions :deep(.el-radio-button__inner:hover) { color: var(--brand); }
+.page-actions :deep(.el-radio-button.is-active .el-radio-button__inner) {
+  box-shadow: none; background: transparent; color: var(--brand); font-weight: 600;
+}
+.page-actions :deep(.el-radio-button.is-active::after) {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--brand);
+}
+.page-actions :deep(.el-radio-button:focus-within) { outline: 2px solid var(--brand); outline-offset: 2px; }
 .tools > .el-button, .row-actions > .el-button { margin: 0; }
 .filters {
   display: grid;
   grid-template-columns: minmax(128px, 1.25fr) repeat(2, minmax(115px, 1fr)) minmax(350px, 2.2fr) auto;
-  gap: 10px;
+  gap: 14px 20px;
   align-items: end;
+  margin-block: 16px;
 }
 .filters > .el-form-item { margin: 0; min-width: 0; }
 .range :deep(.el-date-editor) { width: 100%; min-width: 0; }
-.actions { margin: 20px 0 14px; }
+.actions { margin: 14px 0; }
 .updated { margin-left: auto; }
 strong { font-weight: 550; color: var(--qx-ink); }
-.time { font-size: 15px; }
+.time { font: 400 19px/1.3 var(--numerals); }
+.state { display: inline-flex; align-items: center; gap: 6px; }
+.state::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.state.danger { color: var(--negative); }
+.state.success { color: var(--positive); }
+.personal, .state.warning { color: var(--brand); }
 small { display: block; line-height: 1.6; overflow: hidden; text-overflow: ellipsis; }
-.overdue { margin-top: 4px; color: var(--el-color-danger); font-weight: 600; }
+.overdue { margin-top: 4px; color: var(--negative); font-weight: 600; }
 .row-actions { justify-content: flex-end; gap: 8px; }
-.row-actions :deep(.el-button:not(.is-link)) { padding-inline: 10px; }
+.row-actions .primary-action { font-weight: 600; }
 .alert-facts { overflow-wrap: anywhere; }
 .resolution { margin-top: 18px; }
 @container (max-width: 980px) {
@@ -349,15 +369,14 @@ small { display: block; line-height: 1.6; overflow: hidden; text-overflow: ellip
   .range { grid-column: span 2; }
 }
 @container (max-width: 600px) {
-  .tools, .heading, .actions { gap: 8px; }
+  .tools, .actions { gap: 8px; }
   .tools :deep(.el-button) { padding-inline: 9px; }
   .tools :deep(.el-button.is-circle) { padding: 0; }
   .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .filters > :first-child, .range, .filter-actions { grid-column: 1/-1; }
   .range :deep(.el-range-input) { font-size: 12px; }
-  .actions :deep(.el-radio-group) { width: 100%; flex-wrap: nowrap; }
-  .actions :deep(.el-radio-button) { flex: 1; }
-  .actions :deep(.el-radio-button__inner) { width: 100%; padding: 10px 2px; font-size: 13px; }
+  .page-actions :deep(.el-radio-group) { width: 100%; justify-content: space-between; gap: 0 8px; }
+  .page-actions :deep(.el-radio-button__inner) { padding-block: 12px; font-size: 14px; }
   .actions :deep(.el-tag) { height: auto; padding-block: 6px; white-space: normal; line-height: 1.5; }
   .updated { margin-left: 0; }
 }

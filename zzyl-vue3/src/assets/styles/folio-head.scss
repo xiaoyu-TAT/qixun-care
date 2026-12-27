@@ -1,0 +1,114 @@
+@font-face {
+  font-family: "Qixun Headings";
+  src: url('@/assets/fonts/zhi-mang-xing-headings.woff2') format('woff2');
+  font-display: swap;
+}
+
+// 三幅横向摄影上下拼在一张图里，用各幅中心位置取景。
+.folio-head {
+  --frame: 50%;
+  --focus: 52%;
+  --width: clamp(860px, calc(100cqi + 2 * var(--gutter)), 1920px);
+  --offset: 0px;
+  --height: clamp(148px, 14.5cqi, 248px);
+  isolation: isolate;
+  position: relative;
+  overflow: clip;
+  background: var(--sky);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: var(--height);
+  padding: 15px var(--gutter);
+  margin-inline: calc(-1 * var(--gutter));
+
+  &::before, &::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    z-index: -1;
+  }
+  &::before {
+    inset-inline: 0;
+    height: calc(var(--width) * .21875);
+    top: 50%;
+    transform: translateY(calc(-1 * var(--focus)));
+    background: var(--scene, url("@/assets/images/dusk-scenes.webp")) right var(--offset) top var(--frame) / var(--width) auto no-repeat;
+    mask-image: linear-gradient(90deg, transparent max(10%, 100% - 1760px), black max(64%, 100% - 700px));
+  }
+  &::after {
+    inset: 0;
+    background: linear-gradient(transparent 68%, var(--paper) 97%), var(--sky);
+    mask-image: linear-gradient(black, transparent 39%, transparent 72%, black 96%);
+  }
+  h1 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    font: 400 clamp(40px, 4.1cqi, 60px)/1.2 "Qixun Headings", var(--serif);
+    letter-spacing: .05em;
+    overflow-wrap: anywhere;
+    color: #432d26;
+  }
+  .seal {
+    flex: none;
+    writing-mode: vertical-rl;
+    font: 600 11px/1.35 var(--serif);
+    color: #ffefdf;
+    letter-spacing: .1em;
+    background: #a34029;
+    border-radius: 3px 2px 4px;
+    padding: 3px 1px;
+    box-shadow: inset 0 0 0 1px #a34029, inset 0 0 0 2px #ffefd999;
+  }
+  p { margin: 12px 0 0 2px; color: #645041; letter-spacing: .05em; line-height: 1.6; }
+}
+.folio-head[data-scene="pasture"] { --focus: 61%; --frame: .3%; --height: clamp(168px, 17cqi, 294px); }
+.folio-head[data-scene="lake"] { --focus: 60%; --frame: 99.7%; }
+
+.folio-head:is([data-scene="ginkgo"], [data-scene="pine"], [data-scene="bridge"]) {
+  --scene: url("@/assets/images/dusk-garden.webp");
+}
+.folio-head[data-scene="ginkgo"] { --frame: .3%; }
+.folio-head[data-scene="pine"] { --focus: 48%; }
+.folio-head[data-scene="bridge"] { --focus: 61%; --frame: 99.7%; }
+html.dark {
+  .folio-head {
+    &::before { filter: brightness(.72) saturate(.85); }
+    h1, p { color: var(--ink); }
+  }
+}
+@container (max-width: 1060px) {
+  .app-container .page-actions nav button[aria-pressed="true"]::after { bottom: 0; }
+}
+@container (max-width: 760px) {
+  .folio-head {
+    --width: 810px;
+    --offset: -36px;
+    &::before { mask-image: linear-gradient(90deg, transparent 24%, black 72%); }
+    h1 { font-size: 36px; }
+    p { font-size: 13px; }
+  }
+}
+@container (max-width: 550px) {
+  .app-main {
+    .folio-head, .folio-head[data-scene="pasture"] { --height: 118px; }
+    .folio-head {
+      --width: 660px;
+      --offset: -65px;
+      &::before { mask-image: linear-gradient(90deg, transparent 30%, black 71%); }
+      h1 { font-size: 31px; gap: 5px; }
+      .seal { font-size: 9px; }
+      p { font-size: 12px; margin-top: 8px; letter-spacing: 0; }
+    }
+  }
+}
+@container (max-width: 360px) {
+  .app-main .folio-head {
+    --offset: -82px;
+    h1 { font-size: 28px; }
+  }
+  .folio-head[data-scene="pasture"] { --offset: -60px; }
+}

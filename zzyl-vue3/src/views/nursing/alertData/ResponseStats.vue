@@ -90,12 +90,13 @@ onBeforeUnmount(() => { version++ })
 <style scoped>
 .range { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .report { min-height: 140px; }
-.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--qx-canvas); border-radius: 12px; }
-.metrics div { padding: 14px; overflow-wrap: anywhere; }
-.metrics dd { margin: 8px 0; font-size: 19px; font-weight: 600; color: var(--qx-ink); font-variant-numeric: tabular-nums; }
+.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-block: 1px solid var(--rule); }
+.metrics div { padding: 16px 10px 16px 0; overflow-wrap: anywhere; }
+.metrics dt { color: var(--secondary); font-size: 13px; }
+.metrics dd { margin: 6px 0; font: 400 22px/1.3 var(--numerals); color: var(--ink); font-variant-numeric: tabular-nums; }
 .metrics small, .report p { color: var(--qx-muted); font-size: 12px; line-height: 1.6; }
 .volume { display: flex; align-items: center; gap: 6px; }
 .volume span { flex-shrink: 0; }
-.volume i { height: 6px; border-radius: 3px; background: var(--el-color-primary-light-5); }
+.volume i { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--brand) 65%, var(--paper)); }
 @media (max-width: 660px) { .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 </style>

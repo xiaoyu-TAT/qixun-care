@@ -42,13 +42,14 @@
         <ListEmpty :loading="loading" :failed="failed" description="暂无符合条件的护理项目" @retry="getList" />
       </template>
       <el-table-column label="序号" align="center" type="index" :index="rowNumber" width="54" />
-      <el-table-column label="项目图片" align="center" prop="image" width="94" class-name="small-padding">
+      <el-table-column label="项目名称" prop="name" min-width="186" show-overflow-tooltip>
         <template #default="{ row }">
-          <image-preview v-if="row.image" :src="row.image" :alt="row.name" :width="68" :height="60" />
-          <span v-else>—</span>
+          <div class="catalog-name">
+            <image-preview v-if="row.image" :src="row.image" :alt="row.name" :width="68" :height="48" />
+            <span>{{ row.name }}</span>
+          </div>
         </template>
       </el-table-column>
-      <el-table-column label="项目名称" prop="name" min-width="110" show-overflow-tooltip />
       <el-table-column label="排序号" align="center" prop="orderNo" width="78" />
       <el-table-column label="单位" align="center" prop="unit" width="54" show-overflow-tooltip />
       <el-table-column label="价格（元）" align="right" prop="price" width="106">
@@ -62,7 +63,7 @@
           <dict-tag :options="statusOptions" :value="scope.row.status"/>
         </template>
       </el-table-column>
-      <el-table-column label="创建时间" align="center" prop="createTime" width="108">
+      <el-table-column label="创建时间" align="center" prop="createTime" width="116" class-name="record-time">
         <template #default="{ row }">
           <div>{{ parseTime(row.createTime, '{y}-{m}-{d}') }}</div>
           <span>{{ parseTime(row.createTime, '{h}:{i}:{s}') }}</span>
@@ -89,7 +90,7 @@
 
     <!-- 添加或修改护理项目对话框 -->
     <el-dialog :title="title" v-model="open" width="min(540px, 94vw)" top="6vh" append-to-body destroy-on-close :close-on-click-modal="false" :show-close="!saving" :close-on-press-escape="!saving">
-      <el-form ref="editRef" :model="form" :rules="rules" label-width="80px">
+      <el-form class="catalog-form" ref="editRef" :model="form" :rules="rules" label-width="80px">
         <el-form-item label="项目名称" prop="name">
           <el-input v-model.trim="form.name" maxlength="100" placeholder="请输入项目名称" />
         </el-form-item>

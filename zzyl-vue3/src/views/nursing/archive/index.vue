@@ -1,16 +1,15 @@
 <template>
   <main class="app-container qx-workspace archive">
-    <header>
-      <h1>长者档案</h1>
-      <span>敏感信息已隐藏</span>
-    </header>
+    <FolioHead title="长者档案" scene="ginkgo">
+      <p>敏感信息已隐藏</p>
+    </FolioHead>
     <el-empty v-if="!allowed" description="查看档案需要长者档案和入住列表权限，请联系管理员授权。" />
     <div v-else class="layout">
-      <section class="lookup" aria-label="查找长者">
+      <section class="lookup filters" aria-label="查找长者">
         <form @submit.prevent="search(name)">
           <el-input v-model="name" aria-label="登记姓名" placeholder="输入登记姓名" autocomplete="off" clearable
             maxlength="50" @clear="search('')" />
-          <el-button type="primary" native-type="submit">查找</el-button>
+          <el-button type="primary" link icon="Search" native-type="submit">查找</el-button>
         </form>
         <el-select v-if="canHistory" :model-value="scope" class="stay-filter" aria-label="入住状态"
           placeholder="全部入住状态" @change="filter">
@@ -29,14 +28,15 @@
           <el-empty v-else-if="!directoryBusy && !directory.length" description="没有匹配记录，请核对姓名和入住状态。" :image-size="60" />
           <button v-for="stay in directory" :key="stay.checkInId" type="button" class="entry"
             :aria-pressed="selected?.checkInId === stay.checkInId" @click="choose(stay)">
-            <span><b>{{ stay.elderName }}</b><el-tag disable-transitions :type="stay.stayState === 'ACTIVE' ? 'success' : 'info'" size="small">
-              {{ stayStatus(stay.stayState) }}
-            </el-tag></span>
+            <span>
+              <b>{{ stay.elderName }}</b>
+              <span :class="{ current: stay.stayState === 'ACTIVE' }">{{ stayStatus(stay.stayState) }}</span>
+            </span>
             <span>{{ stay.bedNumber }} · 证件尾号 {{ stay.cardTail || '—' }}</span>
             <span>#{{ stay.checkInId }} · {{ stay.startDate.slice(0, 10) }} 起</span>
           </button>
         </div>
-        <el-pagination v-if="directoryTotal > 6" small :current-page="directoryPage" :page-size="6"
+        <el-pagination v-if="directoryTotal > 6" size="small" :current-page="directoryPage" :page-size="6"
           :pager-count="5" :total="directoryTotal" layout="prev, pager, next" @current-change="list" />
       </section>
 
@@ -49,7 +49,7 @@
               <p>{{ stayStatus(selected.stayState) }} · {{ selected.bedNumber }} · {{ selected.nursingLevelName }}
                 · {{ selected.startDate.slice(0, 10) }} 至 {{ selected.endDate.slice(0, 10) }}</p>
             </div>
-            <el-button v-if="canHistory && !anchor" plain type="primary" @click="history">历次入住</el-button>
+            <el-button v-if="canHistory && !anchor" link type="primary" @click="history">历次入住</el-button>
           </div>
           <nav aria-label="档案栏目">
             <button v-for="panel in panels" :key="panel.key" type="button" :aria-pressed="panel.key === active?.key"
@@ -105,6 +105,7 @@
 </template>
 
 <script setup name="Archive">
+import FolioHead from '@/components/FolioHead/index.vue'
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { checkPermi } from '@/utils/permission'
 import * as api from '@/api/nursing/archive'
@@ -174,54 +175,58 @@ onDeactivated(stop)
 </script>
 
 <style scoped>
-.archive { color: var(--qx-ink); font-size: 14px; font-variant-numeric: tabular-nums; }
-header, .resident, .toolbar, .caption, .entry > span:first-child {
+.resident, .toolbar, .caption, .entry > span:first-child {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
 }
-header { margin-bottom: 18px; }
-h1, h2, p, dl, dd { margin: 0; }
-h1, h2 { font-size: 22px; font-weight: 600; }
-p, header span, small, .caption span, dt { color: var(--el-text-color-regular); line-height: 1.6; font-size: 13px; font-weight: 400; }
-.layout { display: grid; grid-template-columns: 292px minmax(0, 1fr); gap: 16px; align-items: start; }
-.lookup, .content {
-  min-width: 0; padding: 18px; border: 1px solid var(--qx-border);
-  background: var(--qx-surface); border-radius: 14px; box-shadow: var(--qx-shadow);
-}
-.content { min-height: 350px; }
+h2, p, dl, dd { margin: 0; }
+h2 { font: 600 24px/1.5 var(--serif); }
+p, small, .caption span, dt { color: var(--secondary); line-height: 1.6; font-size: 13px; font-weight: 400; }
+.layout { display: grid; grid-template-columns: minmax(250px, 25%) minmax(0, 1fr); gap: clamp(22px, 3cqi, 48px); align-items: start; padding-top: 18px; }
+.lookup { min-width: 0; padding-right: 22px; border-right: 1px solid var(--rule); }
+.content { min-width: 0; min-height: 350px; }
 form { display: flex; gap: 8px; }
 .stay-filter { width: 100%; margin-top: 10px; }
-.caption { margin: 18px 0 12px; min-height: 24px; }
-.directory { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-height: 90px; margin-bottom: 12px; }
-button.entry { color: var(--el-text-color-regular); text-align: left; border: 1px solid var(--el-border-color-light);
-  background: var(--qx-surface); padding: 12px; border-radius: 12px; line-height: 1.55; cursor: pointer; overflow-wrap: anywhere; }
-.entry:hover, .entry[aria-pressed="true"] { border-color: var(--qx-accent); }
-.entry[aria-pressed="true"] { background: var(--qx-tint); }
+.caption { margin: 20px 0 10px; min-height: 24px; }
+.directory { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 90px; margin-bottom: 12px; border-top: 1px solid var(--rule); }
+.entry {
+  color: var(--secondary);
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  background: transparent;
+  padding: 12px;
+  line-height: 1.65;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.entry:hover { background: var(--soft); }
+.entry[aria-pressed="true"] { background: var(--qx-tint); box-shadow: inset 2px 0 var(--brand); }
 .entry > span { display: block; font-size: 13px; }
-.entry b { font-size: 15px; color: var(--el-text-color-primary); }
-.entry > span:first-child { margin-bottom: 5px; }
-.resident { border-radius: 12px; padding: 16px; background: var(--qx-tint); overflow-wrap: anywhere; }
+.entry b { font-size: 15px; color: var(--ink); }
+.entry .current { color: var(--brand); }
+.entry > span:first-child { margin-bottom: 4px; }
+.resident { padding-block: 6px; overflow-wrap: anywhere; }
 .resident p { margin-top: 6px; }
-nav { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 16px 0 10px; border-bottom: 1px solid var(--el-border-color-light); }
-nav button { font-size: 14px; padding: 10px 0; cursor: pointer; color: var(--el-text-color-regular); background: none;
-  border: 0; border-bottom: 3px solid transparent; }
-nav button[aria-pressed="true"] { color: var(--qx-accent); font-weight: 600; border-color: currentColor; }
+nav { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 14px 0 10px; border-bottom: 1px solid var(--rule); }
+nav button { font-size: 14px; padding: 12px 0; cursor: pointer; color: var(--ink); background: none; border: 0; border-bottom: 2px solid transparent; }
+nav button[aria-pressed="true"] { color: var(--brand); font-weight: 600; border-color: currentColor; }
+nav button:not(:disabled):hover { color: var(--brand); }
 nav button:disabled { cursor: not-allowed; color: var(--el-text-color-disabled); }
 .panel { min-height: 180px; }
 .toolbar { margin: 18px 0 12px; }
-.hint { margin-bottom: 12px; padding: 8px 12px; border-radius: 6px; background: var(--el-fill-color-light); }
+.hint { margin-bottom: 12px; padding: 4px 12px; border-left: 2px solid var(--rule); }
 dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
-dl div { padding: 14px 0; border-bottom: 1px solid var(--el-border-color-light); }
+dl div { padding: 14px 0; border-bottom: 1px solid var(--rule); }
 dd { margin-top: 5px; font-weight: 500; line-height: 1.6; overflow-wrap: anywhere; }
-@media (max-width: 960px) {
+@container (max-width: 790px) {
   .layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .lookup, .content { padding: 12px; }
+  .lookup { border-right: 0; padding-right: 0; }
   .directory { display: flex; overflow-x: auto; padding-bottom: 4px; }
-  .entry { flex: 0 0 208px; }
+  .entry { flex: 0 0 208px; border-right: 1px solid var(--rule); }
   .directory :deep(.el-empty) { margin: auto; padding: 8px; }
 }
-@media (max-width: 600px) {
-  .resident { padding: 12px; }
-  h1, h2 { font-size: 19px; }
+@container (max-width: 540px) {
+  h2 { font-size: 20px; }
   nav { gap: 0 14px; }
   dl { column-gap: 12px; }
   .toolbar :deep(.el-radio-button__inner) { padding: 8px 10px; }

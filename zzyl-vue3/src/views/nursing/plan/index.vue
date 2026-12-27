@@ -237,7 +237,7 @@ function addProjectRow() {
 </script>
 
 <style scoped>
-.plan-form { max-height: 68vh; overflow-y: auto; padding: 0 8px; }
+.plan-form { padding: 0 8px; }
 .plan-fields, .schedule-item {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 140px 174px;
@@ -252,20 +252,20 @@ function addProjectRow() {
   padding: 14px 0;
   border-top: 1px solid var(--qx-border);
   color: var(--qx-ink);
-  font-size: 16px;
+  font: 700 18px/1.5 var(--serif);
 }
 .schedule-empty {
   margin: 0;
   padding: 28px 10px;
   border: 1px dashed var(--el-border-color);
-  border-radius: 12px;
+  border-radius: 5px;
   text-align: center;
   color: var(--qx-muted);
 }
 .schedule-item {
   grid-template-columns: minmax(160px, 1.3fr) minmax(150px, 1fr) 116px 118px auto;
   border: 1px solid var(--qx-border);
-  border-radius: 14px;
+  border-radius: 6px;
   padding: 16px;
   align-items: start;
 }

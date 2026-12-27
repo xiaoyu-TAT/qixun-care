@@ -88,7 +88,6 @@ defineExpose({
 </script>
 
 <style scoped>
-.detail { max-height: 69vh; overflow-y: auto; padding-right: 12px; }
 .visibility {
   display: flex;
   flex-wrap: wrap;
@@ -100,10 +99,10 @@ defineExpose({
   background: var(--el-fill-color-light);
   color: var(--el-text-color-regular);
   font-size: 13px;
-  border-radius: 12px;
+  border-radius: 5px;
 }
-.detail :deep(section) { margin-bottom: 24px; }
-.detail :deep(h3) { padding-bottom: 10px; margin: 0 0 16px; border-bottom: 1px solid var(--qx-border); color: var(--qx-ink); font-size: 16px; }
+.detail :deep(section) { margin-bottom: 28px; }
+.detail :deep(h3) { padding-bottom: 10px; margin: 0 0 16px; border-bottom: 1px solid var(--qx-border); color: var(--qx-ink); font: 700 18px/1.4 var(--serif); }
 .detail :deep(dl) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 18px; margin: 0; }
 .detail :deep(dt) { color: var(--qx-muted); font-size: 13px; }
 .detail :deep(dd) { margin: 5px 0 0; color: var(--qx-ink); line-height: 1.55; overflow-wrap: anywhere; }

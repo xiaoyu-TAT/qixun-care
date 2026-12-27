@@ -1,99 +1,57 @@
 <template>
   <div class="form-builder" :data-pane="pane">
-    <nav class="pane-tabs" aria-label="表单构建">
-      <button v-for="tab in panes" :key="tab.key" type="button" :aria-pressed="pane === tab.key"
-        @click="pane = tab.key">{{ tab.label }}</button>
-    </nav>
-    <div class="left-board">
-      <div class="logo-wrapper">
-        <h1 class="logo">
-          <img :src="logo" alt=""> 栖巡表单构建
-        </h1>
-      </div>
-      <el-scrollbar class="left-scrollbar">
-        <div class="components-list">
-          <div class="components-title">
-            <svg-icon icon-class="component" />输入型组件
-          </div>
-          <draggable class="components-draggable" :list="inputComponents"
-            :group="{ name: 'componentsGroup', pull: 'clone', put: false }" :clone="cloneComponent"
-            draggable=".components-item" :sort="false" @end="onEnd" item-key="label">
-            <template #item="{ element, index }">
-              <div :key="index" class="components-item" @click="addComponent(element)">
-                <div class="components-body">
-                  <svg-icon :icon-class="element.tagIcon" />
-                  {{ element.label }}
-                </div>
-              </div>
-            </template>
-          </draggable>
-          <div class="components-title">
-            <svg-icon icon-class="component" />选择型组件
-          </div>
-          <draggable class="components-draggable" :list="selectComponents"
-            :group="{ name: 'componentsGroup', pull: 'clone', put: false }" :clone="cloneComponent"
-            draggable=".components-item" :sort="false" @end="onEnd" item-key="label">
-            <template #item="{ element, index }">
-              <div :key="index" class="components-item" @click="addComponent(element)">
-                <div class="components-body">
-                  <svg-icon :icon-class="element.tagIcon" />
-                  {{ element.label }}
-                </div>
-              </div>
-            </template>
-          </draggable>
-          <div class="components-title">
-            <svg-icon icon-class="component" /> 布局型组件
-          </div>
-          <draggable class="components-draggable" :list="layoutComponents"
-            :group="{ name: 'componentsGroup', pull: 'clone', put: false }" :clone="cloneComponent"
-            draggable=".components-item" :sort="false" @end="onEnd" item-key="label">
-            <template #item="{ element, index }">
-              <div :key="index" class="components-item" @click="addComponent(element)">
-                <div class="components-body">
-                  <svg-icon :icon-class="element.tagIcon" />
-                  {{ element.label }}
-                </div>
-              </div>
-            </template>
-          </draggable>
-        </div>
-      </el-scrollbar>
-    </div>
-    <div class="center-board">
+    <header class="builder-header">
+      <h1><img :src="logo" alt="" />栖巡表单构建</h1>
+      <nav class="pane-tabs" aria-label="表单构建">
+        <button v-for="tab in panes" :key="tab.key" type="button" :aria-pressed="pane === tab.key"
+          @click="pane = tab.key">{{ tab.label }}</button>
+      </nav>
       <div class="action-bar">
         <el-button icon="Tickets" type="primary" text @click="loadAdmission">入住模板</el-button>
-        <el-button icon="Download" type="primary" text @click="download">
-          导出 Vue 文件
-        </el-button>
-        <el-button class="copy-btn-main" icon="DocumentCopy" type="primary" text @click="copy">
-          复制代码
-        </el-button>
-        <el-button class="delete-btn" icon="Delete" text @click="empty" type="danger">
-          清空
-        </el-button>
+        <el-button icon="Download" type="primary" text @click="download">导出 Vue 文件</el-button>
+        <el-button class="copy-btn-main" icon="DocumentCopy" type="primary" text @click="copy">复制代码</el-button>
+        <el-button icon="Delete" text @click="empty" type="danger">清空</el-button>
       </div>
-      <el-scrollbar class="center-scrollbar">
-        <el-row class="center-board-row" :gutter="formConf.gutter">
-          <el-form :size="formConf.size" :label-position="formConf.labelPosition" :disabled="formConf.disabled"
-            :label-width="formConf.labelWidth + 'px'">
-            <draggable class="drawing-board" :list="drawingList" :animation="340" group="componentsGroup"
-              item-key="formId">
-              <template #item="{ element, index }">
-                <draggable-item :key="element.renderKey" :drawing-list="drawingList" :element="element" :index="index"
-                  :active-id="activeId" :form-conf="formConf" @activeItem="activeFormItem" @copyItem="drawingItemCopy"
-                  @deleteItem="drawingItemDelete" />
-              </template>
-            </draggable>
-            <div v-show="!drawingList.length" class="empty-info">
-              请选择要添加到表单的组件
-            </div>
-          </el-form>
-        </el-row>
+    </header>
+    <div class="editor">
+      <el-scrollbar class="left-board">
+        <section v-for="group in componentGroups" :key="group.title" class="component-group">
+          <h2>{{ group.title }}</h2>
+          <draggable class="components-draggable" :list="group.items"
+            :group="{ name: 'componentsGroup', pull: 'clone', put: false }" :clone="cloneComponent"
+            draggable=".components-item" :sort="false" @end="onEnd" item-key="label">
+            <template #item="{ element }">
+              <button type="button" class="components-item" @click="addComponent(element)">
+                <svg-icon :icon-class="element.tagIcon" />
+                {{ element.label }}
+              </button>
+            </template>
+          </draggable>
+        </section>
       </el-scrollbar>
+      <div class="center-board">
+        <el-scrollbar class="center-scrollbar">
+          <el-row class="center-board-row" :gutter="formConf.gutter">
+            <el-form :size="formConf.size" :label-position="formConf.labelPosition" :disabled="formConf.disabled"
+              :label-width="formConf.labelWidth + 'px'">
+              <draggable class="drawing-board" :list="drawingList" :animation="340" group="componentsGroup"
+                item-key="formId">
+                <template #item="{ element, index }">
+                  <draggable-item :key="element.renderKey" :drawing-list="drawingList" :element="element" :index="index"
+                    :active-id="activeId" :form-conf="formConf" @activeItem="activeFormItem" @copyItem="drawingItemCopy"
+                    @deleteItem="drawingItemDelete" />
+                </template>
+              </draggable>
+              <div v-show="!drawingList.length" class="empty-info">
+                从组件栏选择要添加的字段
+              </div>
+            </el-form>
+          </el-row>
+        </el-scrollbar>
+      </div>
+      <right-panel :active-data="activeData" :form-conf="formConf" :show-field="!!drawingList.length"
+        @tag-change="tagChange" />
     </div>
-    <right-panel :active-data="activeData" :form-conf="formConf" :show-field="!!drawingList.length"
-      @tag-change="tagChange" />
 
     <code-type-dialog v-model="dialogVisible" title="选择生成类型" :showFileName="showFileName" @confirm="generate" />
     <input id="copyNode" type="hidden">
@@ -104,7 +62,7 @@
 import draggable from "vuedraggable/dist/vuedraggable.common"
 import ClipboardJS from 'clipboard'
 import beautifier from 'js-beautify'
-import logo from '@/assets/logo/qixun.svg'
+import logo from '@/assets/logo/horizon.svg'
 import { inputComponents, selectComponents, layoutComponents, formConf as formConfData } from '@/utils/generator/config'
 import { beautifierConf } from '@/utils/index'
 import drawingDefalut from '@/utils/generator/drawingDefalut'
@@ -119,6 +77,11 @@ import RightPanel from './RightPanel'
 import CodeTypeDialog from './CodeTypeDialog'
 import { onMounted, watch } from 'vue'
 
+const componentGroups = [
+  { title: '输入型组件', items: inputComponents },
+  { title: '选择型组件', items: selectComponents },
+  { title: '布局型组件', items: layoutComponents }
+]
 const panes = [
   { key: 'components', label: '组件' },
   { key: 'canvas', label: '画布' },
@@ -330,396 +293,223 @@ onMounted(() => {
 })
 </script>
 
-<style lang='scss'>
-$lighterBlue: var(--qx-accent);
-
+<style lang="scss" scoped>
 .form-builder {
   container: builder / inline-size;
-  .pane-tabs { display: none; }
-  position: relative;
-  width: 100%;
-  background-color: var(--el-bg-color-overlay);
+  display: flex;
+  flex-direction: column;
   height: calc(100vh - var(--qx-header-height));
-  overflow: hidden;
-
-  .left-board {
-    width: 260px;
-    position: absolute;
-    left: 0;
-    top: 0;
-    height: calc(100vh - var(--qx-header-height));
-
-    .logo-wrapper {
-      position: relative;
-      height: 42px;
-      border-bottom: 1px solid var(--el-border-color-extra-light);
-      box-sizing: border-box;
-
-      .logo {
-        margin: 0;
-        position: absolute;
-        left: 12px;
-        top: 6px;
-        line-height: 30px;
-        color: var(--qx-accent);
-        font-weight: 600;
-        font-size: 17px;
-        white-space: nowrap;
-
-        >img {
-          width: 30px;
-          height: 30px;
-          vertical-align: top;
-        }
-
-        .github {
-          display: inline-block;
-          vertical-align: sub;
-          margin-left: 15px;
-
-          >img {
-            height: 22px;
-          }
-        }
-      }
+  height: calc(100dvh - var(--qx-header-height));
+  min-height: 460px;
+  color: var(--ink);
+  background: var(--paper);
+}
+.builder-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--rule);
+  h1 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    font: 700 22px/1.4 var(--serif);
+    letter-spacing: .06em;
+  }
+  img { width: 31px; height: 31px; }
+}
+.pane-tabs { display: none; }
+.action-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-left: auto;
+  gap: 4px;
+  .el-button { margin: 0; padding-inline: 12px; }
+}
+.editor {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: clamp(252px, 22cqi, 300px) minmax(0, 1fr) clamp(310px, 26cqi, 360px);
+  grid-template-rows: minmax(0, 1fr);
+  > * { min-width: 0; }
+}
+.left-board { padding-inline: 16px; }
+.component-group {
+  margin-block: 20px 28px;
+  h2 {
+    margin: 0 0 12px;
+    color: var(--ink);
+    font: 700 17px/1.5 var(--serif);
+    letter-spacing: .05em;
+  }
+}
+.components-draggable {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(106px, 1fr));
+  gap: 8px;
+}
+.components-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  min-height: 42px;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--paper);
+  cursor: grab;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  .svg-icon { color: var(--brand); font-size: 16px; }
+  &:hover, &:focus-visible {
+    color: var(--brand);
+    background: var(--qx-tint);
+    border-color: var(--brand);
+  }
+}
+.center-board {
+  background: var(--soft);
+  border-inline: 1px solid var(--rule);
+  .center-scrollbar :deep(> .el-scrollbar__wrap > .el-scrollbar__view) {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+    padding: 24px clamp(24px, 2.7cqi, 52px);
+  }
+}
+.center-board-row {
+  position: relative;
+  flex: 1;
+  align-content: stretch;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  padding: 24px 14px;
+  border-radius: 5px;
+  > .el-form { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+}
+.drawing-board {
+  flex: 1;
+  position: relative;
+  min-height: 180px;
+  :deep(.sortable-ghost) {
+    display: block;
+    width: 100%;
+    background: var(--qx-tint) !important;
+    color: var(--brand) !important;
+    box-shadow: inset 0 2px var(--brand);
+  }
+  :deep(.drawing-item), :deep(.drawing-row-item) {
+    position: relative;
+    cursor: move;
+    > .el-form-item {
+      margin-bottom: 15px;
+      padding: 14px 10px;
+      border-radius: 5px;
     }
-
-    .left-scrollbar {
-      height: calc(100% - 42px);
-      .el-scrollbar__wrap {
-        box-sizing: border-box;
-        overflow-x: hidden !important;
-        margin-bottom: 0 !important;
-
-        .components-list {
-          padding: 8px;
-          box-sizing: border-box;
-          height: 100%;
-
-          .components-title {
-            font-size: 14px;
-            // color: #222;
-            margin: 6px 2px;
-
-            .svg-icon {
-              // color: #666;
-              font-size: 18px;
-              margin-right: 5px;
-            }
-          }
-
-          .components-draggable {
-            padding-bottom: 20px;
-
-            .components-item {
-              display: inline-block;
-              width: 48%;
-              margin: 1%;
-              transition: transform 0ms !important;
-
-              .components-body {
-                padding: 8px 10px;
-                background: var(--el-border-color-extra-light);
-                font-size: 12px;
-                cursor: move;
-                border: 1px dashed var(--el-border-color-extra-light);
-                border-radius: 3px;
-
-                .svg-icon {
-                  // color: #777;
-                  font-size: 15px;
-                  margin-right: 5px;
-                }
-
-                &:hover {
-                  border: 1px dashed var(--qx-accent);
-                  color: var(--qx-accent);
-
-                  .svg-icon {
-                    color: var(--qx-accent);
-                  }
-                }
-              }
-            }
-          }
-
-
-        }
-      }
+    &:hover > .el-form-item { background: var(--soft); }
+    &.active-from-item > .el-form-item {
+      background: var(--qx-tint);
+      box-shadow: inset 2px 0 var(--brand);
+    }
+    &.unfocus-bordered:not(.active-from-item) > div:first-child { border: 1px dashed var(--line); }
+    > .drawing-item-copy, > .drawing-item-delete {
+      display: none;
+      position: absolute;
+      top: -12px;
+      width: 26px;
+      height: 26px;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      font-size: 14px;
+      border: 1px solid currentColor;
+      background: var(--paper);
+      cursor: pointer;
+      z-index: 1;
+      &:hover { background: var(--soft); }
+    }
+    > .drawing-item-copy { right: 54px; color: var(--brand); }
+    > .drawing-item-delete { right: 20px; color: var(--negative); }
+    &:hover, &.active-from-item, &:focus-within {
+      > .drawing-item-copy, > .drawing-item-delete { display: inline-flex; }
     }
   }
-
-  .center-board {
-    height: calc(100vh - var(--qx-header-height));
-    width: auto;
-    margin: 0 350px 0 260px;
-    box-sizing: border-box;
-
-    .action-bar {
-      position: relative;
-      height: 42px;
-      padding: 0 15px;
-      box-sizing: border-box;
-      border: 1px solid var(--el-border-color-extra-light);
-      border-top: none;
-      border-left: none;
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-
-      u .delete-btn {
-        color: #F56C6C;
-      }
-    }
-
-    .center-scrollbar {
-      height: calc(100vh - var(--qx-header-height) - 42px);
-      overflow: hidden;
-      border-left: 1px solid var(--el-border-color-extra-light);
-      border-right: 1px solid var(--el-border-color-extra-light);
-      box-sizing: border-box;
-
-      .el-scrollbar__view {
-        overflow-x: hidden;
-      }
-
-      .center-board-row {
-        padding: 12px 12px 15px 12px;
-        box-sizing: border-box;
-
-        &>.el-form {
-          // 69 = 12+15+42
-          height: calc(100vh - var(--qx-header-height) - 69px);
-          flex: 1;
-
-          .drawing-board {
-            height: 100%;
-            position: relative;
-
-            .components-body {
-              padding: 0;
-              margin: 0;
-              font-size: 0;
-            }
-
-            .sortable-ghost {
-              position: relative;
-              display: block;
-              overflow: hidden;
-
-              &::before {
-                content: " ";
-                position: absolute;
-                left: 0;
-                right: 0;
-                top: 0;
-                height: 3px;
-                background: rgb(89, 89, 223);
-                z-index: 2;
-              }
-            }
-
-            .components-item.sortable-ghost {
-              width: 100%;
-              height: 60px;
-              background: var(--el-border-color-extra-light);
-            }
-
-            .active-from-item {
-              &>.el-form-item {
-                background: var(--el-border-color-extra-light);
-                border-radius: 6px;
-              }
-
-              &>.drawing-item-copy,
-              &>.drawing-item-delete {
-                display: initial;
-              }
-
-              &>.component-name {
-                color: $lighterBlue;
-              }
-
-              .el-input__wrapper {
-                box-shadow: 0 0 0 1px var(--el-input-hover-border-color) inset;
-              }
-            }
-
-            .el-form-item {
-              margin-bottom: 15px;
-            }
-          }
-
-          .drawing-item {
-            position: relative;
-            cursor: move;
-
-            &.unfocus-bordered:not(.activeFromItem)>div:first-child {
-              border: 1px dashed #ccc;
-            }
-
-            .el-form-item {
-              padding: 12px 10px;
-            }
-          }
-
-          .drawing-row-item {
-            position: relative;
-            cursor: move;
-            box-sizing: border-box;
-            border: 1px dashed #ccc;
-            border-radius: 3px;
-            padding: 0 2px;
-            margin-bottom: 15px;
-
-            .drawing-row-item {
-              margin-bottom: 2px;
-            }
-
-            .el-col {
-              margin-top: 22px;
-            }
-
-            .el-form-item {
-              margin-bottom: 0;
-            }
-
-            .drag-wrapper {
-              min-height: 80px;
-              flex: 1;
-              display: flex;
-              flex-wrap: wrap;
-            }
-
-            &.active-from-item {
-              border: 1px dashed $lighterBlue;
-            }
-
-            .component-name {
-              position: absolute;
-              top: 0;
-              left: 0;
-              font-size: 12px;
-              color: #bbb;
-              display: inline-block;
-              padding: 0 6px;
-            }
-          }
-
-          .drawing-item,
-          .drawing-row-item {
-            &:hover {
-              &>.el-form-item {
-                background: var(--el-border-color-extra-light);
-                border-radius: 6px;
-              }
-
-              &>.drawing-item-copy,
-              &>.drawing-item-delete {
-                display: initial;
-              }
-            }
-
-            &>.drawing-item-copy,
-            &>.drawing-item-delete {
-              display: none;
-              position: absolute;
-              top: -10px;
-              width: 22px;
-              height: 22px;
-              line-height: 22px;
-              text-align: center;
-              border-radius: 50%;
-              font-size: 12px;
-              border: 1px solid;
-              cursor: pointer;
-              z-index: 1;
-            }
-
-            &>.drawing-item-copy {
-              right: 56px;
-              border-color: $lighterBlue;
-              color: $lighterBlue;
-              background: #fff;
-
-              &:hover {
-                background: $lighterBlue;
-                color: #fff;
-              }
-            }
-
-            &>.drawing-item-delete {
-              right: 24px;
-              border-color: #F56C6C;
-              color: #F56C6C;
-              background: #fff;
-
-              &:hover {
-                background: #F56C6C;
-                color: #fff;
-              }
-            }
-          }
-
-          .empty-info {
-            position: absolute;
-            top: 46%;
-            left: 0;
-            right: 0;
-            text-align: center;
-            font-size: 18px;
-            color: #ccb1ea;
-            letter-spacing: 4px;
-          }
-
-        }
-      }
+  :deep(.drawing-row-item) {
+    border: 1px dashed var(--line);
+    border-radius: 5px;
+    padding: 0 2px;
+    margin-bottom: 15px;
+    &.active-from-item { border-color: var(--brand); }
+    .drawing-row-item { margin-bottom: 2px; }
+    .el-col { margin-top: 26px; }
+    .el-form-item { margin-bottom: 0; }
+    .drag-wrapper { min-height: 80px; flex: 1; display: flex; flex-wrap: wrap; }
+    .component-name {
+      position: absolute;
+      inset: 3px auto auto 6px;
+      color: var(--secondary);
+      font-size: 12px;
     }
   }
 }
+.empty-info {
+  position: absolute;
+  inset: 44% 10px auto;
+  color: var(--secondary);
+  text-align: center;
+  font: 500 18px/1.6 var(--serif);
+  letter-spacing: .05em;
+  pointer-events: none;
+}
 
-// 三栏放不下时只切换面板的可见性，保留画布、选中项和未填完的属性。
-@container builder (max-width: 1120px) {
-  .form-builder {
-    .pane-tabs {
-      display: flex;
-      height: 44px;
-      justify-content: center;
-      gap: 10px;
-      background: var(--qx-soft);
-      padding: 6px;
-      button {
-        padding: 0 20px;
-        border: none;
-        border-radius: 8px;
-        background: transparent;
-        color: var(--qx-muted);
-        cursor: pointer;
-      }
-      [aria-pressed="true"] { background: var(--qx-surface); color: var(--qx-accent); font-weight: 600; }
+// 窄屏保留三个面板的挂载状态，切换时保留画布和未填写完的属性。
+@container builder (max-width: 1060px) {
+  .editor { grid-template-columns: minmax(0, 1fr); }
+  .form-builder:not([data-pane="components"]) .left-board,
+  .form-builder:not([data-pane="canvas"]) .center-board,
+  .form-builder:not([data-pane="properties"]) .right-board { display: none; }
+  .pane-tabs {
+    display: flex;
+    gap: 6px;
+    button {
+      padding: 8px 12px;
+      font-size: 14px;
+      border: 0;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--secondary);
+      cursor: pointer;
     }
-    > .left-board, > .center-board, > .right-board {
-      width: 100%;
-      position: relative;
-      margin: 0;
-      height: calc(100% - 44px);
-    }
-    &:not([data-pane="components"]) .left-board,
-    &:not([data-pane="canvas"]) .center-board,
-    &:not([data-pane="properties"]) .right-board { display: none; }
-    .center-board {
-      display: flex;
-      flex-direction: column;
-      .action-bar {
-        height: auto;
-        justify-content: flex-start;
-        flex-wrap: wrap;
-        padding: 6px;
-        .el-button { margin: 0; padding: 6px 8px; }
-      }
-      .center-scrollbar { flex: 1; min-height: 0; }
-    }
-    .right-board .field-box { height: calc(100vh - var(--qx-header-height) - 88px); }
+    [aria-pressed="true"] { background: var(--qx-tint); color: var(--brand); font-weight: 600; }
   }
+}
+@container builder (max-width: 850px) {
+  .builder-header { padding: 12px 16px; justify-content: space-between; }
+  .action-bar { width: 100%; margin-left: 0; }
+  .action-bar .el-button { padding-inline: 6px; }
+}
+@container builder (max-width: 510px) {
+  .builder-header { padding-inline: 12px; gap: 8px; }
+  .builder-header h1 { font-size: 17px; gap: 5px; }
+  .builder-header img { width: 24px; height: 24px; }
+  .pane-tabs button { padding: 8px; }
+  .action-bar {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    gap: 2px;
+    .el-button { padding-inline: 2px; font-size: 13px; }
+    :deep(.el-icon) { display: none; }
+    :deep(.el-icon + span) { margin-left: 0; }
+  }
+  .center-board .center-scrollbar :deep(> .el-scrollbar__wrap > .el-scrollbar__view) { padding: 12px 9px; }
+  .center-board-row { padding-inline: 5px; }
+}
+@container builder (max-width: 340px) {
+  .action-bar { grid-template-columns: repeat(2, auto); }
 }
 </style>

@@ -1,87 +1,76 @@
 <template>
-  <section class="overview" aria-label="机构概览">
-    <header class="bar heading">
-      <div class="bar">
-        <h1>机构概览</h1>
-        <span class="date"><el-icon><Calendar /></el-icon>{{ today }}</span>
+  <FolioHead title="机构概览" scene="pasture">
+    <p>{{ today }}</p>
+  </FolioHead>
+  <slot />
+  <section class="overview" aria-label="机构统计">
+    <div v-loading="loading" class="stats">
+      <el-alert v-if="failed" type="warning" title="统计数据加载失败，请刷新重试。" :closable="false" />
+      <div v-else-if="data" class="metrics">
+        <dl v-for="item in metrics" :key="item.label" class="metric" :class="{ figure: item.featured }">
+          <dt>{{ item.label }}</dt>
+          <dd><strong>{{ item.value }}</strong>{{ item.unit }}</dd>
+        </dl>
       </div>
-      <div class="bar">
-        <span v-if="updated" class="updated">{{ updated }} 更新</span>
-        <el-button icon="Refresh" :loading="loading" @click="refresh">刷新</el-button>
-      </div>
-    </header>
-    <el-alert v-if="failed" type="warning" title="统计数据加载失败，请刷新重试。" :closable="false" />
-    <div v-else v-loading="loading" class="panel metrics" aria-label="机构统计">
-      <template v-if="data">
-        <div v-for="item in metrics" :key="item.label" class="metric">
-          <div>{{ item.label }}</div>
-          <strong>{{ item.value }}</strong>{{ item.unit }}
-        </div>
-      </template>
     </div>
-
-    <slot />
-
-    <template v-if="data">
-      <div v-if="data.admissions || data.floors" class="chart-row">
-        <article v-if="data.admissions" class="panel">
-          <div class="bar">
-            <h2>入住办理趋势</h2>
-            <el-radio-group v-model="days" aria-label="入住统计周期" size="small">
-              <el-radio-button :value="7">近 7 天</el-radio-button>
-              <el-radio-button :value="30">近 30 天</el-radio-button>
-            </el-radio-group>
-          </div>
-          <p>按办理时间统计，共 <b>{{ sum(series, 'total') }}</b> 笔</p>
-          <OverviewChart :option="trend" :description="'近' + days + '天共办理' + sum(series, 'total') + '笔入住'" />
-        </article>
-        <article v-if="data.floors" class="panel">
-          <div class="bar">
-            <h2>床位分布</h2>
-            <router-link to="/liveIn/floor">查看床位 <el-icon><ArrowRight /></el-icon></router-link>
-          </div>
-          <p>共 <b>{{ capacity.rooms }}</b> 间房，<b>{{ capacity.beds }}</b> 张床</p>
-          <div class="ring">
-            <div class="donut">
-              <OverviewChart :option="occupancy" :description="'床位入住率' + rate(capacity)" />
-              <div class="percent"><b>{{ rate(capacity) }}</b><span>入住率</span></div>
-            </div>
-            <ul>
-              <li v-for="(item, i) in slices" :key="item.name">
-                <span class="dot" :style="{ background: colors[i] }" />{{ item.name }} <b>{{ item.value }}</b>
-              </li>
-            </ul>
-          </div>
-        </article>
-      </div>
-
-      <div v-if="data.floors || data.levels" class="chart-row">
-        <article v-if="data.floors" class="panel">
-          <h2>楼层使用情况</h2>
-          <el-table :data="data.floors" empty-text="暂无楼层" max-height="280">
-            <el-table-column label="楼层" prop="label" min-width="86" show-overflow-tooltip />
-            <el-table-column label="床位" prop="beds" min-width="65" align="right" />
-            <el-table-column label="可入住" prop="available" min-width="76" align="right" />
-            <el-table-column label="已入住" prop="occupied" min-width="76" align="right" />
-            <el-table-column label="入住率" min-width="100" align="right">
-              <template #default="{ row }">{{ rate(row) }}</template>
-            </el-table-column>
-          </el-table>
-        </article>
-        <article v-if="data.levels" class="panel">
-          <h2>在住长者护理等级</h2>
-          <el-empty v-if="!data.levels.length" description="暂无在住记录" :image-size="60" />
-          <div v-for="row in data.levels" :key="row.label" class="level">
-            <div class="bar"><span>{{ row.label }}</span><span>{{ row.total }} 人</span></div>
-            <el-progress :show-text="false" :percentage="100 * row.total / active" :stroke-width="7" />
-          </div>
-        </article>
-      </div>
-    </template>
+    <div class="update">
+      <el-button text icon="Refresh" :loading="loading" @click="refresh">刷新</el-button>
+      <span v-if="updated">{{ updated }} 更新</span>
+    </div>
   </section>
+  <div v-if="data?.admissions || data?.floors || data?.levels" class="spread">
+    <article v-if="data?.admissions" class="trend">
+      <div class="bar">
+        <h2>入住办理趋势</h2>
+        <el-radio-group v-model="days" aria-label="入住统计周期" size="small">
+          <el-radio-button :value="7">近 7 天</el-radio-button>
+          <el-radio-button :value="30">近 30 天</el-radio-button>
+        </el-radio-group>
+      </div>
+      <p class="volume">共办理 <b>{{ sum(series, 'total') }}</b> 笔入住</p>
+      <OverviewChart :option="trend" :description="'近' + days + '天共办理' + sum(series, 'total') + '笔入住'" />
+    </article>
+    <article v-if="data?.floors" class="capacity">
+      <div class="bar"><h2>床位分布</h2><span>{{ capacity.rooms }} 间房 · {{ capacity.beds }} 张床</span></div>
+      <div class="rate"><strong>{{ rate(capacity) }}</strong>入住率</div>
+      <div class="occupancy" aria-hidden="true">
+        <span v-for="item in slices" :key="item.name" :style="{ flexGrow: item.value }"></span>
+      </div>
+      <ul>
+        <li v-for="item in slices" :key="item.name">
+          <i />{{ item.name }}<b>{{ item.value }} 张</b>
+        </li>
+      </ul>
+    </article>
+    <article v-if="data?.floors" class="floors">
+      <div class="bar">
+        <h2>楼层使用情况</h2>
+        <router-link to="/liveIn/floor">查看床位 <el-icon><TopRight /></el-icon></router-link>
+      </div>
+      <el-table :data="data.floors" empty-text="暂无楼层" max-height="280">
+        <el-table-column label="楼层" prop="label" min-width="50" show-overflow-tooltip />
+        <el-table-column label="床位" prop="beds" min-width="46" align="right" />
+        <el-table-column label="可入住" prop="available" min-width="54" align="right" />
+        <el-table-column label="已入住" prop="occupied" min-width="54" align="right" />
+        <el-table-column label="入住率" min-width="54" align="right">
+          <template #default="{ row }">{{ rate(row) }}</template>
+        </el-table-column>
+      </el-table>
+    </article>
+    <article v-if="data?.levels" class="levels">
+      <h2>在住长者护理等级</h2>
+      <el-empty v-if="!data.levels.length" description="暂无在住记录" :image-size="60" />
+      <div v-for="row in data.levels" :key="row.label" class="level">
+        <span>{{ row.label }}</span>
+        <el-progress :show-text="false" :percentage="100 * row.total / active" :stroke-width="6" />
+        <b>{{ row.total }} 人</b>
+      </div>
+    </article>
+  </div>
 </template>
 
 <script setup>
+import FolioHead from '@/components/FolioHead/index.vue'
 import { computed, onActivated, ref } from 'vue'
 import { getDashboard } from '@/api/nursing/dashboard'
 import useSettingsStore from '@/store/modules/settings'
@@ -93,12 +82,10 @@ const loading = ref(false)
 const failed = ref(false)
 const updated = ref('')
 const settings = useSettingsStore()
-const colors = computed(() => settings.isDark ? ['#5fcbb9', '#355d59', '#e7ae67'] : ['#08756b', '#a0dcc9', '#edb16c'])
-const labelColor = computed(() => settings.isDark ? '#a4bdb9' : '#647d79')
 const today = computed(() => {
   const day = data.value?.today
   const date = day ? new Date(day + 'T00:00:00') : new Date()
-  return date.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })
+  return date.toLocaleDateString('zh-CN', { dateStyle: 'long' }) + '　' + date.toLocaleDateString('zh-CN', { weekday: 'long' })
 })
 const sum = (list, key) => (list || []).reduce((total, row) => total + Number(row[key]), 0)
 const rate = row => row.beds ? Math.round(100 * row.occupied / row.beds) + '%' : '—'
@@ -113,8 +100,8 @@ const capacity = computed(() => {
 const metrics = computed(() => {
   const stats = data.value
   return [
-    { label: '在住长者', unit: '人', value: stats.levels ? active.value : null },
-    { label: '可入住床位', unit: '张', value: stats.floors ? capacity.value.available : null },
+    { label: '在住长者', unit: '人', featured: true, value: stats.levels ? active.value : null },
+    { label: '可入住床位', unit: '张', featured: true, value: stats.floors ? capacity.value.available : null },
     { label: '启用护理项目', unit: '项', value: stats.projects },
     { label: '启用护理计划', unit: '个', value: stats.plans },
     { label: '启用护理等级', unit: '个', value: stats.nursingLevels }
@@ -128,15 +115,6 @@ const slices = computed(() => {
     { name: '停用空床', value: beds - occupied - available }
   ]
 })
-const occupancy = computed(() => ({
-  tooltip: { trigger: 'item', formatter: '{b} · {c} 张床' },
-  color: colors.value,
-  series: [{
-    type: 'pie', radius: ['65%', '88%'], label: { show: false }, stillShowZeroSum: false,
-    itemStyle: { borderRadius: 4, borderWidth: 2, borderColor: 'transparent' }, data: slices.value
-  }]
-}))
-
 const series = computed(() => {
   const { today, admissions } = data.value
   const totals = new Map(admissions.map(item => [item.day, item.total]))
@@ -146,24 +124,33 @@ const series = computed(() => {
     return { day: date.slice(5), total: totals.get(date) || 0 }
   })
 })
-const trend = computed(() => ({
-  tooltip: { trigger: 'axis' },
-  grid: { top: 20, left: 3, right: 20, bottom: 6, containLabel: true },
-  color: [colors.value[0]],
-  xAxis: {
-    type: 'category', boundaryGap: false, data: series.value.map(item => item.day),
-    axisTick: { show: false }, axisLine: { show: false }, axisLabel: { color: labelColor.value, hideOverlap: true }
-  },
-  yAxis: {
-    type: 'value', minInterval: 1, min: 0, axisLabel: { color: labelColor.value, hideOverlap: true },
-    splitLine: { lineStyle: { color: 'rgba(132,151,161,.2)', type: 'dashed' } }
-  },
-  series: [{
-    type: 'line', name: '办理笔数', data: series.value.map(item => item.total),
-    showSymbol: days.value === 7, symbolSize: 8, lineStyle: { width: 3 },
-    areaStyle: { color: settings.isDark ? 'rgba(95,203,185,.18)' : 'rgba(8,117,107,.12)' }
-  }]
-}))
+const trend = computed(() => {
+  const ink = settings.isDark ? '#eaa880' : '#aa5c3a'
+  const label = settings.isDark ? '#c4b9ac' : '#73685e'
+  return {
+    tooltip: { trigger: 'axis' },
+    grid: { top: 26, left: 4, right: 18, bottom: 4, containLabel: true },
+    xAxis: {
+      type: 'category', boundaryGap: false, data: series.value.map(item => item.day),
+      axisTick: { show: false }, axisLine: { show: false },
+      axisLabel: { color: label, hideOverlap: true, margin: 16 }
+    },
+    yAxis: {
+      type: 'value', minInterval: 1, min: 0, splitNumber: 4, axisLabel: { color: label, hideOverlap: true, margin: 14 },
+      splitLine: { lineStyle: { color: 'rgba(143,122,102,.15)', type: 'dashed' } }
+    },
+    series: [{
+      type: 'line', name: '办理笔数', data: series.value.map(item => item.total),
+      smooth: .32, smoothMonotone: 'x', lineStyle: { width: 2.3, color: ink },
+      showSymbol: days.value === 7, symbolSize: 7, itemStyle: { color: ink },
+      areaStyle: { color: {
+        type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
+        colorStops: [{ offset: 0, color: '#e0945e88' }, { offset: 1, color: '#df9f6c04' }]
+      } },
+      label: { show: days.value === 7, position: 'top', color: label, fontSize: 14 }
+    }]
+  }
+})
 
 async function refresh() {
   if (loading.value) return
@@ -186,115 +173,100 @@ onActivated(refresh)
 </script>
 
 <style scoped>
-.overview { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--panel-gap); }
-.bar, .ring, li, .date, a { display: flex; align-items: center; gap: 10px; }
-.bar { flex-wrap: wrap; justify-content: space-between; min-height: 24px; }
-.heading > .bar { gap: 14px; justify-content: flex-start; }
-h1, h2 { margin: 0; font-weight: 650; line-height: 1.4; }
-h1 { font-size: 24px; }
-h2 { font-size: 16px; }
-p, .date, .updated { color: var(--qx-muted); font-size: 13px; }
-.date { gap: 6px; }
-.date .el-icon { font-size: 15px; }
-p { margin: 8px 0; line-height: 1.5; }
-b { color: var(--qx-ink); font-weight: 600; }
-a { gap: 4px; font-size: 13px; color: var(--qx-accent); }
-a:hover { text-decoration: underline; }
-a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
-.panel {
-  min-width: 0;
-  padding: var(--panel-padding);
-  border: 1px solid var(--qx-border);
-  border-radius: 14px;
-  background: var(--qx-surface);
-  box-shadow: var(--qx-shadow);
-}
-.metrics {
-  padding: 0;
+.overview, .metrics, .bar, .level, a {
   display: flex;
-  min-height: 108px;
-  overflow: hidden;
+  align-items: center;
 }
-.metric {
-  position: relative;
-  flex: 1;
-  padding: 20px var(--panel-padding);
-  color: var(--qx-muted);
+.overview {
+  gap: 3cqi;
+  flex-wrap: wrap;
+  padding: clamp(24px, 2.45cqi, 42px) 0;
+  border-bottom: 1px solid var(--rule);
+}
+.stats { flex: 1; min-width: 0; min-height: 78px; display: grid; align-items: center; }
+.metrics { align-items: baseline; flex-wrap: wrap; gap: 22px 3cqi; }
+.metric { flex: 1; margin: 0; color: var(--secondary); }
+dt { font-size: 14px; letter-spacing: .06em; }
+dd, .rate { margin: 9px 0 0; display: flex; gap: 8px; align-items: baseline; font-size: 14px; }
+strong { color: var(--ink); font: 400 clamp(36px, 3.75cqi, 64px)/1.1 var(--numerals); font-variant-numeric: lining-nums tabular-nums; }
+.figure strong { color: var(--brand); font-size: clamp(42px, 4.6cqi, 76px); }
+.figure dt { color: var(--ink); font-size: 15px; }
+.update {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
   font-size: 13px;
-  line-height: 1.45;
+  color: var(--secondary);
 }
-.metric + .metric::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  inset-block: 24px;
-  border-left: 1px solid var(--qx-border);
-}
-.metric:nth-child(2)::before { display: none; }
-.metric strong {
-  display: inline-block;
-  margin: 9px 6px 0 0;
-  color: var(--qx-ink);
-  font-size: 32px;
-  font-weight: 600;
-  line-height: 1.15;
-}
-.metric:first-child {
-  --wash: #e7f5ed;
-  flex: 1.55;
-  color: #23584e;
-  background:
-    linear-gradient(90deg, var(--wash) max(34%, 100% - 177px), transparent max(72%, 100% - 68px)),
-    url('@/assets/images/qixun-garden.webp') right 78% / 196px auto no-repeat var(--wash);
-}
-.metric:first-child strong { color: #075d53; }
-html.dark .metric:first-child {
-  --wash: #193b37;
-  color: #d7eae5;
-  background-blend-mode: normal, soft-light;
-}
-html.dark .metric:first-child strong { color: #fff; }
-.chart-row {
+.update .el-button { color: var(--brand); padding: 8px 4px; }
+.spread {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(352px, 1fr);
-  gap: var(--panel-gap);
+  grid-template-columns: minmax(0, 1.5fr) minmax(310px, 1fr);
+  column-gap: 6cqi;
 }
-.panel:only-child { grid-column: 1 / -1; }
-.ring { justify-content: center; gap: clamp(14px, 1.5vw, 28px); }
-.donut { flex: 1; max-width: 230px; min-width: 0; position: relative; }
-.percent { position: absolute; inset: 0; pointer-events: none; display: grid; align-content: center; text-align: center; gap: 4px; }
-.percent b { font-size: 24px; }
-.percent span { color: var(--qx-muted); font-size: 12px; }
-ul { padding: 0; min-width: 112px; }
-li { color: var(--qx-muted); margin: 22px 0; font-size: 13px; }
-li b { margin-left: auto; font-size: 16px; }
-.dot { width: 10px; height: 10px; border-radius: 50%; }
-.level, .el-table { margin-top: 16px; }
-.level .bar { margin-bottom: 6px; }
-
-@media (max-width: 1110px) {
-  .chart-row { grid-template-columns: minmax(0, 1fr); }
-  .metric { padding-inline: 14px; }
+article { min-width: 0; padding: 2.3cqi 0; }
+article:only-child { grid-column: 1 / -1; }
+article:nth-child(n+3) { border-top: 1px solid var(--rule); }
+.bar { justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+.bar span, .volume { color: var(--secondary); font-size: 14px; }
+a { color: var(--brand); gap: 5px; }
+a:hover { text-decoration: underline; }
+h2 { font: 700 21px/1.4 var(--serif); letter-spacing: .05em; margin: 0; }
+.volume { margin: 8px 0 0; }
+.volume b { font-weight: 550; color: var(--ink); }
+.trend .chart { height: 183px; }
+.trend :deep(.el-radio-button__inner) {
+  padding: 6px 12px;
+  color: var(--secondary);
+  border: 0;
+  background: transparent;
+  font-size: 14px;
+  box-shadow: none;
 }
-@media (max-width: 980px) {
-  .metrics { flex-wrap: wrap; }
-  .metric:first-child { flex-basis: 100%; }
+.trend :deep(.el-radio-button + .el-radio-button) { border-left: 1px solid var(--rule); }
+.trend :deep(.el-radio-button.is-active .el-radio-button__inner) { color: var(--brand); font-weight: 600; }
+.trend :deep(.el-radio-button:hover .el-radio-button__inner) { color: var(--brand); }
+.el-table { margin-top: 14px; }
+.el-table :deep(.cell) { padding-inline: 6px; }
+.el-table :deep(.el-table__inner-wrapper::before) { display: none; }
+.capacity { --filled: #ad5938; --free: #d6a35d; --disabled: #ccbfaf; }
+html.dark .capacity { --filled: #e18e63; --free: #edc488; --disabled: #74665c; }
+.rate { margin-block: 36px 16px; gap: 12px; color: var(--secondary); }
+.rate strong { font-size: clamp(50px, 5.4cqi, 72px); }
+.occupancy { display: flex; height: 12px; background: var(--rule); }
+.occupancy span + span { box-shadow: inset 2px 0 var(--paper); }
+.occupancy span, li i { background: var(--filled); }
+.occupancy span:nth-child(2), li:nth-child(2) i { background: var(--free); }
+.occupancy span:last-child, li:last-child i { background: var(--disabled); }
+ul { list-style: none; margin: 0; padding: 23px 0 0; display: flex; justify-content: space-between; }
+li { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px; color: var(--secondary); }
+li i { width: 8px; height: 8px; border-radius: 50%; }
+li b { grid-column: 2; color: var(--ink); font-size: 16px; font-weight: 500; }
+.level { margin-top: 24px; gap: 12px; justify-content: space-between; }
+.level span { width: 6em; overflow-wrap: anywhere; }
+.level b { min-width: 48px; text-align: right; font-weight: 500; }
+.el-progress { flex: 1; }
+.level :deep(.el-progress-bar__inner) { background: #af7352; border-radius: 0; }
+.level :deep(.el-progress-bar__outer) { background: var(--rule); border-radius: 0; }
+@container (max-width: 810px) {
+  .spread { grid-template-columns: minmax(0, 1fr); }
+  article { padding: 25px 0; }
+  article + article { border-top: 1px solid var(--rule); }
+  .rate { margin-block: 18px 12px; }
+  .update { width: 100%; flex-direction: row-reverse; justify-content: space-between; align-items: center; }
+  .overview { padding-block: 18px 8px; gap: 4px; }
 }
-@media (max-width: 680px) {
-  .heading { align-items: flex-start; }
-  .heading > .bar:first-child { flex-direction: column; align-items: flex-start; gap: 6px; }
-  .updated { display: none; }
-  h1 { font-size: 21px; }
-  .metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .metric:first-child, .metric:nth-child(even):last-child { grid-column: 1 / -1; }
-  .metric { padding-block: 15px; }
-  .metric:nth-child(even)::before { display: none; }
-  .metric strong { font-size: 27px; margin-top: 5px; }
-}
-@media (max-width: 430px) {
-  .ring { flex-direction: column; gap: 4px; }
-  .donut, ul { width: 100%; margin: 0; }
-  .donut :deep(.chart) { height: 185px; }
-  li { margin: 10px 0; }
+@container (max-width: 580px) {
+  .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 6px; }
+  .metric.figure { grid-row: 1; }
+  .metrics:has(.figure) .metric:not(.figure) { grid-row: 2; }
+  dt { font-size: 13px; letter-spacing: 0; }
+  .figure dt { font-size: 14px; }
+  dd { gap: 4px; margin-top: 5px; }
+  .metric:not(.figure) strong { font-size: 26px; }
+  .el-table :deep(.cell) { padding-inline: 3px; font-size: 13px; }
+  h2 { font-size: 18px; }
+  .trend :deep(.el-radio-button__inner) { padding-inline: 7px; font-size: 13px; }
 }
 </style>

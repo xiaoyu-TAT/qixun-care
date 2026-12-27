@@ -13,7 +13,7 @@
 </template>
 
 <script setup>
-import logo from '@/assets/logo/qixun.svg'
+import logo from '@/assets/logo/horizon.svg'
 import useSettingsStore from '@/store/modules/settings'
 import variables from '@/assets/styles/variables.module.scss'
 

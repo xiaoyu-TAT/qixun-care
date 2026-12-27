@@ -1,0 +1,134 @@
+// 检索区用横线区分输入范围，编辑弹窗保留完整的输入框和校验提示。
+.app-container:not(.folio) .el-form--inline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px clamp(18px, 2.15vw, 40px);
+  padding-block: 10px 22px;
+  margin: 0 0 16px;
+  border-bottom: 1px solid var(--rule);
+  .el-form-item { margin: 0; min-width: 0; max-width: 100%; align-items: center; }
+  .el-form-item__label { color: var(--secondary); width: auto; }
+  .el-form-item__content { min-width: 0; }
+  .el-input, .el-select, .el-date-editor, .el-input-number { max-width: 100%; }
+  .el-form-item__content > .el-input:not(.el-date-editor) { width: clamp(160px, 15vw, 234px); }
+  .el-form-item__content > .el-select { width: 160px; }
+  .el-input:not(.is-disabled) .el-input__wrapper, .el-date-editor.el-input__wrapper:not(.is-disabled), .el-select__wrapper:not(.is-disabled) {
+    padding-inline: 4px;
+    min-height: 38px;
+    border-radius: 0;
+    box-shadow: 0 1px var(--line);
+    background: transparent;
+    &:hover, &.is-focus, &.is-focused { box-shadow: 0 1.5px var(--brand); }
+  }
+  .el-button:not(.is-disabled, .el-button--danger) {
+    padding-inline: 8px;
+    border: none;
+    background: transparent;
+    color: var(--secondary);
+    &.el-button--primary { color: var(--brand); }
+    &:hover { color: var(--brand); background: var(--soft); }
+  }
+}
+.app-container .el-row.mb8 {
+  align-items: center;
+  row-gap: 10px;
+  margin-bottom: 17px;
+  .el-button:not(.is-circle, .el-button--small) { min-height: 38px; }
+  .el-button.is-plain:not(.el-button--danger, .el-button--primary, .is-disabled) {
+    --el-button-bg-color: var(--paper);
+    --el-button-border-color: var(--el-border-color);
+    --el-button-text-color: var(--ink);
+    --el-button-hover-bg-color: var(--soft);
+    --el-button-hover-text-color: var(--brand);
+    --el-button-hover-border-color: var(--brand);
+  }
+  .el-button.is-plain.is-disabled { background: var(--soft); color: var(--secondary); border-color: var(--rule); }
+}
+.top-right-btn .el-button.is-circle {
+  background: transparent;
+  color: var(--secondary);
+  border-color: transparent;
+  font-size: 17px;
+  &:hover { color: var(--brand); background: var(--soft); }
+}
+
+.el-table {
+  --el-table-bg-color: var(--paper);
+  --el-table-tr-bg-color: var(--paper);
+  --el-table-header-bg-color: var(--paper);
+  --el-table-header-text-color: var(--secondary);
+  --el-table-row-hover-bg-color: var(--soft);
+  --el-table-border-color: var(--rule);
+  --el-table-text-color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  th.el-table__cell { font-weight: 500; }
+  &.el-table--default td.el-table__cell { padding-block: 12px; }
+  .el-button.is-link {
+    padding: 3px 2px;
+    &:hover { text-decoration: underline; text-underline-offset: 4px; }
+  }
+  .el-button--danger.is-link:not(.is-disabled) { --el-button-text-color: var(--negative); }
+  .el-button--warning.is-link:not(.is-disabled) { --el-button-text-color: var(--amber); }
+  .el-button--success.is-link:not(.is-disabled) { --el-button-text-color: var(--positive); }
+  .cell .el-tag--light:not(.is-closable) {
+    border: 0;
+    background: transparent;
+    padding-inline: 2px;
+    color: var(--el-tag-text-color);
+    font-size: 13px;
+    &::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      flex: none;
+      border-radius: 50%;
+      background: currentColor;
+      margin-right: 6px;
+    }
+  }
+  .cell .el-tag--warning { --el-tag-text-color: var(--amber); }
+  .cell .el-tag--success { --el-tag-text-color: var(--positive); }
+  .cell .el-tag--danger { --el-tag-text-color: var(--negative); }
+}
+.app-container:not(.folio) > .el-table:not(.el-table--border) {
+  border-top: 1px solid var(--line);
+  th.el-table__cell { border-bottom-color: var(--line); }
+}
+
+@media (max-width: 767px) {
+  .app-container:not(.folio) .el-form--inline {
+    padding-block: 5px 12px;
+    gap: 10px;
+    .el-form-item { flex: 1 1 260px; }
+    .el-form-item__content > :is(.el-input, .el-select, .el-date-editor, .el-input-number) {
+      flex: 1;
+      min-width: 0;
+      width: 100%;
+    }
+    .el-date-editor--daterange { min-width: min(240px, 100%); }
+    .el-form-item:has(.el-date-editor--daterange) { flex-wrap: wrap; }
+    .el-form-item:has(.el-date-editor--daterange) .el-form-item__content { flex: 1 1 238px; }
+  }
+  .app-container .el-row.mb8 { row-gap: 8px; }
+  // 手机上固定操作列会占掉大部分可见宽度，随记录横向滚动。
+  .app-main .el-table :is(th, td).el-table-fixed-column--right,
+  .app-main .gen-editor .el-table :is(th, td).el-table-fixed-column--left {
+    position: relative;
+    right: auto !important;
+    &::before { display: none; }
+  }
+}
+
+.catalog-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 600;
+  .el-image { flex: none; }
+  span { overflow: hidden; text-overflow: ellipsis; }
+}
+.record-time .cell span {
+  color: var(--secondary);
+  font: 13px/1.5 var(--figure);
+}

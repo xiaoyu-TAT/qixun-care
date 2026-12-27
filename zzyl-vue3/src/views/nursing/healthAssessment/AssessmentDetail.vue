@@ -92,15 +92,28 @@ defineExpose({ open })
 </script>
 
 <style scoped>
-.report { max-height: 70vh; overflow-y: auto; padding-right: 12px; line-height: 1.65; overflow-wrap: anywhere; }
+.report {
+  --risk-note: #587993;
+  --risk-warning: #b8802f;
+  --risk-high: #c46441;
+  --risk-severe: #a93446;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+html.dark .report {
+  --risk-note: #90b4d0;
+  --risk-warning: #efba6d;
+  --risk-high: #ff9873;
+  --risk-severe: #f37785;
+}
 .overview, .meta, header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; }
-.overview { justify-content: space-between; background: var(--qx-tint); border-radius: 12px; padding: 16px; }
-.score strong { font-size: 32px; font-variant-numeric: tabular-nums; color: var(--qx-accent); }
+.overview { justify-content: space-between; background: var(--soft); border-radius: 5px; padding: 16px 20px; }
+.score strong { font: 400 46px/1.2 var(--numerals); font-variant-numeric: tabular-nums; color: var(--qx-accent); }
 .el-tag { margin-left: 10px; }
-.meta { margin: 12px 0; font-size: 13px; }
-h3 { border-left: 3px solid var(--el-color-primary); padding-left: 10px; margin: 20px 0 10px; color: var(--el-text-color-primary); }
+.meta { margin: 16px 0; color: var(--secondary); font-size: 13px; }
+h3 { font: 700 18px/1.4 var(--serif); padding-bottom: 9px; border-bottom: 1px solid var(--rule); margin: 24px 0 12px; color: var(--el-text-color-primary); }
 .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr)); gap: 0 40px; }
-.metric { display: grid; grid-template-columns: 6em 1fr 5em; align-items: center; line-height: 2; }
+.metric { display: grid; grid-template-columns: 6em minmax(0, 1fr) 5em; align-items: center; line-height: 2; }
 .metric span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
 article { padding: 14px 0; border-bottom: 1px solid var(--el-border-color-lighter); }
 header b { color: var(--qx-accent); }

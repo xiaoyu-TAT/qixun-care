@@ -151,19 +151,19 @@ async function next() {
 </script>
 
 <style scoped>
-.steps { margin: 0 0 18px; padding: 14px 0 8px; background: var(--qx-canvas); border-radius: 12px; }
+.steps { margin: 0 0 18px; padding: 14px 0 8px; background: var(--qx-canvas); border-radius: 6px; }
 .steps :deep(.el-step__title) { font-size: 14px; line-height: 2; }
 .steps :deep(.is-process) { color: var(--qx-accent); border-color: currentColor; }
 .steps :deep(.el-step__head.is-process .el-step__icon) { background: var(--el-color-primary); border-color: var(--el-color-primary); color: white; }
-.step-body { height: clamp(220px, 87vh - 224px, 574px); padding: 4px 12px 0; overflow-y: auto; }
+.step-body { height: clamp(180px, 88dvh - 240px, 600px); overflow-y: auto; padding: 4px 12px 0; }
 .step-body :deep(.form-grid) { display: grid; gap: 0 20px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .step-body :deep(.dual) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .step-body :deep(.full) { grid-column: 1 / -1; }
 .step-body :deep(.note), .step-body :deep(.option-head) { color: var(--qx-muted); font-size: 13px; line-height: 1.6; margin: 0 0 16px; }
-.step-body :deep(.section-title) { margin: 4px 0 14px; border-top: 1px solid var(--qx-border); padding-top: 16px; font-size: 15px; color: var(--qx-ink); }
+.step-body :deep(.section-title) { margin: 4px 0 14px; border-top: 1px solid var(--qx-border); padding-top: 16px; font: 700 17px/1.4 var(--serif); color: var(--qx-ink); }
 .summary {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
-  background: var(--qx-tint); color: var(--qx-ink); border-radius: 12px;
+  background: var(--qx-tint); color: var(--qx-ink); border-radius: 6px;
   padding: 16px; margin-bottom: 22px; line-height: 1.6; overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
 }
 .step-body :deep(.el-date-editor), .step-body :deep(.el-cascader), .step-body :deep(.el-input-number) {

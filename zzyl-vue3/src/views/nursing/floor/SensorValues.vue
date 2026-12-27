@@ -64,20 +64,20 @@ function formatReportTime(value) {
 </script>
 
 <style scoped>
-.sensor { margin: 8px; padding: 10px; border-radius: 10px; }
-.sensor.alerting { background: var(--el-color-danger-light-9); }
-.sensor.alerting strong { color: var(--el-color-danger); }
+.sensor { padding: 12px 8px; border-top: 1px dashed var(--rule); }
+.sensor:first-child { border-top: 0; }
+.sensor.alerting { background: color-mix(in srgb, var(--negative) 6%, var(--paper)); }
+.sensor.alerting strong { color: var(--negative); }
 .sensor header { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14px; }
 .sensor header strong { font-weight: 500; overflow-wrap: anywhere; }
 .sensor header > span:last-child { color: var(--qx-muted); margin-left: auto; font-size: 12px; }
 dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 124px), 1fr)); gap: 10px; margin: 12px 0 0; }
-dl div { background: var(--qx-canvas); padding: 12px; border-radius: 10px; }
-dt { color: var(--el-text-color-regular); font-size: 13px; }
-dd { margin: 6px 0 0; color: var(--el-text-color-primary); font-size: 18px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+dl div { padding: 4px 12px; border-left: 1px solid var(--rule); }
+dt { color: var(--secondary); font-size: 13px; }
+dd { margin: 6px 0 0; color: var(--el-text-color-primary); font: 500 20px/1.4 var(--figure); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 dd small { display: block; margin-top: 4px; color: var(--el-text-color-regular); font-size: 12px; font-weight: 400; }
-.report-note { color: #895000; font-weight: 600; }
-html.dark .report-note { color: #f3bf72; }
-@media (max-width: 560px) {
+.report-note { color: var(--amber); font-weight: 600; }
+@container (max-width: 560px) {
   dl { grid-template-columns: repeat(auto-fit, minmax(min(100%, 114px), 1fr)); gap: 6px; }
   dl div { padding: 9px 7px; }
   dd { font-size: 15px; }

@@ -1,7 +1,7 @@
 <template>
   <div class="app-container qx-workspace floor-page" v-loading="loading">
-    <header class="page-head">
-      <h1>床位预览</h1>
+    <FolioHead title="床位预览" scene="bridge" />
+    <header class="page-actions page-head">
       <div v-hasPermi="['elder:floor:smart']">
         <el-radio-group v-model="smart" aria-label="床位视图" @change="modeChanged">
           <el-radio-button :value="false">普通床位</el-radio-button>
@@ -9,8 +9,8 @@
         </el-radio-group>
       </div>
       <div v-if="!smart" class="actions">
-        <el-button icon="Refresh" @click="loadFloors">刷新</el-button>
-        <el-button v-hasPermi="['elder:floor:add']" type="primary" plain icon="Plus" @click="edit('floor')">新增楼层</el-button>
+        <el-button text icon="Refresh" @click="loadFloors">刷新</el-button>
+        <el-button v-hasPermi="['elder:floor:add']" text icon="Plus" @click="edit('floor')">新增楼层</el-button>
         <el-button v-if="roomsReady" v-hasPermi="['elder:room:add']" type="primary" icon="Plus" @click="edit('room')">新增房间</el-button>
       </div>
     </header>
@@ -123,6 +123,7 @@
 </template>
 
 <script setup name="Floor">
+import FolioHead from '@/components/FolioHead/index.vue'
 import { computed, getCurrentInstance, onActivated, ref } from 'vue'
 import { deleteFacility, getRoomBedList, listFloor, saveFacility } from '@/api/nursing/floor'
 import CheckInDetail from '../checkIn/CheckInDetail.vue'
@@ -254,69 +255,62 @@ onActivated(() => {
 </script>
 
 <style scoped>
-.floor-page { color: var(--qx-ink); font-variant-numeric: tabular-nums; min-height: 230px; }
 .page-head, .actions, .floor-nav, .room header, .room footer, .room-meta, .type-summary {
   display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
 }
-.page-head { gap: 14px 22px; margin-bottom: 18px; }
-.page-head h1 { margin: 0; font-size: 23px; font-weight: 600; }
 .actions { margin-left: auto; }
 .actions .el-button { margin: 0; }
 .type-summary { margin-top: 10px; color: var(--qx-muted); }
-.floor-overview, .room {
-  min-width: 0; background: var(--qx-surface); border: 1px solid var(--qx-border);
-  border-radius: 14px; box-shadow: var(--qx-shadow);
-}
-.floor-overview { margin-bottom: 18px; padding: 8px 20px 20px; }
+.floor-overview { margin-block: 6px 12px; }
 .floor-nav { border-bottom: 1px solid var(--qx-border); }
 .floor-nav .el-tabs { flex: 1 1 180px; min-width: 0; }
 .floor-nav :deep(.el-tabs__header) { margin: 0; }
 .floor-nav :deep(.el-tabs__nav-wrap::after) { display: none; }
 .floor-nav :deep(.el-tabs__item) { height: 46px; }
 .floor-actions { margin-left: auto; padding: 6px 0; }
-.counts { display: grid; grid-template-columns: repeat(4, 1fr) 1.5fr; margin: 18px 0 0; }
-.counts > div + div { padding-left: clamp(16px, 2.5vw, 44px); border-left: 1px solid var(--qx-border); }
+.counts { display: grid; grid-template-columns: repeat(4, 1fr) 1.5fr; margin: 0; padding: 20px 0 12px; }
+.counts > div + div { padding-left: clamp(16px, 2.5vw, 44px); }
 .counts dt { color: var(--qx-muted); font-size: 13px; }
-.counts dd { margin: 5px 0 0; display: flex; align-items: center; gap: 12px; font-size: 24px; font-weight: 600; }
+.counts dd { margin: 5px 0 0; display: flex; align-items: center; gap: 12px; font: 400 clamp(28px, 3.3cqi, 40px)/1.15 var(--numerals); }
 .available dd { color: var(--qx-accent); }
-.occupancy { flex: 1; max-width: 132px; border-radius: 6px; background: var(--el-fill-color); overflow: hidden; }
+.occupancy { flex: 1; max-width: 132px; background: var(--rule); overflow: hidden; }
 .occupancy span { display: block; height: 6px; background: var(--el-color-primary); }
-.room-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 16px; }
-.room { display: flex; flex-direction: column; gap: 10px; padding: 18px; }
+.room-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 18px clamp(22px, 3.3cqi, 54px); }
+.room { display: flex; flex-direction: column; min-width: 0; gap: 8px; padding: 16px 0 8px; border-top: 1px solid var(--line); }
 .room header, .room footer, .room-meta { justify-content: space-between; }
-.room h3 { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
-.room small { font-size: 14px; font-weight: 400; color: var(--qx-muted); margin-left: 6px; }
+.room h3 { margin: 0; font: 600 21px/1.4 var(--serif); overflow-wrap: anywhere; }
+.room small { font: 400 14px/1.5 "PingFang SC", "Microsoft YaHei", sans-serif; color: var(--qx-muted); margin-left: 6px; }
 .room-meta, .room footer { color: var(--qx-muted); font-size: 13px; }
 .room-meta { padding-bottom: 5px; }
 .room footer { border-top: 1px solid var(--qx-border); margin-top: auto; padding-top: 12px; min-height: 36px; }
 .bed-row {
   display: grid; grid-template-columns: minmax(0, 1fr) auto 78px; align-items: center;
-  gap: 10px; border-radius: 9px; padding: 10px 12px; font-size: 14px;
-  background: var(--qx-soft);
+  gap: 10px; padding-block: 8px; font-size: 14px;
+  border-top: 1px solid var(--rule);
 }
 .bed-number { font-weight: 600; overflow-wrap: anywhere; }
 .bed-state { display: inline-flex; align-items: center; gap: 6px; color: var(--qx-accent); font-size: 13px; }
 .bed-state::before { content: ''; width: 7px; height: 7px; background: currentColor; border-radius: 50%; }
-.occupied .bed-state { color: color-mix(in srgb, var(--el-color-warning) 56%, var(--qx-ink)); }
-.inactive .bed-state { color: var(--qx-muted); }
+.occupied .bed-state { color: var(--secondary); }
+.inactive .bed-state { color: var(--secondary); }
+.inactive .bed-state::before { background: transparent; border: 1px solid currentColor; }
 .bed-row > :last-child { justify-self: end; }
 .bed-row > div { display: flex; justify-content: flex-end; gap: 8px; }
 .bed-row .el-button { margin-left: 0; }
-@media (max-width: 850px) {
+@container (max-width: 760px) {
   .actions { margin-left: 0; }
   .counts { grid-template-columns: repeat(4, minmax(0, 1fr)) 1.2fr; }
   .counts > div + div { padding-left: 8px; }
-  .counts dd { font-size: 18px; }
+  .counts dd { font-size: 25px; }
   .occupancy { display: none; }
-  .floor-overview, .room { padding-inline: 12px; }
 }
-@media (max-width: 480px) {
+@container (max-width: 480px) {
   .page-head, .actions { gap: 10px 6px; justify-content: space-between; }
   .actions { width: 100%; }
   .actions .el-button { padding-inline: 8px; }
   .floor-nav { display: block; }
   .counts dt { font-size: 12px; }
-  .counts dd { font-size: 16px; }
-  .bed-row { padding: 10px 8px; gap: 6px; }
+  .counts dd { font-size: 20px; }
+  .bed-row { gap: 6px; }
 }
 </style>

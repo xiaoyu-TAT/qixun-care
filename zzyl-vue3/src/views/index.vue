@@ -1,16 +1,17 @@
 <template>
-  <main class="app-container home">
+  <main class="app-container home folio">
     <Dashboard v-if="canView">
       <HomeActions :links="visibleLinks" />
     </Dashboard>
     <template v-else>
-      <h1>工作台</h1>
+      <FolioHead title="工作台" scene="pasture" />
       <HomeActions :links="visibleLinks" />
     </template>
   </main>
 </template>
 
 <script setup name="Index">
+import FolioHead from '@/components/FolioHead/index.vue'
 import { computed } from 'vue'
 import { checkPermi } from '@/utils/permission'
 import Dashboard from './dashboard/index.vue'
@@ -33,18 +34,3 @@ const links = [
 const visibleLinks = computed(() => links.filter(link => checkPermi([link.permission])))
 const canView = computed(() => visibleLinks.value.some(link => link.overview))
 </script>
-
-<style scoped>
-.home {
-  --panel-gap: 16px;
-  --panel-padding: clamp(16px, 1.6vw, 24px);
-  color: var(--qx-ink);
-  background: var(--qx-canvas);
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-}
-h1 { font-size: 24px; font-weight: 650; margin: 0 0 var(--panel-gap); }
-@media (max-width: 600px) {
-  .home { --panel-gap: 12px; }
-}
-</style>

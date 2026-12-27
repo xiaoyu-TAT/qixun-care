@@ -174,7 +174,7 @@ if (r.productKey) loadOptions(false)
 .rule-form { max-height: 66vh; overflow-y: auto; padding: 2px 6px 2px 2px; }
 section { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 22px; }
 section + section { border-top: 1px solid var(--qx-border); padding-top: 16px; }
-h3 { font-size: 16px; margin: 0 0 16px; font-weight: 600; color: var(--qx-ink); }
+h3 { font: 600 18px/1.5 var(--serif); margin: 0 0 14px; color: var(--ink); }
 h3, .full { grid-column: 1/-1; }
 .rule-form .el-form-item { min-width: 0; margin-bottom: 19px; }
 .rule-form :deep(.el-form-item__content), .comparison { gap: 4px 10px; }

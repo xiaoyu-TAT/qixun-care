@@ -28,9 +28,11 @@ VITE_API_TARGET=http://127.0.0.1:8081
 
 ## 登录后从哪里开始
 
-使用员工账号登录。[首页](src/views/index.vue)按角色展示可用功能。护理员可直接进入护理工作台，有统计权限的员工还可以查看[机构概览](src/views/dashboard/index.vue)。首页最多展示五个常用入口，其他已授权的快捷入口收在“更多”中。完整菜单由后端下发。找不到页面或操作按钮时，请管理员核对[岗位对应的角色权限](../zzyl/README.md#权限管理)，授权后重新登录。
+使用员工账号登录后，[首页](src/views/index.vue)按权限显示「机构概览」或「工作台」。拥有入住办理、床位预览、护理计划、护理项目或护理等级中任一项列表权限，即可看到[机构概览](src/views/dashboard/index.vue)。各项统计分别授权，例如有入住办理列表权限时，可切换近 7 天和近 30 天的入住办理趋势。
 
-在顶栏选择“搜索菜单”，输入菜单名称或路径。可以用方向键选择，再按回车打开。右上角的“界面设置”可调整侧栏外观、顶部导航、页面标签栏和固定顶部栏。选择“保存设置”后，当前浏览器会记住偏好。仅打开首页时不重复显示标签栏。
+两种首页都提供[常用入口](src/views/dashboard/HomeActions.vue)和「个人中心」。常用入口默认最多显示五项，点「更多」展开其余已授权的快捷入口。护理员可从这里进入「护理工作台」。也可以在顶栏点「搜索菜单」，输入菜单名称或路径，用方向键选择后按回车打开。找不到页面或操作按钮时，请管理员核对[角色权限](../zzyl/README.md#权限管理)，授权后重新登录。
+
+桌面端可在顶栏切换浅色和深色模式，调整控件大小。右上角的[界面设置](src/layout/components/Settings/index.vue)可单独调整侧栏外观、主题颜色、顶部导航、页面标签栏和固定顶部栏。点「保存设置」后，当前浏览器会记住布局偏好。
 
 | 工作场景 | 页面与操作 |
 | --- | --- |
@@ -43,7 +45,9 @@ VITE_API_TARGET=http://127.0.0.1:8081
 
 ## 界面与用语
 
-[公共样式](src/assets/styles/workspace.scss)定义明暗主题颜色、间距、表格、筛选区和弹窗。普通列表以路由标题为页名，工作台和多面板页面使用 `app-container qx-workspace`，在页面内提供自己的标题和操作栏。操作结果应区分数据为空、筛选无结果、读取失败和未获授权。
+普通列表由 [AppMain](src/layout/components/AppMain.vue) 读取路由标题，按业务目录选择横景。需要在标题旁展示日期、记录数或操作时，可像[入住办理](src/views/nursing/checkIn/index.vue)一样，在 `.app-container` 下直接放置 [FolioHead](src/components/FolioHead/index.vue)，布局会隐藏默认标题。操作结果应区分数据为空、筛选无结果、读取失败和未获授权。
+
+[全局样式入口](src/assets/styles/index.scss)按用途引入样式。调整明暗配色与间距看 [workspace.scss](src/assets/styles/workspace.scss)，调整[导航](src/assets/styles/navigation.scss)、[横景标题](src/assets/styles/folio-head.scss)和[弹窗](src/assets/styles/dialogs.scss)时分别修改对应文件。表格与筛选区的通用样式见 [records.scss](src/assets/styles/records.scss)，使用 `.folio` 的业务页面另有[布局样式](src/assets/styles/folio.scss)。
 
 | 使用场景 | 信息和用词 |
 | --- | --- |
@@ -73,7 +77,7 @@ VITE_API_TARGET=http://127.0.0.1:8081
 
 ## 入住基本信息模板
 
-在 [系统工具 → 表单构建](http://127.0.0.1:5173/tool/build) 选择“入住基本信息模板”。确认替换画布前请先导出需要保留的设计。五个行容器对应十个老人信息字段，可修改属性并选择“导出vue文件 → 页面”。画布上的图片控件只作预览，导出的页面使用本项目的 ImageUpload 组件，区分一寸照片和证件图片。
+在 [系统工具 → 表单构建](http://127.0.0.1:5173/tool/build) 中，先导出需要保留的设计，再点「入住模板」并确认替换画布。[模板](src/views/tool/build/admissionTemplate.js)将十个长者信息字段分为五行。调整属性后，选择「导出 Vue 文件 → 页面」。画布上的图片控件只作预览，导出的页面使用本项目的 ImageUpload 组件，区分一寸照片和证件图片。
 
 导出的模板仅包含基本信息布局。完整的入住表单还会计算年龄、核对床位和价格，并汇总四步数据。请使用模拟资料，勿将填写过的表单或证件图片提交到仓库。
 
@@ -83,7 +87,7 @@ VITE_API_TARGET=http://127.0.0.1:8081
 
 ## 构建
 
-三套环境通过 `VITE_APP_TITLE` 统一设置站点标题。登录和注册共用[账号页面布局](src/components/AuthLayout/index.vue)与[院落插画](src/assets/images/qixun-garden.webp)。侧栏、表单构建和账号页面使用[栖巡标志](src/assets/logo/qixun.svg)，浏览器标签使用[同图形的图标](public/favicon.ico)。品牌素材随仓库分发，不依赖本机的 `Picture/` 目录。
+三套环境通过 `VITE_APP_TITLE` 统一设置站点标题。登录和注册使用[暮野封面](src/assets/images/evening-pasture.webp)，侧栏、表单构建和账号页面使用[栖巡标志](src/assets/logo/horizon.svg)。横景、题字字体和[字体许可](public/licenses/)随前端分发。
 
 - `npm run build` 和 `npm run build:prod` 生成生产包至 `dist/`，接口前缀为 `/prod-api`。
 - `npm run build:stage` 生成预发布包，接口前缀为 `/stage-api`。

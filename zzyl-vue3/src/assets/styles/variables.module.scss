@@ -7,37 +7,37 @@ $green: #30B08F;
 $tiffany: #4AB7BD;
 $yellow: #FEC171;
 $panGreen: #30B08F;
-$--color-main: #00b8a0;
+$--color-main: #914b30;
 
 // 默认主题变量
-$menuText: #d1e8e3;
-$menuActiveText: #96e2c9;
-$menuBg: #103f3d;
-$menuHover: #18534e;
+$menuText: #e0d8cc;
+$menuActiveText: #f1b18f;
+$menuBg: #2b2824;
+$menuHover: #37322d;
 
 // 浅色主题theme-light
-$menuLightBg: #ffffff;
-$menuLightHover: #f0f1f5;
-$menuLightText: #435c5a;
-$menuLightActiveText: #08756b;
+$menuLightBg: #f9f4ec;
+$menuLightHover: #f4ebdf;
+$menuLightText: #534b42;
+$menuLightActiveText: #914b30;
 
 // 基础变量
 $base-sidebar-width: 224px;
 $sideBarWidth: 224px;
 
 // 菜单暗色变量
-$base-menu-color: #d1e8e3;
+$base-menu-color: #e0d8cc;
 $base-menu-color-active: #f4f4f5;
-$base-menu-background: #103f3d;
-$base-sub-menu-background: #0c3534;
-$base-sub-menu-hover: #184c48;
+$base-menu-background: #2b2824;
+$base-sub-menu-background: #26231f;
+$base-sub-menu-hover: #37322d;
 
 // 组件变量
-$--color-primary: #08756b;
-$--color-success: #67C23A;
-$--color-warning: #E6A23C;
-$--color-danger: #F56C6C;
-$--color-info: #909399;
+$--color-primary: #914b30;
+$--color-success: #537258;
+$--color-warning: #a56725;
+$--color-danger: #bc4132;
+$--color-info: #746960;
 
 :export {
   menuText: $menuText;
@@ -77,7 +77,7 @@ $--color-info: #909399;
   --navbar-text: #303133;
   
   /* splitpanes default-theme 变量 */
-  --splitpanes-default-bg: #ffffff;
+  --splitpanes-default-bg: var(--paper);
 
 }
 
@@ -125,7 +125,7 @@ html.dark {
   --cron-border: #303030;
 
   /* splitpanes default-theme 暗黑模式变量 */
-  --splitpanes-default-bg: #141414;
+  --splitpanes-default-bg: var(--paper);
 
   /* 顶部栏栏菜单覆盖 */
   .el-menu--horizontal {
@@ -167,7 +167,7 @@ html.dark {
   .el-tree {
     .el-tree-node.is-current > .el-tree-node__content {
       background-color: var(--el-bg-color-overlay) !important;
-      color: var(--el-color-primary);
+      color: var(--brand);
     }
 
     .el-tree-node__content:hover {

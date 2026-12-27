@@ -1,22 +1,10 @@
 <template>
-   <div class="app-container">
-      <h4 class="form-header h4">基本信息</h4>
-      <el-form :model="form" label-width="80px">
-         <el-row>
-            <el-col :span="8" :offset="2">
-               <el-form-item label="用户昵称" prop="nickName">
-                  <el-input v-model="form.nickName" disabled />
-               </el-form-item>
-            </el-col>
-            <el-col :span="8" :offset="2">
-               <el-form-item label="登录账号" prop="userName">
-                  <el-input v-model="form.userName" disabled />
-               </el-form-item>
-            </el-col>
-         </el-row>
-      </el-form>
-
-      <h4 class="form-header h4">角色信息</h4>
+   <div class="app-container role-assignment">
+      <dl class="identity">
+         <div><dt>用户昵称</dt><dd>{{ form.nickName || '—' }}</dd></div>
+         <div><dt>登录账号</dt><dd>{{ form.userName || '—' }}</dd></div>
+      </dl>
+      <h2>角色信息</h2>
       <el-table v-loading="loading" :row-key="getRowKey" @row-click="clickRow" ref="roleRef" @selection-change="handleSelectionChange" :data="roles.slice((pageNum - 1) * pageSize, pageNum * pageSize)">
          <el-table-column label="序号" width="55" type="index" align="center">
             <template #default="scope">
@@ -24,9 +12,9 @@
             </template>
          </el-table-column>
          <el-table-column type="selection" :reserve-selection="true" :selectable="checkSelectable" width="55"></el-table-column>
-         <el-table-column label="角色编号" align="center" prop="roleId" />
-         <el-table-column label="角色名称" align="center" prop="roleName" />
-         <el-table-column label="权限字符" align="center" prop="roleKey" />
+         <el-table-column label="角色编号" min-width="100" align="center" prop="roleId" />
+         <el-table-column label="角色名称" min-width="120" align="center" prop="roleName" />
+         <el-table-column label="权限字符" min-width="140" align="center" prop="roleKey" />
          <el-table-column label="创建时间" align="center" prop="createTime" width="180">
             <template #default="scope">
                <span>{{ parseTime(scope.row.createTime) }}</span>
@@ -36,12 +24,10 @@
 
       <pagination v-show="total > 0" :total="total" v-model:page="pageNum" v-model:limit="pageSize" />
 
-      <el-form label-width="100px">
-         <div style="text-align: center;margin-left:-120px;margin-top:30px;">
-            <el-button type="primary" @click="submitForm()">提交</el-button>
-            <el-button @click="close()">返回</el-button>
-         </div>
-      </el-form>
+      <footer>
+         <el-button type="primary" @click="submitForm()">提交</el-button>
+         <el-button @click="close()">返回</el-button>
+      </footer>
    </div>
 </template>
 
@@ -121,3 +107,19 @@ function submitForm() {
   }
 })()
 </script>
+
+<style scoped>
+.identity {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px min(9vw, 118px);
+  padding: 20px 0 26px;
+  margin: 0;
+  border-bottom: 1px solid var(--rule);
+}
+.identity > div { display: flex; align-items: baseline; gap: 16px; }
+dt { font-weight: 400; color: var(--secondary); flex: none; }
+dd { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+h2 { margin: 24px 0 14px; font: 700 20px/1.5 var(--serif); letter-spacing: .05em; }
+footer { display: flex; justify-content: flex-end; padding-top: 24px; }
+</style>

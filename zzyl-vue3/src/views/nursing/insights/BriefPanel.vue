@@ -1,6 +1,6 @@
 <template>
   <section class="panel" :aria-label="records ? '护理记录' : '交接班摘要'">
-    <header class="tools">
+    <header class="tools filters">
       <el-select :model-value="selected" filterable clearable aria-label="按长者筛选" placeholder="全部可见长者"
         :disabled="!residents.length" @change="choose">
         <el-option v-for="person in residents" :key="person.checkInId" :value="person.checkInId"
@@ -10,7 +10,7 @@
         <el-radio-group :model-value="period" aria-label="汇总周期" @change="changePeriod">
           <el-radio-button v-for="option in periods" :key="option[0]" :value="option[0]">{{ option[1] }}</el-radio-button>
         </el-radio-group>
-        <el-button icon="Refresh" :loading="loading" @click="load()">刷新</el-button>
+        <el-button text icon="Refresh" :loading="loading" @click="load()">刷新</el-button>
       </div>
     </header>
     <div v-loading="loading" class="result">
@@ -27,9 +27,9 @@
             <div class="summary-heading">
               <div class="title">
                 <h2>{{ records ? '执行回顾' : '交班要点' }}</h2>
-                <el-tag :type="summary.source === 'AI' ? 'primary' : 'info'" effect="plain" round>
+                <span class="subtle">
                   {{ summary.source === 'AI' ? 'AI 整理' : '系统汇总' }}
-                </el-tag>
+                </span>
               </div>
               <el-button v-if="canGenerate" type="primary" :loading="generating" @click="generate">
                 AI 整理重点
@@ -192,14 +192,13 @@ onBeforeUnmount(stop)
 .result { min-height: 140px; }
 .period, .evidence-heading span, .subtle { font-size: 13px; color: var(--qx-muted); line-height: 1.6; }
 .period { margin: 18px 0 12px; }
-.overview { border-radius: 14px; padding: 18px 20px; background: var(--qx-soft); }
-h2 { font-size: 17px; font-weight: 600; margin: 0; }
-.notice { background: var(--el-color-warning-light-9); border-left: 3px solid var(--el-color-warning); padding: 10px; line-height: 1.6; }
+.overview { padding: 18px 0; border-block: 1px solid var(--rule); }
+h2 { font: 600 21px/1.4 var(--serif); margin: 0; }
+.notice { background: var(--soft); border-left: 2px solid var(--brand); padding: 10px; line-height: 1.6; }
 .stats { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin-top: 18px; }
-.stats > div { padding: 0 20px; color: var(--qx-muted); border-left: 1px solid var(--qx-border); }
-.stats > div:first-child { padding-left: 0; border-left: 0; }
-.stats strong { display: inline-block; color: var(--qx-ink); font-size: 26px; margin: 6px 6px 0 0; }
-.stats .warn strong, .warning { color: var(--el-color-danger); }
+.stats > div { color: var(--secondary); }
+.stats strong { display: inline-block; color: var(--qx-ink); font: 400 clamp(30px, 3.5cqi, 44px)/1.15 var(--numerals); margin: 6px 6px 0 0; }
+.stats .warn strong, .warning { color: var(--negative); }
 .focus { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 24px; list-style: none; padding: 14px 0 0; line-height: 1.6; margin: 16px 0 0; border-top: 1px solid var(--qx-border); }
 .focus li { display: flex; gap: 4px 12px; flex-wrap: wrap; }
 .focus span { color: var(--qx-muted); }
@@ -210,23 +209,23 @@ h2 { font-size: 17px; font-weight: 600; margin: 0; }
 .evidence-heading { margin: 24px 0 8px; }
 table { border-collapse: collapse; width: 100%; text-align: left; line-height: 1.55; }
 td, th { padding: 12px; border-bottom: 1px solid var(--el-border-color-lighter); overflow-wrap: anywhere; }
-th { background: var(--el-fill-color-light); color: var(--qx-muted); }
+th { color: var(--secondary); font-size: 13px; font-weight: 500; border-block: 1px solid var(--line); }
 .badges { gap: 5px; }
 @container (max-width: 900px) {
   .focus { grid-template-columns: minmax(0, 1fr); }
   thead { display: none; }
   table, tbody, tr { display: block; }
-  tr { padding: 8px 12px; margin-bottom: 10px; border: 1px solid var(--qx-border); border-radius: 8px; }
+  tr { padding: 8px 0; border-top: 1px solid var(--rule); }
   td { display: grid; grid-template-columns: 82px 1fr; border: 0; padding: 5px 0; }
   td::before { content: attr(data-label); color: var(--qx-muted); }
 }
 @container (max-width: 600px) {
-  .overview { padding: 14px; }
+  .overview { padding-block: 14px; }
   .stats { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .stats > div { padding: 6px 0; border: 0; }
   .stats.records { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .stats.records > div { font-size: 13px; }
-  .stats strong { font-size: 21px; }
+  .stats strong { font-size: 26px; }
   .controls, .tools :deep(.el-select) { width: 100%; justify-content: space-between; }
   .focus strong { width: 100%; }
 }

@@ -380,8 +380,8 @@ button[aria-pressed] {
   padding: 9px 16px;
   font-size: 14px;
 }
-button[aria-pressed]:hover { background: var(--el-color-primary-light-9); color: var(--el-color-primary); }
-.switch button[aria-pressed=true] { background: var(--el-bg-color-overlay); box-shadow: var(--el-box-shadow-lighter); color: var(--el-color-primary); font-weight: 600; }
+button[aria-pressed]:hover { background: var(--qx-tint); color: var(--brand); }
+.switch button[aria-pressed=true] { background: var(--el-bg-color-overlay); box-shadow: var(--el-box-shadow-lighter); color: var(--brand); font-weight: 600; }
 .calendar { padding: 14px; background: var(--qx-canvas); border-radius: 12px; }
 .date :deep(.el-date-editor) { width: 155px; }
 .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 12px; }
@@ -395,7 +395,7 @@ button[aria-pressed]:hover { background: var(--el-color-primary-light-9); color:
 .groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 14px; }
 .groups.single { grid-template-columns: 1fr; }
 .group { border: 1px solid var(--qx-border); border-radius: 12px; overflow: hidden; }
-.group h3 { padding: 12px 15px; font-size: 15px; margin: 0; font-weight: 600; background: var(--el-color-primary-light-9); }
+.group h3 { padding: 12px 15px; font: 700 17px/1.4 var(--serif); margin: 0; background: var(--qx-tint); }
 .group h3 small { color: var(--el-text-color-regular); font-weight: 400; }
 .group article, .group p { padding: 11px 0; margin: 0 15px; }
 .group article + article, .slot { border-top: 1px solid var(--el-border-color-lighter); }
@@ -405,7 +405,7 @@ article small { display: block; font-size: 13px; margin-top: 3px; }
 .slot .risk { grid-column: 1/-1; }
 .slot:hover { background: var(--el-fill-color-lighter); }
 .relief + .relief { margin-top: 5px; }
-.relief span { display: inline-block; background: var(--el-color-primary-light-9); border-radius: 5px; padding: 2px 6px; font-size: 13px; margin-right: 4px; }
+.relief span { display: inline-block; background: var(--qx-tint); border-radius: 5px; padding: 2px 6px; font-size: 13px; margin-right: 4px; }
 .fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(145px, 40%); gap: 12px; margin: 0 0 18px; }
 .fields strong, .fields :deep(.el-select) { display: block; margin-top: 6px; line-height: 32px; }
 .editor > .line { padding-bottom: 10px; border-bottom: 1px solid var(--el-border-color-light); }

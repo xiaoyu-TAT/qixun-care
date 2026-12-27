@@ -1,11 +1,10 @@
 <template>
-  <div :style="'height:' + height" v-loading="loading" element-loading-text="正在加载页面，请稍候！">
+  <div class="embedded-page" v-loading="loading" element-loading-text="正在加载页面，请稍候！">
     <iframe
       :id="iframeId"
-      style="width: 100%; height: 100%"
+      :title="$route.meta.title"
       :src="src"
       ref="iframeRef"
-      frameborder="no"
     ></iframe>
   </div>
 </template>
@@ -22,7 +21,6 @@ const props = defineProps({
 })
 
 const loading = ref(true)
-const height = ref(document.documentElement.clientHeight - 94.5 + 'px')
 const iframeRef = ref(null)
 
 onMounted(() => {

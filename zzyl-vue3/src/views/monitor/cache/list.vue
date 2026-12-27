@@ -1,156 +1,67 @@
 <template>
-  <div class="app-container monitor-panels">
-    <el-row :gutter="10">
-      <el-col :span="8" :xs="24">
-        <el-card class="cache-panel">
-          <template #header>
-            <Collection style="width: 1em; height: 1em; vertical-align: middle;" /> <span style="vertical-align: middle;">缓存列表</span>
-            <el-button
-              style="float: right; padding: 3px 0"
-              link
-              type="primary"
-              icon="Refresh"
-              @click="refreshCacheNames()"
-            ></el-button>
-          </template>
-          <el-table
-            v-loading="loading"
-            :data="cacheNames"
-            height="100%"
-            highlight-current-row
-            @row-click="getCacheKeys"
-            style="width: 100%"
-          >
-            <el-table-column
-              label="序号"
-              width="60"
-              type="index"
-            ></el-table-column>
-
-            <el-table-column
-              label="缓存名称"
-              align="center"
-              prop="cacheName"
-              :show-overflow-tooltip="true"
-              :formatter="nameFormatter"
-            ></el-table-column>
-
-            <el-table-column
-              label="备注"
-              align="center"
-              prop="remark"
-              :show-overflow-tooltip="true"
-            />
-            <el-table-column
-              label="操作"
-              width="60"
-              align="center"
-              class-name="small-padding fixed-width"
-            >
-              <template #default="scope">
-                <el-button
-                  link
-                  type="primary"
-                  icon="Delete"
-                  @click="handleClearCacheName(scope.row)"
-                ></el-button>
-              </template>
-            </el-table-column>
-          </el-table>
-        </el-card>
-      </el-col>
-
-      <el-col :span="8" :xs="24">
-        <el-card class="cache-panel">
-          <template #header>
-            <Key style="width: 1em; height: 1em; vertical-align: middle;" /> <span style="vertical-align: middle;">键名列表</span>
-            <el-button
-              style="float: right; padding: 3px 0"
-              link
-              type="primary"
-              icon="Refresh"
-              @click="refreshCacheKeys()"
-            ></el-button>
-          </template>
-          <el-table
-            v-loading="subLoading"
-            :data="cacheKeys"
-            height="100%"
-            highlight-current-row
-            @row-click="handleCacheValue"
-            style="width: 100%"
-          >
-            <el-table-column
-              label="序号"
-              width="60"
-              type="index"
-            ></el-table-column>
-            <el-table-column
-              label="缓存键名"
-              align="center"
-              :show-overflow-tooltip="true"
-              :formatter="keyFormatter"
-            >
-            </el-table-column>
-            <el-table-column
-              label="操作"
-              width="60"
-              align="center"
-              class-name="small-padding fixed-width"
-            >
-              <template #default="scope">
-                <el-button
-                  link
-                  type="primary"
-                  icon="Delete"
-                  @click="handleClearCacheKey(scope.row)"
-                ></el-button>
-              </template>
-            </el-table-column>
-          </el-table>
-        </el-card>
-      </el-col>
-
-      <el-col :span="8" :xs="24">
-        <el-card :bordered="false" class="cache-panel">
-          <template #header>
-            <Document style="width: 1em; height: 1em; vertical-align: middle;" /> <span style="vertical-align: middle;">缓存内容</span>
-            <el-button
-              style="float: right; padding: 3px 0"
-              link
-              type="primary"
-              icon="Refresh"
-              @click="handleClearCacheAll()"
-              >清理全部</el-button
-            >
-          </template>
-          <el-form :model="cacheForm">
-            <el-row :gutter="32">
-              <el-col :offset="1" :span="22">
-                <el-form-item label="缓存名称:" prop="cacheName">
-                  <el-input v-model="cacheForm.cacheName" :readOnly="true" />
-                </el-form-item>
-              </el-col>
-              <el-col :offset="1" :span="22">
-                <el-form-item label="缓存键名:" prop="cacheKey">
-                  <el-input v-model="cacheForm.cacheKey" :readOnly="true" />
-                </el-form-item>
-              </el-col>
-              <el-col :offset="1" :span="22">
-                <el-form-item label="缓存内容:" prop="cacheValue">
-                  <el-input
-                    v-model="cacheForm.cacheValue"
-                    type="textarea"
-                    :rows="8"
-                    :readOnly="true"
-                  />
-                </el-form-item>
-              </el-col>
-            </el-row>
-          </el-form>
-        </el-card>
-      </el-col>
-    </el-row>
+  <div class="app-container monitor-sheet">
+    <div class="sections browser">
+      <section>
+        <header>
+          <h2>缓存列表</h2>
+          <el-button link type="primary" icon="Refresh" aria-label="刷新缓存列表" @click="refreshCacheNames()" />
+        </header>
+        <el-table
+          v-loading="loading"
+          :data="cacheNames"
+          height="100%"
+          highlight-current-row
+          @row-click="getCacheKeys"
+        >
+          <el-table-column label="序号" width="54" type="index" />
+          <el-table-column label="缓存名称" prop="cacheName" :show-overflow-tooltip="true" :formatter="nameFormatter" />
+          <el-table-column label="备注" prop="remark" :show-overflow-tooltip="true" />
+          <el-table-column label="操作" width="58" align="center">
+            <template #default="scope">
+              <el-button link type="danger" icon="Delete" aria-label="清理该名称下的缓存" @click="handleClearCacheName(scope.row)" />
+            </template>
+          </el-table-column>
+        </el-table>
+      </section>
+      <section>
+        <header>
+          <h2>键名列表</h2>
+          <el-button link type="primary" icon="Refresh" aria-label="刷新键名列表" @click="refreshCacheKeys()" />
+        </header>
+        <el-table
+          v-loading="subLoading"
+          :data="cacheKeys"
+          height="100%"
+          highlight-current-row
+          @row-click="handleCacheValue"
+        >
+          <el-table-column label="序号" width="54" type="index" />
+          <el-table-column label="缓存键名" :show-overflow-tooltip="true" :formatter="keyFormatter" />
+          <el-table-column label="操作" width="58" align="center">
+            <template #default="scope">
+              <el-button link type="danger" icon="Delete" aria-label="清理该缓存键" @click="handleClearCacheKey(scope.row)" />
+            </template>
+          </el-table-column>
+        </el-table>
+      </section>
+      <section>
+        <header>
+          <h2>缓存内容</h2>
+          <el-button link type="danger" icon="Delete" @click="handleClearCacheAll()">清理全部缓存</el-button>
+        </header>
+        <el-form :model="cacheForm" label-position="top">
+          <el-form-item label="缓存名称" prop="cacheName">
+            <el-input v-model="cacheForm.cacheName" :readOnly="true" />
+          </el-form-item>
+          <el-form-item label="缓存键名" prop="cacheKey">
+            <el-input v-model="cacheForm.cacheKey" :readOnly="true" />
+          </el-form-item>
+          <el-form-item label="缓存内容" prop="cacheValue">
+            <el-input v-model="cacheForm.cacheValue" type="textarea" :rows="8" :readOnly="true" />
+          </el-form-item>
+        </el-form>
+      </section>
+    </div>
   </div>
 </template>
 
@@ -244,18 +155,38 @@ function handleClearCacheAll() {
 getCacheNames()
 </script>
 
-<style scoped>
-.cache-panel {
+<style scoped lang="scss">
+@use '../panels';
+
+.monitor-sheet .browser {
+  grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(22px, 2.6cqi, 50px);
+}
+.browser section {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: max(440px, calc(100vh - var(--qx-header-height) - 245px));
+}
+.browser section:last-child { height: auto; }
+.browser header {
   display: flex;
-  flex-direction: column;
-  height: max(360px, calc(100vh - var(--qx-header-height) - 100px));
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  gap: 10px;
 }
-.cache-panel :deep(.el-card__body) {
-  min-height: 0;
-  flex: 1;
-  overflow: auto;
+.browser h2 { margin: 0; }
+.browser :deep(.el-table__row) { cursor: pointer; }
+.browser :deep(.el-table__body tr.current-row > td.el-table__cell) {
+  background: var(--qx-tint);
+  color: var(--brand);
 }
-@media (max-width: 767px) {
-  .cache-panel { height: clamp(360px, 60vh, 580px); }
+@container monitor (max-width: 1000px) {
+  .monitor-sheet .browser { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .browser section:last-child { grid-column: 1 / -1; }
+}
+@container monitor (max-width: 670px) {
+  .monitor-sheet .browser { grid-template-columns: minmax(0, 1fr); }
+  .browser section { height: clamp(300px, 45vh, 400px); }
 }
 </style>

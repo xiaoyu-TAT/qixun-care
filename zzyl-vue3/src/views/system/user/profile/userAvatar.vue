@@ -1,6 +1,9 @@
 <template>
-  <div class="user-info-head" @click="editCropper()">
-    <img :src="options.img" title="点击上传头像" class="img-circle img-lg" />
+  <div class="user-info-head">
+    <button type="button" class="avatar" title="上传头像" aria-label="上传头像" @click="editCropper()">
+      <img :src="options.img" alt="" />
+      <el-icon aria-hidden="true"><Camera /></el-icon>
+    </button>
     <el-dialog :title="title" v-model="open" width="800px" append-to-body @opened="modalOpened" @close="closeDialog">
       <el-row>
         <el-col :xs="24" :md="12" :style="{ height: '350px' }">
@@ -153,28 +156,30 @@ function closeDialog() {
 }
 </script>
 
-<style lang='scss' scoped>
-.user-info-head {
+<style scoped>
+.avatar {
+  display: block;
   position: relative;
-  display: inline-block;
-  height: 120px;
-}
-
-.user-info-head:hover:after {
-  content: "+";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  color: #eee;
-  background: rgba(0, 0, 0, 0.5);
-  font-size: 24px;
-  font-style: normal;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  cursor: pointer;
-  line-height: 110px;
+  width: 78px;
+  height: 78px;
+  padding: 0;
+  background: var(--soft);
+  border: 0;
   border-radius: 50%;
+  cursor: pointer;
 }
+.avatar img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.avatar .el-icon {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--paper);
+  color: var(--brand);
+  background: var(--soft);
+  font-size: 16px;
+}
+.avatar:hover .el-icon { color: var(--paper); background: var(--brand); }
 </style>

@@ -1,0 +1,58 @@
+// 登录页保持独立的封面纸色和表单主色。
+.folio-login {
+  --paper: #fffefa;
+  --canvas: #f6f4ef;
+  --soft: #f7f4ee;
+  --rule: #eae4d9;
+  --ink: #332a25;
+  --secondary: #73685e;
+  --brand: #914b30;
+  --negative: #b6392b;
+  --figure: "Helvetica Neue", Arial, sans-serif;
+  --serif: "Songti SC", "STSong", "Noto Serif CJK SC", SimSun, serif;
+  --el-color-primary: var(--brand);
+  --el-color-primary-light-3: #b97653;
+  --el-color-primary-dark-2: #753b26;
+  --el-color-primary-light-9: var(--qx-tint);
+  --el-border-radius-base: 6px;
+  --el-text-color-primary: var(--ink);
+  --el-text-color-regular: var(--ink);
+  --el-text-color-secondary: var(--secondary);
+  --el-text-color-placeholder: color-mix(in srgb, var(--secondary) 80%, var(--paper));
+  --el-border-color: color-mix(in srgb, var(--ink) 14%, var(--paper));
+  --el-border-color-light: var(--rule);
+  --el-fill-color: var(--soft);
+  --el-fill-color-blank: var(--paper);
+  --el-fill-color-light: var(--soft);
+  --qx-ink: var(--ink);
+  --qx-muted: var(--secondary);
+  --qx-accent: var(--brand);
+  --qx-border: var(--rule);
+  --qx-soft: var(--soft);
+  --qx-surface: var(--paper);
+  --qx-tint: color-mix(in srgb, var(--brand) 8%, var(--paper));
+  font-size: 14px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  .el-button:not(.is-link, .is-text) { border-radius: 6px; min-height: 38px; }
+  .el-button--primary:not(.is-link, .is-text, .is-plain) {
+    --el-button-bg-color: #914b30;
+    --el-button-border-color: #914b30;
+    --el-button-hover-bg-color: #793e28;
+    --el-button-hover-border-color: #793e28;
+    --el-button-active-bg-color: #6d3822;
+    font-weight: 600;
+  }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .el-input__inner:focus-visible { outline: none; }
+}
+html.dark .folio-login {
+  --paper: #2b2824;
+  --canvas: #201e1b;
+  --ink: #f9f0e5;
+  --secondary: #c4b9ac;
+  --soft: #37312c;
+  --rule: #493e35;
+  --brand: #f1b18f;
+  --negative: #ff9088;
+}

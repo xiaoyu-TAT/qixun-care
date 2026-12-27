@@ -1,42 +1,29 @@
 <template>
-  <main class="app-container qx-workspace board">
-    <header class="toolbar">
-      <div>
-        <h1>护理工作台</h1>
-        <p>{{ manager ? '全员任务' : '本人负责及待接班任务' }} · 北京时间</p>
-      </div>
-      <div class="buttons">
-        <router-link v-if="canSeeAlerts" class="alerts" to="/iot/alertData">报警记录 <el-icon><ArrowRight /></el-icon></router-link>
-        <el-button icon="Refresh" :loading="loading" @click="reload()">刷新</el-button>
-        <el-button v-if="manager" icon="Calendar" :disabled="generating" @click="openRotation">值班与轮班</el-button>
-        <el-button v-if="manager" type="primary" icon="Plus" :loading="generating" @click="generate">补排今日任务</el-button>
-      </div>
-    </header>
-    <section v-if="manager && (scheduleFailed || automatic !== undefined || summary)" class="summary" aria-label="排期结果">
-      <p v-if="scheduleFailed" class="issue">未能加载自动排期结果，请刷新。</p>
-      <template v-else-if="automatic">
-        <ScheduleResult v-if="automatic.result" :label="'自动排期 · ' + automatic.scannedAt" :result="automatic.result" />
-        <p v-else class="issue">{{ automatic.scannedAt }} 自动排期未能读取入住清单，请稍后补排并联系管理员。</p>
-        <p v-if="automatic.lastFailure && automatic.lastFailure.scannedAt !== automatic.scannedAt" class="hint">
-          上次自动排期失败于 {{ automatic.lastFailure.scannedAt }}，
-          {{ automatic.lastFailure.failedStayIds.length ? '入住编号 ' + automatic.lastFailure.failedStayIds.join('、') : '未能读取入住清单' }}。
-          请核对补排结果。
-        </p>
-      </template>
-      <p v-else-if="automatic === null" class="hint">暂无自动排期结果，请稍后刷新。</p>
-      <ScheduleResult v-if="summary" label="手动补排" :result="summary" closable @close="summary = null" />
-    </section>
-
+  <main class="app-container qx-workspace folio board">
+    <FolioHead title="护理工作台" scene="reeds">
+      <p>
+        <span>{{ applied.day ? applied.day.replace('-', ' 年 ').replace('-', ' 月 ') + ' 日' : '全部日期' }}</span>
+        <span>{{ manager ? '全员护理任务' : '本人负责及待接班任务' }} · 北京时间</span>
+      </p>
+    </FolioHead>
     <section class="task-list">
-      <nav aria-label="护理任务范围" class="tabs" :class="{ supervisor: manager }">
-        <button v-for="tab in tabs" :key="tab.key" :aria-pressed="view === tab.key" @click="changeTab(tab.key)">
-          {{ tab.label }}<span v-if="view === tab.key && !loading && !failed" class="count">{{ total }}</span>
-        </button>
-      </nav>
+      <div class="page-actions">
+        <nav aria-label="护理任务范围" class="tabs" :class="{ supervisor: manager }">
+          <button v-for="tab in tabs" :key="tab.key" :aria-pressed="view === tab.key" @click="changeTab(tab.key)">
+            {{ tab.label }}<span v-if="view === tab.key && !loading && !failed" class="count">{{ total }}</span>
+          </button>
+        </nav>
+        <div class="buttons controls">
+          <router-link v-if="canSeeAlerts" class="alerts" to="/iot/alertData"><el-icon><Bell /></el-icon>报警记录</router-link>
+          <el-button text icon="Refresh" :loading="loading" @click="reload()">刷新</el-button>
+          <el-button v-if="manager" text icon="Calendar" :disabled="generating" @click="openRotation">值班与轮班</el-button>
+          <el-button v-if="manager" type="primary" icon="Plus" :loading="generating" @click="generate">补排今日任务</el-button>
+        </div>
+      </div>
       <div class="search-info">
         <span>{{ scopeText }}</span>
         <button class="toggle" :aria-expanded="filtersOpen" @click="filtersOpen = !filtersOpen">
-          {{ filtersOpen ? '收起筛选' : '筛选' }}
+          <el-icon><Filter /></el-icon>{{ filtersOpen ? '收起筛选' : '筛选' }}
         </button>
       </div>
       <form :class="['filters', { expanded: filtersOpen }]" @submit.prevent="search">
@@ -50,10 +37,24 @@
         <el-input v-model.trim="filters.elderName" maxlength="50" placeholder="长者姓名" aria-label="长者姓名" clearable />
         <el-input v-if="manager" v-model.trim="filters.assigneeName" maxlength="50" placeholder="护理员姓名" aria-label="护理员姓名" clearable />
         <div class="buttons">
-          <el-button type="primary" icon="Search" native-type="submit">查询</el-button>
-          <el-button @click="changeTab(view)">重置</el-button>
+          <el-button type="primary" link icon="Search" native-type="submit">查询</el-button>
+          <el-button link @click="changeTab(view)">重置</el-button>
         </div>
       </form>
+      <section v-if="manager && (scheduleFailed || automatic !== undefined || summary)" class="summary" aria-label="排期结果">
+        <p v-if="scheduleFailed" class="issue">未能加载自动排期结果，请刷新。</p>
+        <template v-else-if="automatic">
+          <ScheduleResult v-if="automatic.result" :label="'自动排期 · ' + automatic.scannedAt" :result="automatic.result" />
+          <p v-else class="issue">{{ automatic.scannedAt }} 自动排期未能读取入住清单，请稍后补排并联系管理员。</p>
+          <p v-if="automatic.lastFailure && automatic.lastFailure.scannedAt !== automatic.scannedAt" class="hint">
+            上次自动排期失败于 {{ automatic.lastFailure.scannedAt }}，
+            {{ automatic.lastFailure.failedStayIds.length ? '入住编号 ' + automatic.lastFailure.failedStayIds.join('、') : '未能读取入住清单' }}。
+            请核对补排结果。
+          </p>
+        </template>
+        <p v-else-if="automatic === null" class="hint">暂无自动排期结果，请稍后刷新。</p>
+        <ScheduleResult v-if="summary" label="手动补排" :result="summary" closable @close="summary = null" />
+      </section>
       <p v-if="view === 'incoming'" class="hint">接班前请核对长者、护理项目和计划时间。确认后由你负责。</p>
       <p v-if="view === 'reminders'" class="hint">仅列出未完成的超时任务和已记录的执行异常。</p>
       <section v-loading="loading" class="tasks" aria-label="护理任务列表">
@@ -62,21 +63,25 @@
           <el-button v-else-if="applied.day" type="primary" plain @click="allDays">查看全部日期</el-button>
         </el-empty>
         <div v-if="rows.length" class="headings" aria-hidden="true">
-          <span>计划时间</span><span>护理项目 / 长者</span><span>执行状态</span><span>负责人 / 班次</span><span>操作</span>
+          <span>计划时间</span><span>长者与护理项目</span><span>床位</span>
+          <span>执行状态</span><span>负责人 / 班次</span><span>操作</span>
         </div>
-        <article v-for="row in rows" :key="row.id" :class="{ overdue: row.overdue, abnormal: row.status === 2 }">
+        <article v-for="row in rows" :key="row.id" :class="{ overdue: row.overdue }" :data-state="statusTypes[row.status]">
           <div class="time">
-            <strong><time :datetime="row.scheduledAt">{{ clock(row.scheduledAt) }}</time></strong>
-            <small>{{ date(row.scheduledAt) }}</small>
+            <time :datetime="row.scheduledAt">{{ clock(row.scheduledAt) }}</time>
+            <small v-if="applied.day !== date(row.scheduledAt)">{{ date(row.scheduledAt) }}</small>
           </div>
-          <div class="service">
-            <strong>{{ row.projectName }}</strong>
-            <small>{{ row.elderName }}<span class="bed"> · {{ row.bedNumber }} 床</span></small>
+          <div class="resident">
+            <strong>{{ row.elderName }}</strong>
+            <span>{{ row.projectName }}</span>
           </div>
+          <div class="bed">{{ row.bedNumber }} 床</div>
           <div class="state">
-            <el-tag disable-transitions :type="row.overdue ? 'danger' : statusTypes[row.status]" effect="light">
+            <strong>
+              <el-icon v-if="row.overdue || row.status === 2"><Warning /></el-icon>
+              <el-icon v-else-if="row.status === 1"><CircleCheck /></el-icon>
               {{ row.overdue ? '已超时' : statuses[row.status] }}
-            </el-tag>
+            </strong>
             <small v-if="row.status === 0">时限 {{ relativeTime(row, row.dueAt) }}</small>
             <small v-else-if="row.executedAt">记录于 {{ relativeTime(row, row.executedAt) }}</small>
           </div>
@@ -87,15 +92,15 @@
             <small v-else>{{ shifts[row.shiftNo] }}</small>
           </div>
           <div class="actions">
-            <el-button v-for="(action, index) in actions(row)" :key="action" type="primary"
-              :link="index > 0" :plain="action === 'assign' && index === 0" @click="openTask(row, action)">
+            <el-button v-for="(action, index) in actions(row)" :key="action" link
+              :class="{ lead: index === 0 }" @click="openTask(row, action)">
               {{ action === 'assign' && row.assigneeId ? '转派' : labels[action] }}
             </el-button>
             <el-button link @click="openTask(row, 'detail')">详情</el-button>
           </div>
         </article>
       </section>
-      <el-pagination v-if="total > 10" layout="prev, pager, next" :pager-count="5" :total="total"
+      <el-pagination v-if="total > 10" layout="total, prev, pager, next" :pager-count="5" :total="total"
         :page-size="10" :current-page="pageNum" @current-change="load" />
     </section>
     <RotationDialog v-if="manager && rotationOpen" :initial-day="applied.day" @close="rotationOpen = false" />
@@ -105,6 +110,7 @@
 </template>
 
 <script setup name="Arrange">
+import FolioHead from '@/components/FolioHead/index.vue'
 import { computed, getCurrentInstance, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from 'vue'
 import { automaticSchedule, generateToday, listCareTasks } from '@/api/nursing/care'
 import CareDialog from './CareDialog.vue'
@@ -306,117 +312,193 @@ onBeforeUnmount(stop)
 
 <style scoped>
 .board {
-  container-type: inline-size;
-  --task-columns: 112px minmax(140px, 1.5fr) minmax(116px, 1fr) minmax(122px, 1.1fr) minmax(238px, 1.3fr);
-  color: var(--qx-ink);
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
+  --done: #506649;
+  line-height: 1.5;
 }
-.toolbar, .buttons, .actions, .tabs, .search-info, .alerts {
+html.dark .board { --done: #b1caa8; }
+.buttons, .actions, .tabs, .search-info, .alerts {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
+  align-items: center;
   gap: 10px;
 }
-.toolbar, .search-info { justify-content: space-between; }
-.toolbar { margin-bottom: 18px; }
-h1 { margin: 0; font-weight: 650; font-size: 23px; }
-.toolbar p, .search-info, .hint, small { color: var(--qx-muted); font-size: 13px; }
-.toolbar p { margin: 6px 0 0; }
-.buttons :deep(.el-button + .el-button), .actions :deep(.el-button + .el-button) { margin-left: 0; }
-.alerts { gap: 4px; margin-right: 8px; color: var(--qx-accent); line-height: 34px; }
-.alerts:hover { text-decoration: underline; }
-.summary { margin-bottom: 14px; overflow-wrap: anywhere; }
-.issue, .hint { margin: 8px 0; line-height: 1.6; }
-.issue { color: var(--el-color-danger); }
+.buttons :deep(.el-button + .el-button), .actions :deep(.el-button + .el-button) { margin: 0; }
+.alerts, .buttons :deep(.is-link) { color: var(--secondary); min-height: 36px; padding: 0 6px; }
+.alerts { gap: 6px; margin-right: 4px; font-weight: 500; }
+.alerts .el-icon { font-size: 17px; }
+.alerts:hover, .buttons :deep(.is-link:hover) { color: var(--brand); }
 .task-list {
-  background: var(--qx-surface);
-  box-shadow: var(--qx-shadow);
-  border: 1px solid var(--qx-border);
-  border-radius: 16px;
-  padding: 0 20px;
+  padding-bottom: 12px;
 }
-.tabs { gap: 0 clamp(18px, 2.5vw, 36px); border-bottom: 1px solid var(--qx-border); }
-.tabs button, .toggle {
+.folio-head p { display: flex; gap: 4px 15px; flex-wrap: wrap; }
+.controls { gap: 6px; }
+.controls .el-button.is-text { padding-inline: 8px; color: var(--secondary); }
+.controls .el-button--primary { margin-left: 6px; }
+.tabs { gap: 0 clamp(16px, 2.1cqi, 35px); }
+.toggle {
   display: inline-flex;
-  gap: 6px;
   align-items: center;
-  justify-content: center;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  background: transparent;
+  gap: 6px;
   border: 0;
-  padding: 0;
-  min-height: 42px;
+  background: transparent;
+  min-height: 36px;
+  font: inherit;
+  color: var(--brand);
+  cursor: pointer;
 }
-.tabs button { color: var(--qx-muted); min-height: 56px; border-bottom: 3px solid transparent; }
-.tabs button:hover, .toggle { color: var(--qx-accent); }
-.tabs button[aria-pressed="true"] { border-color: currentColor; color: var(--qx-accent); font-weight: 600; }
-.count { font-size: 12px; line-height: 20px; min-width: 22px; padding: 0 6px; border-radius: 10px; background: var(--qx-tint); }
+.count { font: 500 14px/1 var(--figure); }
+.summary { min-width: 0; padding: 0 0 17px; overflow-wrap: anywhere; }
+.summary :deep(.el-alert) {
+  --el-alert-padding: 0;
+  --el-alert-bg-color: transparent;
+  --el-color-success: var(--secondary);
+  --el-color-warning: var(--negative);
+  border-radius: 0;
+}
+.summary :deep(.el-alert__icon) { font-size: 16px; width: 16px; }
+.summary :deep(.el-alert--success .el-alert__icon) { color: var(--done); }
+.summary :deep(.el-alert__title .summary) { column-gap: 12px; }
+.summary :deep(.el-alert__title strong) { font-weight: 500; }
+.summary :deep(.el-alert__title span) { color: inherit; }
+.summary :deep(.el-alert__close-btn) { top: 4px; right: 2px; }
+.summary :deep(.el-alert:has(.el-alert__close-btn)) { padding-right: 28px; }
+.issue, .hint { margin: 0; line-height: 1.6; font-size: 13px; color: var(--secondary); }
+.issue, .summary .hint:not(:only-child) { color: var(--negative); }
 .search-info { display: none; overflow-wrap: anywhere; }
-.filters { display: flex; gap: 10px; align-items: center; padding: 16px 0; }
+.filters { display: flex; gap: clamp(16px, 2.5cqi, 48px); align-items: center; padding: 12px 0 20px; }
 .filters > :deep(.el-select), .filters > :deep(.el-input) { flex: 1; min-width: 0; width: 100%; }
-.filters > :deep(.el-date-editor) { flex: 1.25; min-width: 0; width: 100%; }
-.task-list > .hint { margin: 0 0 12px; }
-.tasks { min-height: 100px; }
+.filters > :deep(.el-date-editor) { flex: 1.16; height: auto; }
+.filters .buttons { flex: none; }
+.task-list > .hint { margin-bottom: 12px; }
+
+.tasks {
+  --axis: clamp(94px, 9cqi, 120px);
+  --indent: calc(var(--axis) + 27px);
+  --edge: 10px;
+  --hairline: color-mix(in srgb, var(--brand) 24%, var(--rule));
+  min-height: 100px;
+}
 .headings, article {
   display: grid;
+  grid-template-columns: calc(var(--indent) - 14px) minmax(165px, 1.4fr) .83fr 1fr 1.12fr minmax(236px, 1.4fr);
+  column-gap: 14px;
   align-items: center;
-  grid-template-columns: var(--task-columns);
-  gap: 14px;
-  padding: 15px 14px;
+  padding-inline: var(--edge);
   overflow-wrap: anywhere;
 }
-.headings { background: var(--el-fill-color-light); border-radius: 9px; color: var(--qx-muted); font-size: 13px; padding-block: 11px; }
+.headings {
+  padding-block: 10px;
+  color: var(--secondary);
+  border-block: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 500;
+}
 .headings span:last-child { text-align: right; }
-article { position: relative; }
-article + article { border-top: 1px solid var(--qx-border); }
-article:hover { background: var(--el-fill-color-extra-light); }
-article.overdue::before, article.abnormal::before {
+article { position: relative; padding-block: 13px; --tone: var(--secondary); --center: var(--paper); }
+article[data-state="success"] { --tone: var(--done); --center: var(--done); }
+article[data-state="info"] { --tone: var(--secondary); }
+article.overdue, article[data-state="danger"] { --tone: var(--negative); --center: var(--negative); }
+article.overdue { background: linear-gradient(90deg, color-mix(in srgb, var(--negative) 6%, transparent), transparent 76%); }
+article:hover, article:focus-within { background: color-mix(in srgb, var(--brand) 4%, var(--paper)); }
+article::before, article + article::after { content: ''; position: absolute; }
+article::before {
+  left: calc(var(--edge) + var(--axis));
+  inset-block: 0;
+  width: 1px;
+  background: var(--hairline);
+}
+article + article::after { inset: 0 var(--edge) auto calc(var(--edge) + var(--indent)); border-top: 1px solid var(--rule); }
+.time { position: relative; font-family: var(--figure); }
+.time::after {
   content: '';
   position: absolute;
-  inset: 14px auto 14px 0;
-  width: 3px;
-  background: var(--el-color-danger);
-  border-radius: 4px;
+  left: calc(var(--axis) - 4px);
+  top: 50%;
+  transform: translateY(-50%);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--center);
+  border: 1px solid var(--tone);
 }
-strong { font-size: 15px; font-weight: 600; }
-.time strong { font-size: 20px; }
-small { display: block; margin-top: 5px; line-height: 1.4; }
-.overdue .time strong, .overdue .state small { color: var(--el-color-danger); }
-.pending, .unassigned { color: var(--el-color-warning-dark-2); font-weight: 600; }
-.unassigned { display: inline-flex; align-items: center; gap: 7px; }
-.unassigned::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--el-color-warning); }
-.actions { justify-content: flex-end; column-gap: 14px; }
-.actions :deep(.el-button:not(.is-link)) { padding-inline: 12px; }
-.el-pagination { justify-content: center; padding: 16px 0; }
-@container (max-width: 940px) {
+.overdue .time::after { box-shadow: 0 0 0 4px color-mix(in srgb, var(--negative) 11%, var(--paper)); }
+time { display: block; font: 400 25px/1.25 var(--numerals); font-variant-numeric: tabular-nums lining-nums; }
+small { display: block; margin-top: 3px; color: var(--secondary); font-size: 13px; }
+.resident { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 18px; }
+.resident strong { font-size: 16px; font-weight: 600; min-width: 3em; }
+.resident span { font-size: 15px; }
+.bed { font-size: 14px; }
+.owner { font-weight: 450; }
+.owner small { font-weight: 400; }
+.state strong { display: flex; align-items: center; gap: 5px; font-weight: 500; color: var(--tone); }
+.overdue time, .overdue .state small { color: var(--negative); }
+.pending, .unassigned { color: var(--brand); }
+.actions { justify-content: flex-end; gap: 5px 14px; }
+.actions :deep(.el-button) { min-height: 34px; padding: 0 2px; border: 0; color: var(--secondary); }
+.actions :deep(.lead) { color: var(--brand); font-weight: 600; }
+.actions :deep(.el-button:hover) { color: var(--brand); text-decoration: underline; text-underline-offset: 4px; }
+.el-pagination { justify-content: flex-end; flex-wrap: wrap; padding: 14px 0 2px; border-top: 1px solid var(--rule); }
+.el-pagination :deep(.el-pager li.is-active) { color: var(--brand); background: var(--qx-tint); border-radius: 5px; }
+
+@container (max-width: 1060px) {
+  .board .page-actions { column-gap: 8px; }
+  .tabs { gap: 0 16px; }
+  .page-actions .buttons { gap: 3px; }
+}
+@container (max-width: 960px) {
+  .resident { flex-direction: column; }
   .filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .headings, article { grid-template-columns: 96px minmax(100px, 1fr) 110px 116px minmax(140px, 1fr); gap: 12px; padding-inline: 10px; }
-  .actions { gap: 6px 10px; }
+  .tasks { --axis: 96px; --indent: 116px; --edge: 8px; }
+  .headings, article { grid-template-columns: 106px 1.1fr 1fr 100px 100px minmax(150px, 1.8fr); column-gap: 10px; }
+  time { font-size: 20px; }
+  .actions { gap: 0 9px; }
 }
-@container (max-width: 720px) {
-  .toolbar { margin-bottom: 12px; }
-  .toolbar .buttons { gap: 8px; }
-  .toolbar .buttons :deep(.el-button) { margin: 0; }
-  .task-list { padding: 0 12px; }
-  .headings { display: none; }
-  .tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 4px; padding: 7px 0; }
+@container (max-width: 750px) {
+  .buttons { gap: 8px; }
+  .buttons :deep(.el-button), .filters :deep(.el-input__wrapper), .filters :deep(.el-select__wrapper) { min-height: 40px; padding-inline: 9px; }
+  .tabs { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; }
   .tabs.supervisor { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .tabs button { min-height: 42px; font-size: 14px; border: 0; border-radius: 8px; }
-  .tabs button[aria-pressed="true"] { background: var(--qx-tint); }
-  .count { padding: 0; min-width: 0; }
-  .search-info { display: flex; }
+  .board .page-actions .tabs button { min-height: 42px; gap: 5px; font-size: 14px; }
+  .count { font-size: 13px; }
+  .summary { width: 100%; border-top: 1px solid var(--rule); }
+  .summary { padding: 9px 0 14px; }
+  .search-info { display: flex; justify-content: space-between; padding-block: 5px; font-size: 13px; color: var(--secondary); border-bottom: 1px solid var(--rule); }
   .search-info > span { flex: 1; }
+  .toggle { padding: 0 4px; }
   .filters { display: none; }
-  .filters.expanded { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 0 12px; }
+  .filters.expanded { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px 0; }
   .filters .buttons { grid-column: 1/-1; }
-  article { grid-template-columns: minmax(0, 1fr) minmax(104px, 38%); padding: 14px 6px 10px 12px; gap: 10px; border-top: 1px solid var(--qx-border); }
-  .state, .owner { text-align: right; }
-  .state { grid-area: 1 / 2; }
-  .actions { grid-column: 1/-1; justify-content: flex-start; gap: 6px 14px; }
-  .actions :deep(.el-button), .buttons :deep(.el-button), .filters :deep(.el-input__wrapper), .filters :deep(.el-select__wrapper) { min-height: 40px; padding-inline: 9px; }
-  .actions :deep(.is-link) { padding: 0; }
+  .headings { display: none; }
+  .tasks { --axis: 82px; --indent: 100px; --edge: 0px; }
+  article { grid-template-columns: calc(var(--indent) - 8px) minmax(0, 1fr) minmax(86px, .85fr); gap: 8px; align-items: start; padding-block: 16px 9px; }
+  .time { grid-area: 1 / 1 / 3 / 2; }
+  time { font-size: 18px; }
+  .time::after { top: 11px; }
+  .time small { font-size: 12px; }
+  .resident { grid-area: 1 / 2; }
+  .bed { grid-area: 2 / 2; color: var(--secondary); }
+  .state strong { justify-content: flex-end; }
+  .state { grid-area: 1 / 3; text-align: right; }
+  .owner { grid-area: 2 / 3; text-align: right; }
+  .actions { grid-column: 2 / -1; justify-content: flex-start; gap: 4px 11px; }
+  .actions :deep(.el-button) { min-height: 38px; }
+  .el-pagination { justify-content: center; }
+}
+@container (max-width: 620px) {
+  .folio-head p { flex-direction: column; gap: 0; }
+  .folio-head p span:last-child { max-width: 52cqi; }
+}
+@container (max-width: 508px) {
+  .page-actions .buttons:has(.el-button--primary) { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .page-actions .buttons > :last-child:nth-child(3) { grid-column: 1 / -1; }
+  .summary :deep(.el-alert__title strong) { flex-basis: 100%; }
+  .el-pagination :deep(.el-pagination__total) { display: none; }
+}
+@container (max-width: 345px) {
+  .tabs.supervisor { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tasks { --axis: 62px; --indent: 77px; }
+  .time small { max-width: 56px; }
+  .actions { gap: 0 6px; }
+  .filters.expanded { grid-template-columns: minmax(0, 1fr); }
 }
 </style>
