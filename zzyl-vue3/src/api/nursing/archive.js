@@ -2,10 +2,10 @@ import request from '@/utils/request'
 
 const path = '/nursing/archive'
 
-export function search(elderName, params) {
+export function search(elderName, { scope, ...params }) {
   return request({
     url: path + '/search', method: 'post', params,
-    data: { elderName }, headers: { repeatSubmit: false }
+    data: { elderName, scope }, headers: { repeatSubmit: false }
   })
 }
 

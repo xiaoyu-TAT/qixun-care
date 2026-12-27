@@ -79,7 +79,9 @@ class ResidentArchiveTest
         {
             var factory = new SqlSessionFactoryBean();
             factory.setDataSource(source);
-            factory.setMapperLocations(new ClassPathResource("mapper/nursing/CareTaskMapper.xml"),
+            factory.setTypeAliasesPackage("com.zzyl.nursing.domain");
+            factory.setMapperLocations(new ClassPathResource("mapper/nursing/CheckInMapper.xml"),
+                new ClassPathResource("mapper/nursing/CareTaskMapper.xml"),
                 new ClassPathResource("mapper/nursing/BookingOrderMapper.xml"),
                 new ClassPathResource("mapper/nursing/InsightMetricsMapper.xml"),
                 new ClassPathResource("mapper/nursing/ArchiveMapper.xml"));
@@ -108,6 +110,9 @@ class ResidentArchiveTest
             + "(111,11,'合成甲','111111111111111111',1,'甲床','一级',0,'2020-01-01','2099-01-01','2020-01-01'),"
             + "(112,12,'合成甲','222222222222222222',2,'乙床','二级',0,'2021-01-01','2099-01-01','2021-01-01'),"
             + "(101,11,'合成旧名','111111111111111111',2,'旧床','三级',1,'2018-01-01','2019-01-01','2018-01-01')");
+        contracts();
+        db.execute("create table bed(id bigint, bed_status int)");
+        db.update("insert into bed values (1,1),(2,1)");
         login("*:*:*");
     }
 
@@ -170,8 +175,96 @@ class ResidentArchiveTest
     }
 
     @Test
+    void directoryAndEveryBusinessSectionRequireEffectiveStayWithoutHistoryPermission() throws Exception
+    {
+        login(ARCHIVE, LIST, CARE, "nursing:care:manage", "nursing:alertData:list", "nursing:healthAssessment:list",
+            "nursing:order:list", "nursing:insights:list");
+        db.update("update contract set start_date='2098-01-01',status=0 where check_in_id=111");
+        mvc.perform(post(ROOT + "search").contentType("application/json").content("{}"))
+            .andExpect(jsonPath("$.total").value(1)).andExpect(jsonPath("$.rows[0].checkInId").value("112"))
+            .andExpect(jsonPath("$.rows[0].stayState").value("ACTIVE"));
+        mvc.perform(post(ROOT + "search").contentType("application/json").content("{\"scope\":\"RESERVED\"}"))
+            .andExpect(jsonPath("$.code").value(403));
+        for (String section : new String[]{"care", "transfers", "watch", "alerts", "personalAlerts", "assessments", "orders"})
+            mvc.perform(get(CURRENT + section).param("scope", "ACTIVE")).andExpect(jsonPath("$.code").value(403));
+        db.update("update contract set start_date='2020-01-01',end_date='2021-01-01',status=1 where check_in_id=111");
+        mvc.perform(get(CURRENT + "care")).andExpect(jsonPath("$.code").value(403));
+        db.update("update contract set end_date='2099-01-01',status=3 where check_in_id=111");
+        mvc.perform(get(CURRENT + "alerts")).andExpect(jsonPath("$.code").value(403));
+        db.update("update bed set bed_status=0 where id=2");
+        mvc.perform(post(ROOT + "search").contentType("application/json").content("{\"scope\":\"ACTIVE\"}"))
+            .andExpect(jsonPath("$.total").value(0)).andExpect(jsonPath("$.rows").isEmpty());
+        mvc.perform(get(ROOT + "112/assessments")).andExpect(jsonPath("$.code").value(403));
+    }
+
+    @Test
+    void historyUsesEffectiveStateAndAppliesSelectedScopeBeforePagination() throws Exception
+    {
+        login(ARCHIVE, LIST, QUERY);
+        db.update("update contract set start_date='2098-01-01',status=0 where check_in_id=111");
+        mvc.perform(post(ROOT + "search").contentType("application/json").content("{}"))
+            .andExpect(jsonPath("$.total").value(3)).andExpect(jsonPath("$.rows[0].stayState").value("ACTIVE"))
+            .andExpect(jsonPath("$.rows[1].stayState").value("RESERVED"))
+            .andExpect(jsonPath("$.rows[2].stayState").value("CLOSED"));
+        mvc.perform(get(CURRENT + "stays").param("scope", "CLOSED").param("pageSize", "1"))
+            .andExpect(jsonPath("$.total").value(1)).andExpect(jsonPath("$.rows[0].checkInId").value("101"))
+            .andExpect(jsonPath("$.rows[0].stayState").value("CLOSED"));
+        mvc.perform(get(CURRENT + "stays").param("scope", "ACTIVE"))
+            .andExpect(jsonPath("$.total").value(0)).andExpect(jsonPath("$.rows").isEmpty());
+        assertState("RESERVED");
+        db.update("update contract set start_date='2020-01-01' where check_in_id=111");
+        assertState("ACTIVE");
+        db.update("update check_in set create_time='2098-01-01' where id=111");
+        assertState("RESERVED");
+        db.update("update check_in set create_time='2020-01-01',end_date='2022-01-01' where id=111");
+        assertState("EXPIRED");
+        db.update("update check_in set end_date='2099-01-01' where id=111");
+        db.update("update contract set end_date='2023-01-01',status=1 where check_in_id=111");
+        assertState("EXPIRED");
+        db.update("update contract set status=3 where check_in_id=111");
+        assertState("TERMINATED");
+        mvc.perform(post(ROOT + "search").contentType("application/json").content("{\"scope\":\"CLOSED\"}")
+            .param("pageSize", "1")).andExpect(jsonPath("$.total").value(1))
+            .andExpect(jsonPath("$.rows[0].checkInId").value("101"));
+    }
+
+    private void assertState(String expected) throws Exception
+    {
+        mvc.perform(get(CURRENT + "stays")).andExpect(jsonPath("$.rows[0].stayState").value(expected))
+            .andExpect(jsonPath("$.rows[1].stayState").value("CLOSED"));
+        mvc.perform(post(ROOT + "search").contentType("application/json")
+                .content("{\"elderName\":\"合成甲\",\"scope\":\"" + expected + "\"}").param("pageSize", "1"))
+            .andExpect(jsonPath("$.total").value("ACTIVE".equals(expected) ? 2 : 1))
+            .andExpect(jsonPath("$.rows[0].stayState").value(expected));
+    }
+
+    @Test
+    void inconsistentOrMissingAssociationsAreReviewOnlyAndMissingIdIsDistinct() throws Exception
+    {
+        for (String change : new String[]{"update contract set elder_id=12 where check_in_id=111",
+            "update contract set elder_id=11 where check_in_id=111; update elder set bed_id=2 where id=11",
+            "update elder set bed_id=1 where id=11; delete from bed where id=1",
+            "insert into bed values(1,1); delete from elder where id=11"})
+        {
+            db.execute(change);
+            login(ARCHIVE, LIST, QUERY);
+            assertState("REVIEW");
+            login(ARCHIVE, LIST, "nursing:alertData:list");
+            mvc.perform(get(CURRENT + "alerts")).andExpect(jsonPath("$.code").value(403));
+            mvc.perform(post(ROOT + "search").contentType("application/json").content("{}"))
+                .andExpect(jsonPath("$.total").value(1)).andExpect(jsonPath("$.rows[0].checkInId").value("112"));
+        }
+        login(ARCHIVE, LIST, QUERY);
+        for (String section : new String[]{"stays", "contract", "changes"})
+            mvc.perform(get(ROOT + "9999/" + section)).andExpect(jsonPath("$.code").value(404));
+    }
+
+    @Test
     void invalidFiltersAndMissingDependenciesDoNotRevealDiagnostics() throws Exception
     {
+        mvc.perform(post(ROOT + "search").contentType("application/json").content("{\"scope\":\"UNKNOWN\"}"))
+            .andExpect(jsonPath("$.code").value(500));
+        mvc.perform(get(CURRENT + "stays").param("scope", "UNKNOWN")).andExpect(jsonPath("$.code").value(500));
         for (String size : new String[]{"0", "101", "格式错误"})
             mvc.perform(get(CURRENT + "stays").param("pageSize", size)).andExpect(jsonPath("$.code").value(500))
                 .andExpect(content().string(not(containsString("格式错误"))));
@@ -193,18 +286,20 @@ class ResidentArchiveTest
             + "(1,111,11,'本次合同','新合同编号','00000000001',1,'2020-01-01','2020-01-01','2099-01-01','合成附件'),"
             + "(2,101,11,'前次合同','旧合同编号','00000000002',2,'2018-01-01','2018-01-01','2019-01-01','合成附件')");
         db.execute("create table elder(id bigint, status int, bed_id bigint)");
-        db.update("insert into elder values(11,1,1)");
+        db.update("insert into elder values(11,1,1),(12,1,2)");
+        db.update("insert into contract(id,check_in_id,elder_id,status,start_date,end_date) "
+            + "values (3,112,12,1,'2021-01-01','2099-01-01')");
     }
 
     @Test
     void historicalProfileAndContractUseOnlySelectedSnapshot() throws Exception
     {
-        contracts();
         db.execute("create table check_in_config(check_in_id bigint, fee_start_date timestamp, fee_end_date timestamp, "
             + "deposit decimal, nursing_fee decimal, bed_fee decimal)");
         db.update("insert into check_in_config values (101,'2018-01-01','2019-01-01',100,200,300)");
         login(ARCHIVE, LIST, QUERY, "nursing:checkIn:sensitive");
         mvc.perform(get(PREVIOUS + "profile"))
+            .andExpect(jsonPath("$.data.stayState").value("CLOSED"))
             .andExpect(jsonPath("$.data.bedNumber").value("旧床"))
             .andExpect(jsonPath("$.data.nursingLevelName").value("三级"))
             .andExpect(jsonPath("$.data.elderName").value("合成旧名"))
@@ -214,6 +309,7 @@ class ResidentArchiveTest
             .andExpect(jsonPath("$.data.phoneTail").value("0002"))
             .andExpect(content().string(not(containsString("合成附件"))))
             .andExpect(content().string(not(containsString("00000000002"))));
+        db.update("delete from contract where check_in_id=112");
         mvc.perform(get(ROOT + "112/contract")).andExpect(jsonPath("$.code").value(200))
             .andExpect(jsonPath("$.data").doesNotExist());
         mvc.perform(get(ROOT + "9999/profile")).andExpect(jsonPath("$.code").value(404));
@@ -316,7 +412,6 @@ class ResidentArchiveTest
     @Test
     void ordersAndBillsCannotRestoreExpiredFamilyAccess() throws Exception
     {
-        contracts();
         db.execute("create table family_member(id bigint, phone varchar)");
         db.execute("create table family_watch_link(id bigint, member_id bigint, check_in_id bigint)");
         db.execute("create table care_order(id bigint, elder_id bigint, check_in_id bigint, link_id bigint, member_id bigint, "
@@ -354,8 +449,6 @@ class ResidentArchiveTest
 
     private void staffing()
     {
-        contracts();
-        db.execute("create table bed(id bigint, bed_status int)");
         db.execute("create table sys_user(user_id bigint, nick_name varchar, status varchar, del_flag varchar)");
         db.execute("create table sys_role(role_id bigint, role_key varchar, status varchar, del_flag varchar)");
         db.execute("create table sys_user_role(user_id bigint, role_id bigint)");
@@ -364,7 +457,6 @@ class ResidentArchiveTest
         db.execute("create table care_duty(user_id bigint, check_in_id bigint, shift_no int)");
         db.execute("create table care_task(id bigint, check_in_id bigint, elder_id bigint, project_name varchar, "
             + "plan_name varchar, scheduled_at timestamp, executed_at timestamp, status int, assignee_id bigint, pending_to_id bigint)");
-        db.update("insert into bed values (1,1)");
         db.update("insert into sys_user values (7,'员工甲','0','0'),(8,'员工乙','0','0')");
         db.update("insert into sys_role values (1,'iot_nurse','0','0')");
         db.update("insert into sys_user_role values (7,1)");

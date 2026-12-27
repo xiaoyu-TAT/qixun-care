@@ -21,17 +21,22 @@ public class ArchiveService
     private final ArchiveMapper archive;
     private final HealthMetrics health;
 
-    public List<ArchiveMapper.Stay> search(String name, BookingPage page)
+    public List<ArchiveMapper.Stay> search(String name, String scope, BookingPage page)
     {
-        boolean history = canReadHistory();
+        if (!canReadHistory())
+        {
+            if (scope != null && !"ACTIVE".equals(scope)) throw historyDenied();
+            scope = "ACTIVE";
+        }
         startPage(page);
-        return archive.search(name == null ? null : name.strip(), history);
+        return archive.search(name == null ? null : name.strip(), scope);
     }
 
-    public List<ArchiveMapper.Stay> stays(Long id, BookingPage page)
+    public List<ArchiveMapper.Stay> stays(Long id, String scope, BookingPage page)
     {
+        requireVisible(id);
         startPage(page);
-        return archive.stays(id);
+        return archive.stays(id, scope);
     }
 
     public ArchiveMapper.Profile profile(Long id)
@@ -43,6 +48,7 @@ public class ArchiveService
 
     public ArchiveMapper.Agreement contract(Long id)
     {
+        requireVisible(id);
         return archive.contract(id);
     }
 
@@ -73,6 +79,8 @@ public class ArchiveService
 
     public HealthMetrics.Report watch(Long id, int days)
     {
+        if (!"ACTIVE".equals(requireVisible(id)))
+            throw new ServiceException("仅可查看当前在住的手表趋势，请重新选择入住记录。", 403);
         return health.report(SecurityUtils.getUserId(), SecurityUtils.hasPermi("nursing:care:manage"),
                              id, new MetricWindow(days, MetricWindow.now()));
     }
@@ -100,12 +108,17 @@ public class ArchiveService
     }
 
     // 仅有入住列表权限时沿用原列表的在住范围。直接按编号读其他栏目也要核对。
-    private void requireVisible(Long id)
+    private String requireVisible(Long id)
     {
-        Integer status = archive.status(id);
-        if (status == null) throw missing();
-        if (status != 0 && !canReadHistory())
-            throw new ServiceException("你没有查看历次入住的权限，请联系管理员授权。", 403);
+        String state = archive.stayState(id);
+        if (state == null) throw missing();
+        if (!"ACTIVE".equals(state) && !canReadHistory()) throw historyDenied();
+        return state;
+    }
+
+    private static ServiceException historyDenied()
+    {
+        return new ServiceException("你只能查看当前在住记录，如需查看其他入住记录请联系管理员授权。", 403);
     }
 
     private static boolean canReadHistory()

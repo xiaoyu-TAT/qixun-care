@@ -10,6 +10,7 @@ import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import javax.servlet.http.HttpServletResponse;
 import javax.validation.Valid;
+import javax.validation.constraints.Pattern;
 import javax.validation.constraints.Size;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -42,7 +43,15 @@ public class ArchiveController extends BaseController
 
     @Getter
     @Setter
-    public static class Search
+    public static class StateFilter
+    {
+        @Pattern(regexp = "ACTIVE|RESERVED|EXPIRED|TERMINATED|REVIEW|CLOSED")
+        private String scope;
+    }
+
+    @Getter
+    @Setter
+    public static class Search extends StateFilter
     {
         @Size(max = 50)
         private String elderName;
@@ -53,15 +62,16 @@ public class ArchiveController extends BaseController
     @PostMapping("/search")
     public TableDataInfo<ArchiveMapper.Stay> search(@Valid @RequestBody Search input, @Validated BookingPage page)
     {
-        return getDataTable(service.search(input.getElderName(), page));
+        return getDataTable(service.search(input.getElderName(), input.getScope(), page));
     }
 
     @ApiOperation("查询同一长者的历次入住")
     @PreAuthorize(DETAIL)
     @GetMapping("/{id}/stays")
-    public TableDataInfo<ArchiveMapper.Stay> stays(@PathVariable Long id, @Validated BookingPage page)
+    public TableDataInfo<ArchiveMapper.Stay> stays(@PathVariable Long id, @Validated StateFilter filter,
+                                                    @Validated BookingPage page)
     {
-        return getDataTable(service.stays(id, page));
+        return getDataTable(service.stays(id, filter.getScope(), page));
     }
 
     @ApiOperation("查看本次登记资料和计费配置")
@@ -163,7 +173,7 @@ public class ArchiveController extends BaseController
     @ExceptionHandler({BindException.class, MethodArgumentTypeMismatchException.class, HttpMessageNotReadableException.class})
     public AjaxResult invalid()
     {
-        return error("请核对姓名、入住编号和分页参数，姓名最多 50 个字，每页可查 1 至 100 条。");
+        return error("请核对姓名、入住状态、编号和分页参数，姓名最多 50 个字，每页可查 1 至 100 条。");
     }
 
     @ExceptionHandler(Exception.class)

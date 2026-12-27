@@ -1,32 +1,49 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.zzyl.nursing.archive.mapper.ArchiveMapper">
+    <!-- 历史快照不能因长者或床位丢失而消失。缺关联的未退住记录只能待核对。 -->
+    <sql id="stayFrom">
+        from check_in i
+        left join elder e on e.id = i.elder_id
+        left join bed b on b.id = i.bed_id
+        left join contract k on k.check_in_id = i.id and k.elder_id = i.elder_id
+    </sql>
+    <sql id="effectiveState">
+        case when i.status = 0 and (e.status is null or b.bed_status is null) then 'REVIEW'
+             else <include refid="com.zzyl.nursing.mapper.CheckInMapper.stayState"/> end
+    </sql>
     <!-- 仅取本次登记快照，避免用当前 elder 覆盖已退住的姓名或床位。 -->
     <sql id="stay">
-        c.id as checkInId, c.elder_name as elderName, c.bed_number as bedNumber,
-        c.nursing_level_name as nursingLevelName, c.status, c.start_date as startDate, c.end_date as endDate,
-        case when char_length(c.id_card_no) = 18 then right(c.id_card_no, 4) end as cardTail
+        i.id as checkInId, i.elder_name as elderName, i.bed_number as bedNumber,
+        i.nursing_level_name as nursingLevelName, i.status, <include refid="effectiveState"/> as stayState,
+        i.start_date as startDate, i.end_date as endDate,
+        case when char_length(i.id_card_no) = 18 then right(i.id_card_no, 4) end as cardTail
+    </sql>
+    <sql id="scopeFilter">
+        <if test="scope == 'ACTIVE'">and i.status = 0</if>
+        <if test="scope != null">and <include refid="effectiveState"/> = #{scope}</if>
     </sql>
     <select id="search" resultType="com.zzyl.nursing.archive.mapper.ArchiveMapper$Stay">
-        select <include refid="stay"/> from check_in c
+        select <include refid="stay"/> <include refid="stayFrom"/>
         <where>
-            <if test="!includeHistory">and c.status = 0</if>
-            <if test="name != null and name != ''">and locate(#{name}, c.elder_name) > 0</if>
+            <include refid="scopeFilter"/>
+            <if test="name != null and name != ''">and locate(#{name}, i.elder_name) > 0</if>
         </where>
-        order by c.status, c.create_time desc, c.id desc
+        order by i.status, i.create_time desc, i.id desc
     </select>
     <select id="stays" resultType="com.zzyl.nursing.archive.mapper.ArchiveMapper$Stay">
-        select <include refid="stay"/>
-        from check_in anchor join check_in c on c.elder_id = anchor.elder_id
-        where anchor.id = #{id} order by c.create_time desc, c.id desc
+        select <include refid="stay"/> <include refid="stayFrom"/>
+        join check_in anchor on i.elder_id = anchor.elder_id
+        where anchor.id = #{id} <include refid="scopeFilter"/>
+        order by i.create_time desc, i.id desc
     </select>
-    <select id="status" resultType="int">
-        select status from check_in where id = #{id}
+    <select id="stayState" resultType="string">
+        select <include refid="effectiveState"/> <include refid="stayFrom"/> where i.id = #{id}
     </select>
     <select id="profile" resultType="com.zzyl.nursing.archive.mapper.ArchiveMapper$Profile">
-        select <include refid="stay"/>, c.create_time as createTime, f.fee_start_date as feeStartDate,
+        select <include refid="stay"/>, i.create_time as createTime, f.fee_start_date as feeStartDate,
                f.fee_end_date as feeEndDate, f.deposit, f.nursing_fee as nursingFee, f.bed_fee as bedFee
-        from check_in c left join check_in_config f on f.check_in_id = c.id where c.id = #{id}
+        <include refid="stayFrom"/> left join check_in_config f on f.check_in_id = i.id where i.id = #{id}
     </select>
     <select id="contract" resultType="com.zzyl.nursing.archive.mapper.ArchiveMapper$Agreement">
         select k.contract_name as contractName, k.sign_date as signDate, k.start_date as startDate,

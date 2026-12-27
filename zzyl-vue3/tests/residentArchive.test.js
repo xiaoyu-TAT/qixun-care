@@ -2,9 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { useArchive, trendDays, orderStatus, billStatus, dutyStatus } from '../src/views/nursing/archive/useArchive.js'
 
-const first = { checkInId: '111', elderName: '合成甲', bedNumber: '甲床', status: 0 }
+const first = { checkInId: '111', elderName: '合成甲', bedNumber: '甲床', status: 0, stayState: 'ACTIVE' }
 const other = { ...first, checkInId: '112', bedNumber: '乙床' }
-const old = { ...first, checkInId: '101', bedNumber: '旧床', status: 1 }
+const old = { ...first, checkInId: '101', bedNumber: '旧床', status: 1, stayState: 'CLOSED' }
 
 function fixture(allowed = () => true) {
   const calls = []
@@ -167,4 +167,56 @@ test('报警区分首次接单与当前责任，已完成记录不再提示交�
   assert.equal(dutyStatus({ ...row, ownedByMe: true, awaitingMe: false }), '本人负责 · 交班中')
   assert.equal(dutyStatus({ ...row, status: 1 }), '')
   assert.equal(dutyStatus({ status: 0 }), '')
+})
+
+test('登记并不等于在住。未获历史权限时不能选择预留、过期、已终止或缺关联记录', () => {
+  const { page, calls } = fixture(p => p !== 'nursing:checkIn:query')
+  for (const stayState of ['RESERVED', 'EXPIRED', 'TERMINATED', 'REVIEW', 'CLOSED', undefined]) {
+    page.choose({ ...first, stayState })
+    assert.equal(page.selected.value, null)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('有历史权限可选非在住档案，但不能从当前手表加载这些入住期间的趋势', async () => {
+  const { page, calls } = fixture()
+  for (const stayState of ['RESERVED', 'EXPIRED', 'TERMINATED', 'REVIEW']) {
+    const select = page.choose({ ...first, stayState })
+    calls.at(-1).resolve({ data: { stayState } })
+    await select
+    page.open('watch')
+    assert.equal(page.historicalWatch.value, true)
+    assert.equal(page.loading.value, false)
+  }
+  assert.deepEqual(calls.map(call => call.args[1]), Array(4).fill('profile'))
+})
+
+test('切换状态会撤销旧目录和旧明细，目录及历次入住的翻页保留已选状态', async () => {
+  const { page, calls } = fixture()
+  const before = page.search(' 合成甲 ')
+  const current = page.filter('ACTIVE')
+  assert.deepEqual(calls[1].args, ['合成甲', { pageNum: 1, pageSize: 6, scope: 'ACTIVE' }])
+  calls[1].resolve({ rows: [first], total: 7 })
+  calls[0].resolve({ rows: [old], total: 1 })
+  await Promise.all([before, current])
+  assert.equal(page.directory.value[0].checkInId, '111')
+  const next = page.list(2)
+  assert.deepEqual(calls[2].args, ['合成甲', { pageNum: 2, pageSize: 6, scope: 'ACTIVE' }])
+  calls[2].resolve({ rows: [first], total: 7 })
+  await next
+  const selected = page.choose(first)
+  const history = page.history()
+  assert.deepEqual(calls[4].args, ['111', 'stays', { pageNum: 1, pageSize: 6, scope: 'ACTIVE' }])
+  calls[4].resolve({ rows: [first], total: 1 })
+  await history
+  const closed = page.filter('CLOSED')
+  assert.deepEqual(calls[5].args, ['111', 'stays', { pageNum: 1, pageSize: 6, scope: 'CLOSED' }])
+  calls[3].resolve({ data: first })
+  calls[5].resolve({ rows: [old], total: 1 })
+  await Promise.all([closed, selected])
+  assert.equal(page.selected.value, null)
+  assert.equal(page.detail.value, null)
+  assert.equal(page.directory.value[0].stayState, 'CLOSED')
+  page.clear()
+  assert.equal(page.scope.value, '')
 })

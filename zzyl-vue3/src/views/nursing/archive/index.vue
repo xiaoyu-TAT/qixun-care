@@ -12,8 +12,13 @@
             maxlength="50" @clear="search('')" />
           <el-button type="primary" native-type="submit">查找</el-button>
         </form>
+        <el-select v-if="canHistory" :model-value="scope" class="stay-filter" aria-label="入住状态"
+          placeholder="全部入住状态" @change="filter">
+          <el-option value="" label="全部入住状态" />
+          <el-option v-for="(label, state) in stayStates" :key="state" :value="state" :label="label" />
+        </el-select>
         <div class="caption">
-          <strong>{{ anchor ? '历次入住' : '入住记录' }} · {{ directoryTotal }}</strong>
+          <strong>{{ anchor ? '历次入住 #' + anchor.checkInId : '入住记录' }} · {{ directoryTotal }}</strong>
           <el-button v-if="anchor" type="primary" link @click="search(name)">返回查找</el-button>
           <span v-else-if="!canHistory">仅在住</span>
         </div>
@@ -21,11 +26,11 @@
           <el-empty v-if="directoryFailed" description="查询失败，请重试。" :image-size="60">
             <el-button @click="list(directoryPage)">重新查询</el-button>
           </el-empty>
-          <el-empty v-else-if="!directoryBusy && !directory.length" description="没有匹配记录，请核对姓名。" :image-size="60" />
+          <el-empty v-else-if="!directoryBusy && !directory.length" description="没有匹配记录，请核对姓名和入住状态。" :image-size="60" />
           <button v-for="stay in directory" :key="stay.checkInId" type="button" class="entry"
             :aria-pressed="selected?.checkInId === stay.checkInId" @click="choose(stay)">
-            <span><b>{{ stay.elderName }}</b><el-tag disable-transitions :type="stay.status === 0 ? 'success' : 'info'" size="small">
-              {{ stayStatus(stay.status) }}
+            <span><b>{{ stay.elderName }}</b><el-tag disable-transitions :type="stay.stayState === 'ACTIVE' ? 'success' : 'info'" size="small">
+              {{ stayStatus(stay.stayState) }}
             </el-tag></span>
             <span>{{ stay.bedNumber }} · 证件尾号 {{ stay.cardTail || '—' }}</span>
             <span>#{{ stay.checkInId }} · {{ stay.startDate.slice(0, 10) }} 起</span>
@@ -41,7 +46,7 @@
           <div class="resident">
             <div>
               <h2>{{ selected.elderName }} <small>#{{ selected.checkInId }}</small></h2>
-              <p>{{ stayStatus(selected.status) }} · {{ selected.bedNumber }} · {{ selected.nursingLevelName }}
+              <p>{{ stayStatus(selected.stayState) }} · {{ selected.bedNumber }} · {{ selected.nursingLevelName }}
                 · {{ selected.startDate.slice(0, 10) }} 至 {{ selected.endDate.slice(0, 10) }}</p>
             </div>
             <el-button v-if="canHistory && !anchor" plain type="primary" @click="history">历次入住</el-button>
@@ -77,7 +82,7 @@
             <el-empty v-if="failed" :description="section === 'watch' ? '请核对有效入住、合同和护理分工后重试。' : '请核对访问权限后重试。'">
               <el-button type="primary" @click="refresh(current)">重新加载</el-button>
             </el-empty>
-            <el-empty v-else-if="historicalWatch" description="仅支持有效在住期间的趋势，无法从当前手表绑定还原这次历史入住。" />
+            <el-empty v-else-if="historicalWatch" description="仅支持有效在住期间的趋势，请选择当前在住的记录。" />
             <template v-else-if="!loading">
               <template v-if="section === 'profile' || section === 'contract'">
                 <dl v-if="detail">
@@ -104,6 +109,7 @@ import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, 
 import { checkPermi } from '@/utils/permission'
 import * as api from '@/api/nursing/archive'
 import { money, time, useArchive } from './useArchive'
+import { stayStates } from '../checkIn/fields'
 import ArchiveRecords from './ArchiveRecords.vue'
 import ArchiveTrends from './ArchiveTrends.vue'
 
@@ -111,10 +117,10 @@ const name = ref('')
 const {
   allowed, canHistory, panels, directory, directoryTotal, directoryPage, directoryBusy, directoryFailed,
   anchor, selected, section, active, detail, rows, total, current, days, historicalWatch, loading, failed,
-  search, list, choose, history, open, refresh, clear
+  scope, filter, search, list, choose, history, open, refresh, clear
 } = useArchive(api, permission => checkPermi([permission]))
 
-const stayStatus = status => ['在住', '已退住'][status] ?? '待核对'
+const stayStatus = state => stayStates[state] ?? stayStates.REVIEW
 const hints = {
   profile: '以下为该次入住保存的资料和费用配置。换床记录可在「合同」下查看。',
   contract: '仅展示本次合同概况。核对原件请到入住办理查看。',
@@ -180,6 +186,7 @@ p, header span, small, .caption span, dt { color: var(--el-text-color-regular); 
 aside, .content { min-width: 0; }
 aside { padding-right: 18px; border-right: 1px solid var(--el-border-color-light); }
 form { display: flex; gap: 8px; }
+.stay-filter { width: 100%; margin-top: 10px; }
 .caption { margin: 18px 0 12px; min-height: 24px; }
 .directory { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-height: 90px; margin-bottom: 12px; }
 button.entry { color: var(--el-text-color-regular); text-align: left; border: 1px solid var(--el-border-color-light);

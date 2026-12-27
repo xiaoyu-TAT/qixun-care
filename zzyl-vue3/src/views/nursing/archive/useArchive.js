@@ -50,6 +50,7 @@ export function useArchive(api, has) {
   const directoryPage = ref(1)
   const directoryBusy = ref(false)
   const directoryFailed = ref(false)
+  const scope = ref('')
   const anchor = ref(null)
   const selected = ref(null)
   const section = ref('')
@@ -61,7 +62,7 @@ export function useArchive(api, has) {
   const loading = ref(false)
   const failed = ref(false)
   const active = computed(() => panels.value.find(t => t.key === section.value || t.alternate === section.value))
-  const historicalWatch = computed(() => section.value === 'watch' && selected.value?.status !== 0)
+  const historicalWatch = computed(() => section.value === 'watch' && selected.value?.stayState !== 'ACTIVE')
   let keyword = ''
   let directoryVersion = 0
   let contentVersion = 0
@@ -90,13 +91,23 @@ export function useArchive(api, has) {
     directoryPage.value = 1
     directoryFailed.value = directoryBusy.value = false
     keyword = ''
+    scope.value = ''
     anchor.value = null
     deselect()
   }
 
   function search(name) {
+    const state = scope.value
     clear()
+    if (canHistory.value) scope.value = state
     keyword = name.trim()
+    return list(1)
+  }
+
+  function filter(state) {
+    if (!canHistory.value) return
+    deselect()
+    scope.value = state
     return list(1)
   }
 
@@ -115,6 +126,7 @@ export function useArchive(api, has) {
     directoryBusy.value = true
     directoryFailed.value = false
     const params = { pageNum: page, pageSize: 6 }
+    if (canHistory.value && scope.value) params.scope = scope.value
     try {
       const result = anchor.value
         ? await api.load(anchor.value.checkInId, 'stays', params)
@@ -134,7 +146,7 @@ export function useArchive(api, has) {
   function choose(stay) {
     if (directoryBusy.value) clear()
     else deselect()
-    if (!allowed.value || (stay.status !== 0 && !canHistory.value)) return
+    if (!allowed.value || (stay.stayState !== 'ACTIVE' && !canHistory.value)) return
     selected.value = stay
     const first = panels.value.find(t => t.enabled)
     if (first) return open(first.key)
@@ -171,7 +183,7 @@ export function useArchive(api, has) {
   return {
     allowed, canHistory, panels, directory, directoryTotal, directoryPage, directoryBusy, directoryFailed,
     anchor, selected, section, active, detail, rows, total, current, days, historicalWatch, loading, failed,
-    search, list, choose, history, open, refresh, clear
+    scope, filter, search, list, choose, history, open, refresh, clear
   }
 }
 

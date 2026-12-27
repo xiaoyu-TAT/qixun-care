@@ -21,6 +21,7 @@ public interface ArchiveMapper
         private String bedNumber;
         private String nursingLevelName;
         private int status;
+        private String stayState;
         @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
         private LocalDateTime startDate;
         @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
@@ -169,9 +170,9 @@ public interface ArchiveMapper
         private LocalDateTime confirmedAt;
     }
 
-    List<Stay> search(@Param("name") String name, @Param("includeHistory") boolean includeHistory);
-    List<Stay> stays(@Param("id") Long id);
-    Integer status(@Param("id") Long id);
+    List<Stay> search(@Param("name") String name, @Param("scope") String scope);
+    List<Stay> stays(@Param("id") Long id, @Param("scope") String scope);
+    String stayState(@Param("id") Long id);
     Profile profile(@Param("id") Long id);
     Agreement contract(@Param("id") Long id);
     List<Change> changes(@Param("id") Long id);
