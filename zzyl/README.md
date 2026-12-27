@@ -41,7 +41,7 @@
 | 导入用户 | 按导入数据的顺序核对失败项，序号从 1 开始，不含表头。部分成功时先核对已导入记录，只重试失败项。 |
 | 导入表结构 | 创建表后导入失败时先确认表是否已存在，避免重复建表。 |
 
-登录、操作与调度日志的查询和导出会隐藏历史失败消息中的异常原文。操作和调度详情也使用相同处理。历史记录保留在原库，无需执行 SQL。已导出的文件不受本次更新影响。
+登录、操作与调度日志的查询和导出会隐藏历史失败消息中的异常原文。操作和调度详情也使用相同处理。历史记录保留在原库，无需执行 SQL。此前导出的文件仍保留原内容，分享前请先核对并脱敏。
 
 开发时仅向客户端返回本地定义的业务提示。保留接口原有的业务码和成功字段，区分登录过期与权限不足。未知异常由[全局异常处理器](zzyl-framework/src/main/java/com/zzyl/framework/web/exception/GlobalExceptionHandler.java)或对应模块的处理器转换。禁止将依赖返回内容、异常原文或堆栈拼入 `ServiceException`、批量回执和可查询日志。用合成异常覆盖响应、日志和导出，运行下方的后端测试。
 
@@ -99,7 +99,8 @@
 - 执行 `mvn package` 可生成 `zzyl-admin/target/zzyl-admin.jar`。前端产物见[管理端构建说明](../zzyl-vue3/README.md#构建)。
 - [Compose 配置](compose.yaml)使用独立的 MySQL 数据卷 `zzyl_mysql-data`。空卷首次启动时会依次导入[系统表](sql/ry_20240629.sql)、[Quartz 表](sql/quartz.sql)和[业务脚本](#数据库升级)。**前两份 SQL 包含删表语句，已有数据的库不要重复导入。**
 - `.env` 首次启动自动生成，已在 Git 中忽略。请保留这份文件与对应的数据卷，勿分享或提交。示例账号仅供本机开发。
-- 控制台日志在 `.local/backend.log` 和 `.local/frontend.log`，应用日志在 `.local/logs/`，上传文件默认保存在 `.local/uploads/`。
+- 控制台日志在 `.local/backend.log` 和 `.local/frontend.log`，应用日志在 `.local/logs/`。
+- [业务附件](#附件与阿里云-oss)默认保存在 `.local/attachments/`（`ZZYL_ATTACH_DIR`），富文本内嵌图片等原有上传文件使用 `.local/uploads/`（`ZZYL_UPLOAD_DIR`）。本机备份时请核对两个目录。
 
 ## 权限管理
 
@@ -217,7 +218,15 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 
 ### 本机图片导入
 
-如需丰富 09 生成的开发库，请先备份数据库，确认 `../Picture/09_素材` 下有“房型图片”和“服务项目图片”。在 `zzyl/` 使用 Python 3.9 及以上版本运行[准备脚本](bin/prepare-care.py)。脚本将原图放入本地附件目录，另将“执行记录”中的同名 JPG 用作[小程序详情大图](miniapp.md#访客浏览护理服务)。如已自定义 `ZZYL_ATTACH_DIR`，请先将其导出为与后端一致的目录。
+如需丰富 09 生成的开发库，请先备份数据库。在 `../Picture/09_素材/` 下按[准备脚本](bin/prepare-care.py)中的名称准备图片。
+
+| 用途 | 相对素材目录的路径 |
+| --- | --- |
+| 房型图片（必需） | `房型图片/<房型名>@2x.png` |
+| 护理项目图片（必需） | `服务项目图片/<项目名>@2x.png` |
+| [小程序详情大图](miniapp.md#访客浏览护理服务)（可选） | `素材图片（执行记录+身份证+发票）/执行记录/执行-<项目名>@4x.jpg`，缺少时沿用项目列表图 |
+
+在 `zzyl/` 使用 Python 3.9 及以上版本运行脚本。脚本将图片归档到本地附件目录。如已自定义 `ZZYL_ATTACH_DIR`，请先将其导出为与后端一致的目录。
 
 ```sh
 ./dev.sh status
@@ -225,7 +234,7 @@ python3 bin/prepare-care.py > .local/care-catalog.sql &&
   docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < .local/care-catalog.sql
 ```
 
-准备脚本在 SQL 开头提供本机图片引用，直接执行 22 文件会缺少图片映射。导入只补齐初始目录、未建房间和新增计划，已有定价、已上传的图片及住户资料会保留。默认命令不会导入住户、证件、合同或发票。图片和生成的 SQL 均留在本机。
+准备脚本生成图片映射，并将 [43 号时点修正](sql/43-care-plan-times.sql)合入 [22 号目录导入](sql/22-care-catalog.sql)的事务，只修正本批新增计划。直接执行 22 会缺少图片映射。已有定价、已上传的图片及住户资料会保留。默认命令不会导入住户、证件、合同或发票。图片和生成的 SQL 均留在本机。
 
 在原始 09 数据上执行后，应有 10 种房型、12 个护理项目、12 间房、23 张床、6 份计划和 6 个等级。复查房型设置、护理项目和小程序首页。若选项仍是旧值，等待最多 5 分钟再刷新，或在本机清除对应的选项和房价缓存。
 
