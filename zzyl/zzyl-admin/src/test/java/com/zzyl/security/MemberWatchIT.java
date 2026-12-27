@@ -34,6 +34,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 class MemberWatchIT
 {
     private static final String API = "/member/user/";
+    private static final String CONTRACTS = "/member/contract/list?pageNum=1&pageSize=1";
     private final String suffix = UUID.randomUUID().toString().substring(0, 8);
     private final String watch = "test_" + suffix;
     private final String card = "SYNTHETIC-" + suffix;
@@ -56,9 +57,16 @@ class MemberWatchIT
         request(get(API + "queryServiceProperties/" + watch), owner, 403);
         bindPhone(owner, "a", "00000000001");
         bindPhone(other, "b", "00000000002");
+        assertEquals(0, request(get(CONTRACTS), owner, 200).at("/data/total").asInt(-1));
         request(post(API + "add").content(form), other, 500);
         request(post(API + "add").content(form), owner, 200);
         request(post(API + "add").content(form), owner, 500);
+        JsonNode contracts = request(get(CONTRACTS), owner, 200).path("data");
+        assertEquals(1, contracts.path("total").asInt());
+        assertEquals(1, contracts.path("pages").asInt());
+        assertEquals(6, contracts.at("/records/0").size());
+        assertEquals("****" + suffix.substring(4), contracts.at("/records/0/contractNo").asText());
+        assertEquals(0, request(get(CONTRACTS), other, 200).at("/data/total").asInt(-1));
         JsonNode family = request(get(API + "list-by-page?pageNum=1&pageSize=1"), owner, 200);
         assertEquals(1, family.path("total").asInt());
         assertEquals(watch, family.at("/data/0/iotId").asText());
@@ -99,6 +107,7 @@ class MemberWatchIT
         assertTrue(request(get(API + "pageQueryAlertData" + query + day), owner, 200).at("/data/records").isEmpty());
         request(delete(API + "deleteById?id=" + link), other, 500);
         request(delete(API + "deleteById?id=" + link), owner, 200);
+        assertEquals(0, request(get(CONTRACTS), owner, 200).at("/data/total").asInt(-1));
         request(get(properties), owner, 403);
     }
 

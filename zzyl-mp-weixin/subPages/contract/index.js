@@ -1,139 +1,90 @@
 "use strict";
-const common_vendor = require("../../common/vendor.js");
-const pages_api_contract = require("../../pages/api/contract.js");
-require("../../utils/request.js");
-require("../../utils/env.js");
-if (!Array) {
-  const _component_NavBar = common_vendor.resolveComponent("NavBar");
-  const _component_net_fail = common_vendor.resolveComponent("net-fail");
-  (_component_NavBar + _component_net_fail)();
+const { getContractList } = require("../../pages/api/contract.js");
+
+const session = () => wx.getStorageSync("token") || "";
+const empty = () => ({
+  rows: [], page: 0, total: 0, hasMore: false, busy: false, needsLogin: false, error: ""
+});
+
+// 编号已脱敏，可能重号。列表用页码和行号区分，不将其他响应字段传给视图。
+function summary({ contractNo, elderName, signDate, startTime, endTime, status }, key) {
+  return { key, contractNo, elderName, signDate, startTime, endTime, status };
 }
-if (!Math) {
-  (List + PdfPopup)();
-}
-const List = () => "./components/List.js";
-const PdfPopup = () => "./components/PdfPopup.js";
-const _sfc_main = {
-  __name: "index",
-  setup(__props) {
-    const popup = common_vendor.ref(null);
-    const itemData = common_vendor.ref([]);
-    const moreStatus = common_vendor.ref("more");
-    const loading = common_vendor.ref(false);
-    const netStatus = common_vendor.ref(true);
-    let params = common_vendor.reactive({
-      pageNum: 1,
-      pageSize: 10
+
+Page({
+  data: empty(),
+  onLoad() {
+    this.sequence = 0;
+  },
+  onShow() {
+    return this.load();
+  },
+  onHide() {
+    this.sequence++;
+    this.owner = "";
+    this.setData(empty());
+  },
+  onUnload() {
+    this.sequence++;
+  },
+  async onPullDownRefresh() {
+    try {
+      await this.load();
+    } finally {
+      wx.stopPullDownRefresh();
+    }
+  },
+  onReachBottom() {
+    if (this.data.hasMore && !this.data.busy && !this.data.error) return this.load(true);
+  },
+  retry() {
+    if (!this.data.busy) return this.load(this.data.page > 0);
+  },
+  login() {
+    wx.navigateTo({ url: "/pages/login/index" });
+  },
+
+  async load(more = false) {
+    const request = ++this.sequence;
+    const token = session();
+    if (!token) {
+      this.setData({ ...empty(), needsLogin: true });
+      return;
+    }
+    const append = more && this.owner === token;
+    const pageNum = append ? this.data.page + 1 : 1;
+    this.owner = token;
+    this.setData(append ? { busy: true, error: "" } : { ...empty(), busy: true });
+
+    const response = await getContractList({ pageNum, pageSize: 10 }).catch(() => null);
+    if (request !== this.sequence) return;
+    const current = session();
+    if (current !== token || (response && response.code === 401)) {
+      // 401 的会话清理和自动跳转由统一请求层处理。
+      this.setData(current && current !== token
+        ? { ...empty(), error: "登录账号已变更，请重新加载合同。" }
+        : { ...empty(), needsLogin: true });
+      return;
+    }
+    if (response && response.code === 403) {
+      this.setData({ ...empty(), error: "暂无查看权限，请在「家人」中核对绑定和入住状态，或联系养老机构。" });
+      return;
+    }
+    const data = response && response.code === 200 && response.data;
+    if (!data || !Array.isArray(data.records) || !Number.isInteger(data.total) || !Number.isInteger(data.pages)
+        || data.records.some(row => !row || row.status !== "生效中")) {
+      this.setData({ busy: false, error: response
+        ? "暂时无法加载合同，请稍后重试。若问题持续，请联系养老机构。"
+        : "合同加载失败，请检查网络后重试。" });
+      return;
+    }
+    // 翻页期间绑定或合同总数发生变化，重新核对首页，避免保留失效的合同。
+    if (append && data.total !== this.data.total) return this.load();
+    const items = data.records.map((row, i) => summary(row, pageNum + "-" + i));
+    const rows = append ? this.data.rows.concat(items) : items;
+    this.setData({
+      rows, page: pageNum, total: data.total, busy: false,
+      hasMore: items.length > 0 && pageNum < data.pages && rows.length < data.total
     });
-    const pageNum = common_vendor.ref(1);
-    const pages = common_vendor.ref(0);
-    const isSendRequest = common_vendor.ref(false);
-    const pdfData = common_vendor.ref({});
-    const capsuleBottom = common_vendor.ref();
-    common_vendor.onLoad(() => {
-      common_vendor.index.getSystemInfo({
-        success: () => {
-          capsuleBottom.value = common_vendor.index.getMenuButtonBoundingClientRect().bottom + 13;
-        }
-      });
-    });
-    common_vendor.onShow(() => {
-      getNewData();
-    });
-    const getNewData = async () => {
-      params = {
-        ...params,
-        page: pageNum.value
-      };
-      if (isSendRequest.value) {
-        return;
-      }
-      moreStatus.value = "loading";
-      loading.value = false;
-      await pages_api_contract.getContractList(params).then((res) => {
-        if (res.code === 200) {
-          const {
-            data
-          } = res;
-          const items = data.records == null ? [] : data.records;
-          moreStatus.value = items.length < 10 ? "no-more" : "more";
-          params.page == 1 ? itemData.value = void 0 : null;
-          itemData.value = itemData.value ? [...itemData.value, ...items] : items;
-          pages.value = data.pages;
-          if (data.pages === pageNum.value) {
-            isSendRequest.value = true;
-            moreStatus.value = "noMore";
-          }
-          common_vendor.index.stopPullDownRefresh();
-          netStatus.value = true;
-          loading.value = true;
-        }
-      }).catch((err) => {
-        common_vendor.index.showToast({
-          title: err.msg,
-          duration: 1e3,
-          icon: "none"
-        });
-        netStatus.value = false;
-      });
-    };
-    const onReachBottom = () => {
-      if (pageNum.value >= pages.value) {
-        moreStatus.value = "noMore";
-        return false;
-      }
-      moreStatus.value = "loading";
-      const times = setTimeout(() => {
-        pageNum.value++;
-        getNewData();
-        clearTimeout(times);
-      }, 1e3);
-    };
-    const handleToLink = () => {
-      common_vendor.index.navigateBack({
-        delta: 1
-      });
-    };
-    const handleDownload = (val) => {
-      pdfData.value = val;
-      popup.value.popup.open();
-    };
-    const handleToRefresh = () => {
-      params.value.pageNum = 1;
-      getNewData();
-    };
-    return (_ctx, _cache) => {
-      return common_vendor.e({
-        a: common_vendor.p({
-          title: "我的合同",
-          isShowBack: true,
-          handleToLink
-        }),
-        b: netStatus.value
-      }, netStatus.value ? {
-        c: common_vendor.o(handleDownload),
-        d: common_vendor.o(onReachBottom),
-        e: common_vendor.p({
-          itemData: itemData.value,
-          moreStatus: moreStatus.value,
-          loading: loading.value
-        }),
-        f: capsuleBottom.value + "px"
-      } : {
-        g: common_vendor.p({
-          handleToRefresh
-        })
-      }, {
-        h: common_vendor.sr(popup, "9fe4b4af-3", {
-          "k": "popup"
-        }),
-        i: common_vendor.o(_ctx.subUnbind),
-        j: common_vendor.p({
-          pdfData: pdfData.value
-        })
-      });
-    };
   }
-};
-const MiniProgramPage = /* @__PURE__ */ common_vendor._export_sfc(_sfc_main, [["__scopeId", "data-v-9fe4b4af"], ["__file", "subPages/contract/index.vue"]]);
-wx.createPage(MiniProgramPage);
+});
