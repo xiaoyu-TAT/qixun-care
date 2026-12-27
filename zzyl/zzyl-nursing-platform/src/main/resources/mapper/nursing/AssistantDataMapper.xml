@@ -2,13 +2,17 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.zzyl.nursing.assistant.data.mapper.AssistantDataMapper">
     <sql id="activeResident">
-        elder e join check_in c on c.elder_id = e.id and c.status = 0
+        elder e join check_in c on c.elder_id = e.id and c.status = 0 and c.bed_id = e.bed_id
+          and c.create_time &lt;= now() and now() between c.start_date and c.end_date
+        join bed b on b.id = c.bed_id and b.bed_status = 1
+        join contract k on k.check_in_id = c.id and k.elder_id = e.id and k.status in (0,1)
+          and now() between k.start_date and k.end_date
     </sql>
 
     <select id="visits" resultType="map">
         select e.name as elderName, left(cast(v.visit_time as char(19)), 16) as visitTime,
                v.visitor_name as visitorName
-        from <include refid="activeResident"/>
+        from elder e join check_in c on c.elder_id = e.id and c.status = 0
         <!-- 旧记录没有本次入住编号，保留原始行和取消统计，名单不推测所属入住。 -->
         join reservation v on v.elder_id = e.id and v.check_in_id = c.id and v.visit_type = 1
         join family_watch_link l on l.member_id = v.member_id and l.check_in_id = c.id
@@ -41,7 +45,6 @@
                date_format(c.start_date, '%Y-%m-%d %H:%i') as checkInTime,
                r.code as roomCode, c.nursing_level_name as nursingLevel
         from <include refid="activeResident"/>
-        join bed b on b.id = c.bed_id
         join room r on r.id = b.room_id
         where e.status = 1 and e.id = #{id}
     </select>

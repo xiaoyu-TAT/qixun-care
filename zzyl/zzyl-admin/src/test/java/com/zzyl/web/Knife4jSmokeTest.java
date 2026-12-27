@@ -37,6 +37,7 @@ import com.zzyl.nursing.service.IHealthAssessmentService;
 import com.zzyl.nursing.service.INursingLevelService;
 import com.zzyl.nursing.service.INursingPlanService;
 import com.zzyl.nursing.service.INursingProjectService;
+import com.zzyl.nursing.service.StayLifecycleService;
 import com.zzyl.web.core.config.SwaggerConfig;
 
 /** 仅加载文档和护理控制器，使用独立配置名避开本机 application.yml 和 .env。 */
@@ -46,7 +47,7 @@ import com.zzyl.web.core.config.SwaggerConfig;
         "swagger.enabled=true", "swagger.pathMapping=/dev-api", "knife4j.enable=true" })
 @AutoConfigureMockMvc
 @MockBean({ DashboardService.class, FacilityService.class, ICheckInService.class, IHealthAssessmentService.class,
-    INursingLevelService.class, INursingPlanService.class, INursingProjectService.class })
+    INursingLevelService.class, INursingPlanService.class, INursingProjectService.class, StayLifecycleService.class })
 class Knife4jSmokeTest
 {
     @Configuration(proxyBeanMethods = false)
@@ -82,6 +83,7 @@ class Knife4jSmokeTest
         assertEquals("栖巡照护管理平台接口文档", api.at("/info/title").asText());
         JsonNode paths = api.path("paths");
         assertTrue(paths.has("/nursing/project/list"));
+        assertTrue(paths.has("/nursing/checkIn/{id}/timeline"));
         JsonNode proxied = json.readTree(mvc.perform(get("/v3/api-docs").header("X-Forwarded-Prefix", "/dev-api"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray());
         assertTrue(proxied.path("paths").has("/dev-api/nursing/project/list"));

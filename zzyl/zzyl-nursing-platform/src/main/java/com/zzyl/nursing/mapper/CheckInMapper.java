@@ -15,6 +15,8 @@ public interface CheckInMapper
 {
     List<CheckInListVo> pageQuery(@Param("elderName") String elderName, @Param("idNumber") String idNumber,
             @Param("includeImage") boolean includeImage);
+    List<CheckInListVo> search(@Param("elderName") String elderName, @Param("idNumber") String idNumber,
+            @Param("includeImage") boolean includeImage, @Param("scope") String scope);
     int occupy(@Param("bedId") Long bedId, @Param("operator") String operator);
     NursingLevel lockEnabledLevel(Long id);
     Elder lockElder(String idCardNo);

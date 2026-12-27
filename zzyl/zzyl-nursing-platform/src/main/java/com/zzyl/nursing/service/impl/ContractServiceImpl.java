@@ -1,5 +1,7 @@
 package com.zzyl.nursing.service.impl;
 
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import org.springframework.stereotype.Service;
 import com.zzyl.nursing.mapper.ContractMapper;
 import com.zzyl.nursing.service.IContractService;
@@ -17,6 +19,8 @@ public class ContractServiceImpl implements IContractService
     @Override
     public int updateContractStatus()
     {
-        return mapper.activateDueContracts();
+        LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Shanghai")).withNano(0);
+        mapper.expireContracts(now);
+        return mapper.activateDueContracts(now);
     }
 }

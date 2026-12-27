@@ -57,7 +57,9 @@ public class SmartBedService
             }
             SmartBed bed = type == -1 ? residentIndex.get(location) : bedIndex.get(location);
             if (bed == null) continue;
-            if (bed.getCheckInTime() != null)
+            // 空床、预留和到期待办仍展示设备，但不展示上一位住户的读数。
+            if (bed.getElderId() == null) sensor.setDeviceDataVos(List.of());
+            else if (bed.getCheckInTime() != null)
             {
                 // 固定在床上的设备可能上报过上一位住户的数据。
                 sensor.setDeviceDataVos(sensor.getDeviceDataVos().stream()

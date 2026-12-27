@@ -1,9 +1,18 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.zzyl.nursing.mapper.ContractMapper">
-    <!-- 在同一条更新中核对时间和旧状态。定时线程没有登录用户，单独记录系统身份。 -->
     <update id="activateDueContracts">
-        update contract set status = 1, update_by = 'system', update_time = now()
-        where status = 0 and now() between start_date and end_date
+        update contract set status = 1, update_by = 'system', update_time = #{now}
+        where status = 0 and #{now} between start_date and end_date
+          and exists (select 1 from check_in c
+                      join elder e on e.id = c.elder_id and e.status = 1 and e.bed_id = c.bed_id
+                      join bed b on b.id = c.bed_id and b.bed_status = 1
+                      where c.id = contract.check_in_id and c.elder_id = contract.elder_id and c.status = 0
+                        and c.create_time &lt;= #{now} and #{now} between c.start_date and c.end_date)
+    </update>
+    <!-- 到期不释放床位，也不覆盖人工终止的合同。 -->
+    <update id="expireContracts">
+        update contract set status = 2, update_by = 'system', update_time = #{now}
+        where status in (0, 1) and end_date &lt; #{now}
     </update>
 </mapper>

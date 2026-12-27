@@ -9,6 +9,8 @@ public interface ICheckInService
 {
     List<CheckInListVo> pageQuery(String elderName, String idNumber);
 
+    List<CheckInListVo> search(String elderName, String idNumber, String scope);
+
     int apply(CheckInApplyDto form, String operator);
 
     CheckInDetailVo detail(Long id);

@@ -1,6 +1,7 @@
 package com.zzyl.nursing.controller;
 
 import javax.validation.Valid;
+import javax.validation.constraints.Pattern;
 import javax.validation.constraints.Size;
 import lombok.Data;
 import org.springframework.dao.DataAccessException;
@@ -74,6 +75,9 @@ public class CheckInController extends BaseController
         private String elderName;
         @Size(max = 18, message = "请核对证件号码后重试。")
         private String idNumber;
+        @Pattern(regexp = "OPEN|ACTIVE|RESERVED|EXPIRED|TERMINATED|REVIEW|CLOSED|DUE30|DUE7",
+                message = "请选择有效的入住状态。")
+        private String scope;
     }
 
     @ApiOperation("通过请求体提交查询条件，避免证件号出现在地址栏和访问日志中")
@@ -81,7 +85,9 @@ public class CheckInController extends BaseController
     @PostMapping("/search")
     public TableDataInfo<CheckInListVo> search(@Valid @RequestBody Search query)
     {
-        return pageQuery(query.getElderName(), query.getIdNumber());
+        if (query.getScope() == null) return pageQuery(query.getElderName(), query.getIdNumber());
+        startPage();
+        return getDataTable(service.search(query.getElderName(), query.getIdNumber(), query.getScope()));
     }
 
     @ApiOperation("查询入住详情")

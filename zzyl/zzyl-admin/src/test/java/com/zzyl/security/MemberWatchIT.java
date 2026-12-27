@@ -135,7 +135,8 @@ class MemberWatchIT
         long bed = insert("insert into bed (room_id,bed_number,bed_status) values (?,?,1)", room, suffix);
         long elder = insert("insert into elder (name,id_card_no,sex,birthday,bed_id) values ('模拟老人',?,1,'1950-01-01',?)", card, bed);
         long stay = insert("insert into check_in (elder_name,elder_id,id_card_no,start_date,end_date,nursing_level_name,"
-            + "bed_id,bed_number) values ('模拟老人',?,?,curdate()-interval 2 day,curdate()+interval 2 day,'模拟',?,?)",
+            + "bed_id,bed_number,create_time) values ('模拟老人',?,?,curdate()-interval 2 day,curdate()+interval 2 day,"
+            + "'模拟',?,?,curdate()-interval 2 day)",
             elder, card, bed, suffix);
         insert("insert into contract (check_in_id,elder_id,elder_name,contract_name,contract_number,agreement_path,"
             + "third_party_name,third_party_phone,sign_date,start_date,end_date,status) values (?,?,'模拟老人','测试',?,"

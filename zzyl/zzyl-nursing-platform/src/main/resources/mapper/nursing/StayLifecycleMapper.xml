@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zzyl.nursing.mapper.StayLifecycleMapper">
+    <sql id="lockRows"><if test="lock"> for update</if></sql>
+    <select id="current" resultType="com.zzyl.nursing.vo.StayTimeline">
+        select i.id as checkInId, i.elder_id as elderId, i.bed_id as bedId, i.bed_number as bedNumber,
+               greatest(i.create_time, i.start_date) as openedAt, i.end_date as stayUntil,
+               f.bed_fee as bedFee, f.fee_end_date as feeEndDate, k.contract_name as contractName,
+               k.contract_number as contractNumber, k.sign_date as signDate, k.start_date as startDate,
+               k.end_date as endDate, <include refid="com.zzyl.nursing.mapper.CheckInMapper.stayState"/> as stayState
+        <include refid="com.zzyl.nursing.mapper.CheckInMapper.stayFrom"/>
+        join check_in_config f on f.check_in_id = i.id
+        where i.id = #{id} <include refid="lockRows"/>
+    </select>
+    <select id="revision" resultType="int">
+        select revision from stay_change where check_in_id = #{id} order by revision desc limit 1
+        <include refid="lockRows"/>
+    </select>
+    <select id="changes" resultType="com.zzyl.nursing.vo.StayTimeline$Change">
+        select revision, action_type as actionType, operator_name as operatorName, changed_at as changedAt,
+               old_bed_number as oldBedNumber, old_bed_fee as oldBedFee,
+               new_bed_number as newBedNumber, new_bed_fee as newBedFee,
+               old_contract_number as oldContractNumber, old_contract_name as oldContractName,
+               old_contract_from as oldContractFrom, old_contract_until as oldContractUntil,
+               old_sign_date as oldSignDate, new_contract_number as newContractNumber,
+               new_contract_until as newContractUntil, cancelled_tasks as cancelledTasks
+        from stay_change where check_in_id = #{id} order by revision desc
+    </select>
+
+    <select id="tasks" resultType="com.zzyl.nursing.vo.StayTimeline$Pending">
+        select id, project_name as label, status, scheduled_at as eventTime, concat(id, ':', version) as taskVersion
+        from care_task where check_in_id = #{id} and status = 0 order by id <include refid="lockRows"/>
+    </select>
+    <select id="orders" resultType="com.zzyl.nursing.vo.StayTimeline$Pending">
+        select id, project_name as label, status, service_time as eventTime
+        from care_order where check_in_id = #{id} and status in (0, 3) order by id <include refid="lockRows"/>
+    </select>
+    <select id="alerts" resultType="com.zzyl.nursing.vo.StayTimeline$Pending">
+        select id, case when status = 2 then '处理中' else '待接单' end as label, status, alarm_time as eventTime
+        from alert_data where status in (0,2)
+          and (report_check_in_id = #{stay.checkInId}
+            or (report_check_in_id is null and type = 0 and elder_id = #{stay.elderId}
+                and alarm_time &gt;= #{stay.openedAt}))
+        order by id <include refid="lockRows"/>
+    </select>
+
+    <!-- 原合同文件、签约条件和原床位均从锁定行复制，不信任页面回传的快照。 -->
+    <insert id="archive">
+        insert into stay_change(check_in_id, revision, action_type, operator_name, changed_at,
+            old_bed_id, old_bed_number, old_bed_fee, new_bed_id, new_bed_number, new_bed_fee,
+            old_contract_number, old_contract_name, old_contract_from, old_contract_until, old_contract_status,
+            old_sign_date, old_agreement_path, old_fee_end, new_contract_number, new_contract_until, cancelled_tasks)
+        select i.id, #{change.revision}, #{change.actionType}, #{change.operatorName}, #{change.changedAt},
+               i.bed_id, i.bed_number, f.bed_fee, #{bed}, #{change.newBedNumber}, #{change.newBedFee},
+               k.contract_number, k.contract_name, k.start_date, k.end_date, k.status,
+               k.sign_date, k.agreement_path, f.fee_end_date, #{change.newContractNumber},
+               #{change.newContractUntil}, #{change.cancelledTasks}
+        from check_in i join contract k on k.check_in_id = i.id and k.elder_id = i.elder_id
+        join check_in_config f on f.check_in_id = i.id where i.id = #{id} and i.status = 0
+    </insert>
+    <update id="renew">
+        update contract set contract_name = #{form.contractName}, contract_number = #{change.newContractNumber},
+               agreement_path = #{form.agreementPath}, sign_date = #{form.signDate},
+               start_date = case when end_date &lt; #{change.changedAt} or status = 2
+                                 then greatest(#{change.changedAt}, start_date) else start_date end,
+               end_date = #{change.newContractUntil},
+               status = case when start_date > #{change.changedAt} then 0 else 1 end,
+               update_time = #{change.changedAt}, update_by = #{change.operatorName}
+        where check_in_id = #{id} and status in (0,1,2) and end_date &lt; #{change.newContractUntil}
+    </update>
+    <update id="extendStay">
+        update check_in set end_date = #{change.newContractUntil}, update_time = #{change.changedAt},
+               update_by = #{change.operatorName} where id = #{id} and status = 0
+    </update>
+    <update id="updateFees">
+        update check_in_config set update_time = #{change.changedAt}, update_by = #{change.operatorName},
+            <choose>
+                <when test="change.actionType == 'MOVE'">bed_fee = #{change.newBedFee}</when>
+                <otherwise>fee_end_date = #{change.newContractUntil}</otherwise>
+            </choose>
+        where check_in_id = #{id}
+    </update>
+    <update id="move">
+        update check_in set bed_id = #{bed}, bed_number = #{change.newBedNumber},
+               update_time = #{change.changedAt}, update_by = #{change.operatorName}
+        where id = #{id} and status = 0
+    </update>
+    <update id="close">
+        update check_in set status = 1, update_time = #{change.changedAt}, update_by = #{change.operatorName}
+        where id = #{id} and status = 0
+    </update>
+    <update id="terminate">
+        update contract set status = 3, termination_date = cast(#{change.changedAt} as date),
+               termination_submitter = #{change.operatorName}, update_time = #{change.changedAt},
+               update_by = #{change.operatorName}
+        where check_in_id = #{id} and status != 3
+    </update>
+    <update id="relocate">
+        update elder set bed_id = #{bed}, bed_number = #{change.newBedNumber},
+               status = <choose><when test="bed == null">2</when><otherwise>1</otherwise></choose>,
+               update_time = #{change.changedAt}, update_by = #{change.operatorName}
+        where id = #{stay.elderId} and status = 1 and bed_id = #{stay.bedId}
+    </update>
+    <update id="release">
+        update bed set bed_status = 0, update_by = #{operator}, update_time = now()
+        where id = #{bed} and bed_status = 1
+    </update>
+</mapper>

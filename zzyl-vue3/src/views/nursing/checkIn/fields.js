@@ -35,3 +35,13 @@ export function changeIdCard(elder, value, manualBirthday) {
   }
   return next
 }
+
+export const stayStates = {
+  ACTIVE: '当前在住', RESERVED: '已登记预留', EXPIRED: '到期待办', TERMINATED: '合同已终止',
+  REVIEW: '资料待核对', CLOSED: '已退住'
+}
+
+export function reminder(row) {
+  if (!['ACTIVE', 'RESERVED'].includes(row.stayState) || row.daysLeft == null || row.daysLeft > 30) return ''
+  return row.daysLeft === 0 ? '今日到期' : row.daysLeft + ' 天后到期'
+}
