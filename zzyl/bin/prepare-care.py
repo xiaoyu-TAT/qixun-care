@@ -56,7 +56,11 @@ def prepare() -> str:
                     archive((OUTPUT / key).with_suffix(".jpg"), detail)
             values.append(f"('{name}','/common/attachments/local/{key}')")
 
-    sql = (ROOT / "sql/22-care-catalog.sql").read_text(encoding="utf-8")
+    # 可选目录可能晚于空库的 43 号迁移导入，新增计划也需要补齐时点。
+    sql = "\n".join(
+        (ROOT / "sql" / name).read_text(encoding="utf-8")
+        for name in ("22-care-catalog.sql", "43-care-plan-times.sql")
+    )
     return (
         "SET NAMES utf8mb4;\n"
         "CREATE TEMPORARY TABLE care_image (asset VARCHAR(50) PRIMARY KEY, path VARCHAR(255) NOT NULL) "
