@@ -10,6 +10,7 @@ import java.time.LocalDate;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint;
@@ -40,6 +41,7 @@ class MemberWatchIT
     private final String card = "SYNTHETIC-" + suffix;
     @Autowired private MockMvc mvc;
     @Autowired private JdbcTemplate db;
+    @Autowired private SqlSessionTemplate sql;
     @Autowired private DeviceMapper devices;
     @Autowired private ObjectMapper json;
     @MockBean private WechatService wechat;
@@ -111,6 +113,82 @@ class MemberWatchIT
         request(get(properties), owner, 403);
     }
 
+    @Test
+    void contractRevisionTracksRenewalAcrossPagesAndEqualSizeBindingChanges() throws Exception
+    {
+        String owner = login("a");
+        bindPhone(owner, "a", "00000000001");
+        long member = db.queryForObject("select id from family_member where open_id=?", Long.class, suffix + "a");
+        long room = room(102);
+        LocalDate today = LocalDate.now(IotTime.ZONE);
+        // 同一签约时间按合同 ID 倒序。另留一份同手机号、同尾号但未绑定的合同。
+        long replacement = stay(room, suffix + "-other-1001", "ALT-" + suffix, today);
+        long[] stays = new long[101];
+        for (int i = 0; i < stays.length; i++)
+        {
+            String number = suffix + "-" + (1000 + i);
+            stays[i] = stay(room, number, "TEST-" + number, today);
+            db.update("insert into family_watch_link (member_id,check_in_id,remark) values (?,?,'家属')",
+                member, stays[i]);
+        }
+
+        JsonNode first = contractPage(owner, 1);
+        JsonNode last = contractPage(owner, 2);
+        assertEquals(first.get("revision"), last.get("revision"));
+        assertEquals(first.get("revision"), request(get(CONTRACTS), owner, 200).at("/data/revision"));
+        assertEquals("****1000", last.at("/records/0/contractNo").asText());
+        for (int i = 0; i < 100; i++)
+        {
+            assertEquals("****" + (1100 - i), first.get("records").get(i).get("contractNo").asText());
+        }
+
+        // 末条续签后排到最前，直接拼接旧首页和新尾页会重复 1001 并漏掉 1000。
+        assertEquals(1, db.update("update contract set sign_date=now() where check_in_id=?", stays[0]));
+        JsonNode changed = contractPage(owner, 2);
+        assertNotEquals(first.get("revision"), changed.get("revision"));
+        assertEquals(first.at("/records/99"), changed.at("/records/0"));
+        JsonNode refreshed = contractPage(owner, 1);
+        assertEquals(changed.get("revision"), refreshed.get("revision"));
+        assertEquals("****1000", refreshed.at("/records/0/contractNo").asText());
+        for (int i = 1; i < 100; i++)
+        {
+            assertEquals(first.get("records").get(i - 1), refreshed.get("records").get(i));
+        }
+        assertEquals(changed, contractPage(owner, 2));
+
+        // 替换尾页绑定，六个展示字段完全相同，合同身份仍已变化。
+        assertEquals(1, db.update("update family_watch_link set check_in_id=? where member_id=? and check_in_id=?",
+            replacement, member, stays[1]));
+        JsonNode swapped = contractPage(owner, 1);
+        assertEquals(refreshed.get("records"), swapped.get("records"));
+        assertNotEquals(refreshed.get("revision"), swapped.get("revision"));
+        JsonNode swappedLast = contractPage(owner, 2);
+        assertEquals(swapped.get("revision"), swappedLast.get("revision"));
+        assertEquals(changed.get("records"), swappedLast.get("records"));
+
+        // 原合同已不在授权范围，其续签不应影响可见列表及版本。
+        assertEquals(1, db.update("update contract set sign_date=now() where check_in_id=?", stays[1]));
+        assertEquals(swapped, contractPage(owner, 1));
+    }
+
+    private JsonNode contractPage(String owner, int page) throws Exception
+    {
+        // MockMvc 多次请求共用回滚事务，绕过上次查询的 MyBatis 一级缓存。
+        sql.clearCache();
+        JsonNode data = request(get("/member/contract/list?pageNum=" + page + "&pageSize=100"), owner, 200).path("data");
+        assertEquals(4, data.size());
+        assertTrue(data.path("revision").isTextual());
+        assertFalse(data.get("revision").asText().isBlank());
+        assertEquals(101, data.path("total").asInt());
+        assertEquals(2, data.path("pages").asInt());
+        assertEquals(page == 1 ? 100 : 1, data.path("records").size());
+        for (JsonNode row : data.get("records"))
+        {
+            assertEquals(6, row.size());
+        }
+        return data;
+    }
+
     private JsonNode request(MockHttpServletRequestBuilder request, String token, int code) throws Exception
     {
         byte[] bytes = mvc.perform(request.header("Authorization", token).contentType(MediaType.APPLICATION_JSON))
@@ -136,20 +214,32 @@ class MemberWatchIT
         assertTrue(request(get(API + "phone"), token, 200).path("data").asBoolean());
     }
 
-    private long fixture()
+    private long room(int beds)
     {
-        long type = insert("insert into room_type (name,bed_count,price) values (?,1,1)", suffix);
+        long type = insert("insert into room_type (name,bed_count,price) values (?,?,1)", suffix, beds);
         long floor = insert("insert into floor (name) values (?)", suffix);
-        long room = insert("insert into room (floor_id,room_type_id,code) values (?,?,?)", floor, type, suffix);
-        long bed = insert("insert into bed (room_id,bed_number,bed_status) values (?,?,1)", room, suffix);
-        long elder = insert("insert into elder (name,id_card_no,sex,birthday,bed_id) values ('模拟老人',?,1,'1950-01-01',?)", card, bed);
+        return insert("insert into room (floor_id,room_type_id,code) values (?,?,?)", floor, type, suffix);
+    }
+
+    private long stay(long room, String number, String idCard, LocalDate today)
+    {
+        long bed = insert("insert into bed (room_id,bed_number,bed_status) values (?,?,1)", room, number);
+        long elder = insert("insert into elder (name,id_card_no,sex,birthday,bed_id) values ('模拟老人',?,1,'1950-01-01',?)", idCard, bed);
         long stay = insert("insert into check_in (elder_name,elder_id,id_card_no,start_date,end_date,nursing_level_name,"
             + "bed_id,bed_number,create_time) values ('模拟老人',?,?,curdate()-interval 2 day,curdate()+interval 2 day,"
             + "'模拟',?,?,curdate()-interval 2 day)",
-            elder, card, bed, suffix);
-        insert("insert into contract (check_in_id,elder_id,elder_name,contract_name,contract_number,agreement_path,"
+            elder, idCard, bed, number);
+        db.update("insert into contract (check_in_id,elder_id,elder_name,contract_name,contract_number,agreement_path,"
             + "third_party_name,third_party_phone,sign_date,start_date,end_date,status) values (?,?,'模拟老人','测试',?,"
-            + "'test.pdf','家属','00000000001',now(),curdate()-interval 2 day,curdate()+interval 2 day,1)", stay, elder, suffix);
+            + "'test.pdf','家属','00000000001',?,?,?,1)", stay, elder, number,
+            today.minusDays(1), today.minusDays(2), today.plusDays(2));
+        return stay;
+    }
+
+    private long fixture()
+    {
+        long stay = stay(room(1), suffix, card, LocalDate.now(IotTime.ZONE));
+        long elder = db.queryForObject("select elder_id from check_in where id=?", Long.class, stay);
         long device = insert("insert into device (iot_id,node_id,device_name,product_key,product_name,location_type,"
             + "physical_location_type,binding_location,device_description,remark,create_by,binding_time)"
             + " values (?,?,?,'demo','模拟手表',0,-1,?,'test','test','demo',curdate()-interval 2 day)", watch, suffix, suffix, elder);

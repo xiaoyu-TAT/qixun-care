@@ -5,6 +5,7 @@ import com.zzyl.nursing.vo.MemberContractVo;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.session.ResultHandler;
 
 /**
  * 依据家属与本次入住的有效关联，查询手表读数、健康趋势及报警。
@@ -43,9 +44,9 @@ public interface MemberHealthMapper
      * 仅查询本人绑定的有效入住合同，不依赖手表或房型信息。
      *
      * @param member 登录家属的会员编号
-     * @return 按签约时间和合同主键倒序排列的脱敏摘要
+     * @param handler 按签约时间和合同主键倒序逐条处理脱敏摘要
      */
-    List<MemberContractVo> contracts(@Param("member") Long member);
+    void contracts(@Param("member") Long member, ResultHandler<MemberContractVo> handler);
 
     /**
      * 校验家属与设备所属老人的本次入住关系，确定可访问的读数范围。

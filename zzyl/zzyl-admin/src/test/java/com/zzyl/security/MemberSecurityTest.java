@@ -31,6 +31,7 @@ import com.zzyl.nursing.service.FacilityService;
 import com.zzyl.nursing.service.FamilyMemberService;
 import com.zzyl.nursing.service.INursingProjectService;
 import com.zzyl.nursing.service.MemberTokenService;
+import com.zzyl.nursing.vo.MemberContractVo;
 import com.zzyl.nursing.wechat.WechatService;
 import com.zzyl.oss.AttachmentStorage;
 import com.zzyl.web.core.config.MemberSecurityConfig;
@@ -64,6 +65,7 @@ class MemberSecurityTest
     private static final String PHONE = "/member/user/phone";
     private static final String COUNT = "/member/reservation/cancelled-count";
     private static final String CONTRACTS = "/member/contract/list";
+    private static final MemberContractVo.Page EMPTY_CONTRACTS = new MemberContractVo.Page(List.of(), 0, 0, "revision-21");
     private static final String ROOMS = "/member/roomTypes";
     private static final String PROJECTS = "/member/orders/project/";
     private static final String PROJECT_FILE = "2026/01/" + "0".repeat(32) + ".png";
@@ -133,13 +135,15 @@ class MemberSecurityTest
     void contractsRequireAMemberSession(@Autowired MemberTokenService tokens) throws Exception
     {
         mvc.perform(get(CONTRACTS).servletPath(CONTRACTS)).andExpect(status().isUnauthorized())
-            .andExpect(jsonPath("$.code").value(401));
+            .andExpect(jsonPath("$.code").value(401)).andExpect(jsonPath("$.data").doesNotExist());
         FamilyMember member = new FamilyMember();
         member.setId(21L);
+        when(family.contracts(eq(21L), any(BookingPage.class))).thenReturn(EMPTY_CONTRACTS);
         mvc.perform(get(CONTRACTS).servletPath(CONTRACTS).header("Authorization", tokens.issue(member))
+            .param("revision", "untrusted")
             .param("memberId", "31").param("elderId", "44")).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(200))
             .andExpect(jsonPath("$.data.records").isEmpty()).andExpect(jsonPath("$.data.total").value(0))
-            .andExpect(jsonPath("$.data.pages").value(0));
+            .andExpect(jsonPath("$.data.pages").value(0)).andExpect(jsonPath("$.data.revision").value("revision-21"));
         verify(family).contracts(eq(21L), argThat(q -> q.getPageNum() == 1 && q.getPageSize() == 10));
         assertNull(SecurityContextHolder.getContext().getAuthentication());
     }
@@ -161,9 +165,11 @@ class MemberSecurityTest
                 .andExpect(jsonPath("$.data").doesNotExist());
         }
         verifyNoInteractions(family);
+        when(family.contracts(eq(21L), any(BookingPage.class))).thenReturn(EMPTY_CONTRACTS);
         mvc.perform(get(CONTRACTS).servletPath(CONTRACTS).header("Authorization", token)
                 .param("pageNum", "2").param("pageSize", "5"))
-            .andExpect(jsonPath("$.code").value(200)).andExpect(jsonPath("$.data.records").isEmpty());
+            .andExpect(jsonPath("$.code").value(200)).andExpect(jsonPath("$.data.records").isEmpty())
+            .andExpect(jsonPath("$.data.revision").value("revision-21"));
         verify(family).contracts(eq(21L), argThat(q -> q.getPageNum() == 2 && q.getPageSize() == 5));
     }
 
