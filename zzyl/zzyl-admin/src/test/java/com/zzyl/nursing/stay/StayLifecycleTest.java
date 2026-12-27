@@ -108,7 +108,34 @@ class StayLifecycleTest extends StayFixture
         tx.execute(t -> service.move(100L, move(7,200), OPERATOR));
         var moved = beds.rooms(1L).get(1).getBedVoList().get(0);
         assertEquals(3L, moved.getElderId());
-        assertEquals(service.timeline(100L).getChanges().get(0).getChangedAt(), moved.getCheckInTime());
+        assertEquals(now.minusDays(1), moved.getCheckInTime());
+        assertEquals(service.timeline(100L).getChanges().get(0).getChangedAt(), moved.readingsFrom(false));
+    }
+
+    @Test
+    void afterMovingOnlyTheWearableKeepsReadingsFromThePreviousBed()
+    {
+        tx.execute(t -> service.move(100L, move(7, 200), OPERATOR));
+        var source = mock(SmartBedMapper.class);
+        when(source.rooms(1L)).thenReturn(sql.getMapper(SmartBedMapper.class).rooms(1L));
+        var fixed = new SensorView();
+        fixed.setPhysicalLocationType(2);
+        fixed.setBindingLocation(7L);
+        var wearable = new SensorView();
+        wearable.setPhysicalLocationType(-1);
+        wearable.setBindingLocation(3L);
+        var previous = new DeviceData();
+        previous.setAlarmTime(now.minusMinutes(2));
+        var old = new DeviceData();
+        old.setAlarmTime(now.minusDays(3));
+        var current = new DeviceData();
+        current.setAlarmTime(service.timeline(100L).getChanges().get(0).getChangedAt());
+        fixed.setDeviceDataVos(List.of(old, previous, current));
+        wearable.setDeviceDataVos(List.of(old, previous, current));
+        when(source.sensors(1L)).thenReturn(List.of(fixed, wearable));
+        new SmartBedService(source, mock(LatestReadings.class)).rooms(1L);
+        assertEquals(List.of(current), fixed.getDeviceDataVos());
+        assertEquals(List.of(previous, current), wearable.getDeviceDataVos());
     }
 
     @Test

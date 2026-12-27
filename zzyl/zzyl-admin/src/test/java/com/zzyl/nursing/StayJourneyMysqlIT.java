@@ -18,8 +18,10 @@ import com.zzyl.nursing.dto.CheckInContractDto;
 import com.zzyl.nursing.dto.CheckInElderDto;
 import com.zzyl.nursing.dto.ElderFamilyDto;
 import com.zzyl.nursing.dto.StayChange;
+import com.zzyl.nursing.iot.AlertRecord;
 import com.zzyl.nursing.iot.FamilyBinding;
 import com.zzyl.nursing.iot.MemberHealthService;
+import com.zzyl.nursing.iot.mapper.AlertMapper;
 import com.zzyl.nursing.iot.mapper.MemberHealthMapper;
 import com.zzyl.nursing.mapper.CheckInMapper;
 import com.zzyl.nursing.mapper.FacilityMapper;
@@ -65,6 +67,7 @@ class StayJourneyMysqlIT
     private CareFamilyService feedback;
     private MemberHealthService family;
     private CareOrderService orders;
+    private AlertMapper alerts;
     private long bed, level, project, member, firstNurse, nextNurse;
 
     @Test
@@ -97,6 +100,7 @@ class StayJourneyMysqlIT
             long current = bind(elder);
             assertNotEquals(link, current);
             verifyIsolation(second, elder, link, current, order);
+            verifyBedMove(second, run);
         });
     }
 
@@ -109,11 +113,12 @@ class StayJourneyMysqlIT
         factory.setConfiguration(config);
         factory.setTypeAliasesPackage("com.zzyl.nursing.domain");
         factory.setMapperLocations(Stream.of("CheckIn", "Facility", "StayLifecycle", "CareTask", "CareFamily",
-            "FamilyMember", "MemberHealth", "BookingMember", "BookingOrder")
+            "FamilyMember", "MemberHealth", "BookingMember", "BookingOrder", "Alert")
             .map(name -> new ClassPathResource("mapper/nursing/" + name + "Mapper.xml"))
             .toArray(ClassPathResource[]::new));
         var sql = new SqlSessionTemplate(factory.getObject());
         stays = sql.getMapper(CheckInMapper.class);
+        alerts = sql.getMapper(AlertMapper.class);
         var facilities = sql.getMapper(FacilityMapper.class);
         var numbers = new ContractNumberGenerator();
         var tasks = sql.getMapper(CareTaskMapper.class);
@@ -281,6 +286,31 @@ class StayJourneyMysqlIT
         orders.confirmBill(member, finished.getBillId());
         assertNotNull(orders.memberOrder(member, order).getConfirmedAt());
         return order;
+    }
+
+    private void verifyBedMove(long stay, String run)
+    {
+        long room = db.queryForObject("select room_id from bed where id=?", Long.class, bed);
+        long target = insert("insert into bed(room_id,bed_number) values(?,?)", room, "替换床" + run.substring(0, 8));
+        long device = insert("insert into device (iot_id,node_id,device_name,product_key,product_name,location_type,"
+            + "physical_location_type,binding_location,device_description,remark,create_by,binding_time)"
+            + " values (?,?,?,'demo','睡眠监测带',1,2,?,'test','test','demo',curdate()-interval 2 day)",
+            run, run, "合成设备", target);
+        var form = new StayChange.Move();
+        form.setVersion(0);
+        form.setBedId(target);
+        form.setRoomId(room);
+        form.setBedFee(BigDecimal.valueOf(100));
+        assertEquals(1, lifecycle.move(stay, form, "合成办理员"));
+        var moved = db.queryForObject("select changed_at from stay_change where check_in_id=? and action_type='MOVE'",
+            LocalDateTime.class, stay);
+        AlertRecord candidate = new AlertRecord();
+        candidate.setDeviceId(device);
+        candidate.setPhysicalLocationType(2);
+        candidate.setBindingVersion(1);
+        assertEquals(moved, alerts.lockSource(candidate, 0).getSince());
+        assertTrue(alerts.reportTimeouts(device, moved.plusMinutes(14), 15).isEmpty());
+        assertEquals(stay, alerts.reportTimeouts(device, moved.plusMinutes(15), 15).get(0).getReportCheckInId());
     }
 
     private void checkout(long stay)

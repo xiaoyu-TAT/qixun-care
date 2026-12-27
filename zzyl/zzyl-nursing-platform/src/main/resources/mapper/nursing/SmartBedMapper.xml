@@ -50,6 +50,7 @@
             <result property="elderId" column="elderId"/>
             <result property="ename" column="ename"/>
             <result property="checkInTime" column="checkInTime"/>
+            <result property="lastMoveTime" column="lastMoveTime"/>
         </collection>
     </resultMap>
     <select id="rooms" resultMap="room" resultOrdered="true">
@@ -57,10 +58,10 @@
                b.id as bedId, b.bed_number as bedNumber, b.bed_status as bedStatus,
                c.elder_id as elderId, c.elder_name as ename,
                case when c.id is not null then greatest(c.start_date, c.create_time,
-                   (select k.start_date from contract k where k.check_in_id = c.id),
-                   coalesce((select max(h.changed_at) from stay_change h
-                             where h.check_in_id = c.id and h.action_type = 'MOVE'), c.start_date))
-               end as checkInTime
+                   (select k.start_date from contract k where k.check_in_id = c.id))
+               end as checkInTime,
+               (select max(h.changed_at) from stay_change h
+                where h.check_in_id = c.id and h.action_type = 'MOVE') as lastMoveTime
         from room r join floor f on f.id = r.floor_id join room_type t on t.id = r.room_type_id
         left join bed b on b.room_id = r.id
         left join check_in c on c.bed_id = b.id and c.status = 0 and b.bed_status = 1

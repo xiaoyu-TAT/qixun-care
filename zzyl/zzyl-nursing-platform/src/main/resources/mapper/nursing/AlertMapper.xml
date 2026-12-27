@@ -16,6 +16,14 @@
     <sql id="monitorService">
         case when d.bound_elder is not null then 'watch_services' else 'sleep_services' end
     </sql>
+    <!-- 换床不改变床上设备的绑定版本。仅床绑设备从当前长者最近一次换床重新计时。 -->
+    <sql id="monitorSince">
+        greatest(d.binding_time, c.start_date, c.create_time,
+            case when d.bound_bed is null then c.start_date else
+                coalesce((select max(h.changed_at) from stay_change h
+                          where h.check_in_id = c.id and h.action_type = 'MOVE'), c.start_date)
+            end)
+    </sql>
     <!-- 上报、入库均不能晚于检查时刻。入库时是否超前按该行的原始精度另行判断。 -->
     <sql id="monitorReading">
         x.alarm_time &lt;= #{now} and x.create_time &lt;= #{now}
@@ -69,10 +77,10 @@
         and ((d.bound_elder is not null and d.product_name like '%手表%')
             or (d.bound_bed is not null and (d.product_name like '%睡眠监测带%' or d.product_name like '%睡眠带%')))
         <if test="deviceId != null">and d.id = #{deviceId}</if>
-        and greatest(d.binding_time, c.start_date, c.create_time) &lt;= timestampadd(minute, -#{minutes}, #{now})
+        and <include refid="monitorSince"/> &lt;= timestampadd(minute, -#{minutes}, #{now})
         and c.end_date &gt;= #{now} and fresh.device_id is null
         <!-- 上次提醒后，至少有一条入库时尚未过期的上报，才算恢复。 -->
-        and (a.id is null
+        and (a.id is null or a.alarm_time &lt; <include refid="monitorSince"/>
             or (timestampadd(minute, 1, a.period_at) &lt;= #{now} and exists (
                 select 1 from device_data x
                 where x.device_id = d.id and x.binding_version = d.binding_version
@@ -96,7 +104,7 @@
         <choose>
             <when test="type == 0 or source.physicalLocationType == -1">
                 <!-- 补录入住不能使实际办理前的读数归属新住户。 -->
-                select greatest(d.binding_time, c.start_date, c.create_time) as since,
+                select <include refid="monitorSince"/> as since,
                        c.end_date as `until`, c.elder_id as elderId
                 from device d join check_in c on c.status = 0
                 <choose>
