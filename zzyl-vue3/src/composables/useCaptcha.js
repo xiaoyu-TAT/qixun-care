@@ -25,5 +25,11 @@ export function useCaptcha(form) {
     }
   }
 
-  return { captchaEnabled, codeUrl, getCode }
+  function refreshAfterFailure(error) {
+    // 打开表单后管理员可能开启验证码，取图失败时也要保留刷新入口。
+    if (error?.captchaEnabled === true) captchaEnabled.value = true
+    if (captchaEnabled.value) return getCode()
+  }
+
+  return { captchaEnabled, codeUrl, getCode, refreshAfterFailure }
 }

@@ -103,7 +103,7 @@ const registerRules = {
   code: [{ required: true, trigger: "change", message: "请输入验证码" }]
 }
 
-const { captchaEnabled, codeUrl, getCode } = useCaptcha(registerForm)
+const { captchaEnabled, codeUrl, getCode, refreshAfterFailure } = useCaptcha(registerForm)
 const loading = ref(false)
 
 function handleRegister() {
@@ -117,11 +117,9 @@ function handleRegister() {
         }).then(() => {
           router.push("/login")
         }).catch(() => {})
-      }).catch(() => {
+      }).catch(error => {
         loading.value = false
-        if (captchaEnabled.value) {
-          getCode()
-        }
+        refreshAfterFailure(error)
       })
     }
   })

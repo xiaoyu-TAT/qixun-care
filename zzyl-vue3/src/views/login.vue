@@ -74,7 +74,7 @@ const loginRules = {
   code: [{ required: true, trigger: "change", message: "请输入验证码" }]
 }
 
-const { captchaEnabled, codeUrl, getCode } = useCaptcha(loginForm)
+const { captchaEnabled, codeUrl, getCode, refreshAfterFailure } = useCaptcha(loginForm)
 const loading = ref(false)
 // 注册开关
 const register = ref(false)
@@ -104,12 +104,9 @@ function handleLogin() {
           return acc
         }, {})
         router.push({ path: redirect.value || "/", query: otherQueryParams })
-      }).catch(() => {
+      }).catch(error => {
         loading.value = false
-        // 重新获取验证码
-        if (captchaEnabled.value) {
-          getCode()
-        }
+        refreshAfterFailure(error)
       })
     }
   })

@@ -222,6 +222,14 @@ class AdminLoginFailureTest
         assertEquals(recorded, record.getValue().getMsg());
         response.andExpect(status().isOk()).andExpect(jsonPath("$.code").value(500))
                 .andExpect(jsonPath("$.msg").value(expected)).andExpect(jsonPath("$.token").doesNotExist());
+        if (config.selectCaptchaEnabled())
+        {
+            response.andExpect(jsonPath("$.captchaEnabled").value(true));
+        }
+        else
+        {
+            response.andExpect(jsonPath("$.captchaEnabled").doesNotExist());
+        }
         assertNull(AuthenticationContextHolder.getContext());
         verifyNoInteractions(tokens);
     }

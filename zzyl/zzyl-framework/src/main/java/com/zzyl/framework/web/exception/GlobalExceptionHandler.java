@@ -98,13 +98,13 @@ public class GlobalExceptionHandler
     @ExceptionHandler(CaptchaException.class)
     public AjaxResult handleInvalidCaptcha()
     {
-        return AjaxResult.error("验证码错误，请重新输入。");
+        return AjaxResult.error("验证码错误，请重新输入。").put("captchaEnabled", true);
     }
 
     @ExceptionHandler(CaptchaExpireException.class)
     public AjaxResult handleExpiredCaptcha()
     {
-        return AjaxResult.error("验证码已失效，请刷新验证码后重试。");
+        return AjaxResult.error("验证码已失效，请刷新验证码后重试。").put("captchaEnabled", true);
     }
 
     @ExceptionHandler({UserNotExistsException.class, UserPasswordNotMatchException.class})

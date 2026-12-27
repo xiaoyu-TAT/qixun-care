@@ -18,7 +18,7 @@ const vite = await createServer({
     name: 'captcha-test',
     load(id) {
       if (id === src + '/utils/request.js') return 'export default config => globalThis.captchaRequest(config)'
-      if (id === src + '/store/modules/user.js') return 'export default () => ({})'
+      if (id === src + '/store/modules/user.js') return 'export default () => ({ login: () => globalThis.captchaRequest({url: "/login"}) })'
     }
   }],
   server: { middlewareMode: true, ws: false, watch: null },
@@ -39,6 +39,30 @@ async function mount(t, view, request) {
 }
 
 for (const view of ['login', 'register']) {
+  test(view + ' 打开页面后才启用验证码，提交失败时显示验证码并保留输入', async t => {
+    let calls = 0
+    const vm = await mount(t, view, async config => {
+      if (config.url === '/' + view) throw Object.assign(new Error('需要验证码'), { captchaEnabled: true })
+      if (++calls === 1) return { captchaEnabled: false }
+      if (calls === 2) throw new Error('获取验证码失败')
+      return { captchaEnabled: true, img: 'fresh', uuid: 'fresh' }
+    })
+    const page = vm.setupState
+    assert.equal(page.captchaEnabled, false)
+    const form = page[view + 'Form']
+    form.username = '合成账号'
+    vm.refs = { [view + 'Ref']: { validate: callback => callback(true) } }
+    if (view === 'login') page.handleLogin()
+    else page.handleRegister()
+    await setImmediate()
+    assert.equal(page.captchaEnabled, true)
+    assert.equal(page.codeUrl, '')
+    assert.equal(calls, 2)
+    await page.getCode()
+    assert.equal(form.uuid, 'fresh')
+    assert.equal(form.username, '合成账号')
+  })
+
   test(view + ' 刷新失败只清除旧验证码，重试成功后保留其他输入', async t => {
     let calls = 0
     const { setupState: page } = await mount(t, view, async () => {
