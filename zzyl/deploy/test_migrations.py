@@ -47,6 +47,10 @@ class MigrationTests(unittest.TestCase):
                 return "\n".join(set().union(*required_objects(init_files()).values()))
             return "1"
         exercise_migrations(run)
+        from test_order_upgrade import SEED
+        self.assertEqual(1, sum(sql.startswith(SEED) for db, sql in calls if db == "zzyl_upgrade"))
+        self.assertEqual(2, sum("CALL ci_check_upgrade()" in sql for db, sql in calls if db == "zzyl_upgrade"))
+        self.assertFalse(any("ci_check_upgrade" in sql for db, sql in calls if db == "zzyl"))
         for db in ("zzyl", "zzyl_upgrade"):
             for path in init_files():
                 repeats = 2 if db == "zzyl_upgrade" and path.name[:2].isdigit() and int(path.name[:2]) >= 26 else 1
@@ -66,6 +70,17 @@ class MigrationTests(unittest.TestCase):
         for query in SCHEMA_QUERY.lower().strip().rstrip(";").split(";"):
             self.assertTrue(query.strip().startswith("select "))
         self.assertNotIn("from family_member", SCHEMA_QUERY.lower())
+
+    def test_handover_requires_a_versioned_notification_key(self):
+        expected = set().union(*required_objects(init_files()).values())
+        old = "unique:alert_delivery.uk_delivery_notice(alert_id,user_id,notify_type)"
+        current = "unique:alert_delivery.uk_delivery_version(alert_id,user_id,notify_type,duty_version)"
+        self.assertNotIn(old, expected)
+        self.assertIn(current, expected)
+        with self.assertRaisesRegex(ValueError, "39-alert-duty"):
+            verify_schema("\n".join((expected - {current}) | {old}))
+        with self.assertRaisesRegex(ValueError, "39-alert-duty"):
+            verify_schema("\n".join(expected | {old}))
 
     def test_preflight_rejects_legacy_dates_or_partial_device_bindings(self):
         complete = set().union(*required_objects(init_files()).values())
@@ -108,6 +123,11 @@ class MigrationTests(unittest.TestCase):
                    "permission:nursing:insights:operations"},
             "35": {"column:alert_delivery.acknowledged_at", "job:alertDeliveryTask.dispatch"},
             "36": {"permission:nursing:checkIn:sensitive"},
+            "37": {"permission:nursing:checkIn:checkout", "unique:stay_change.primary(check_in_id,revision)"},
+            "39": {"column:alert_data.owner_id", "permission:nursing:alertData:reassign"},
+            "40": {"check:care_order.ck_care_order_service", "permission:nursing:order:start"},
+            "41": {"permission:nursing:archive:list"},
+            "42": {"permission:nursing:assistant:tasks", "permission:nursing:assistant:contracts"},
         }
         with tempfile.TemporaryDirectory() as folder:
             for number, required in expected.items():
