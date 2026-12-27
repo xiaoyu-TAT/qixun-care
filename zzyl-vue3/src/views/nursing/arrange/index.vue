@@ -8,6 +8,7 @@
       <div class="buttons">
         <router-link v-if="canSeeAlerts" class="alerts" to="/iot/alertData">报警记录</router-link>
         <el-button icon="Refresh" :loading="loading" @click="reload()">刷新</el-button>
+        <el-button v-if="manager" type="primary" plain icon="Calendar" :disabled="generating" @click="openRotation">值班与轮班</el-button>
         <el-button v-if="manager" type="primary" :loading="generating" @click="generate">补排今日任务</el-button>
       </div>
     </header>
@@ -92,6 +93,7 @@
     </section>
     <el-pagination v-if="total > 10" layout="prev, pager, next" :pager-count="5" :total="total"
       :page-size="10" :current-page="pageNum" @current-change="load" />
+    <RotationDialog v-if="manager && rotationOpen" :initial-day="applied.day" @close="rotationOpen = false" />
     <CareDialog v-if="selected" :row="selected.row" :mode="selected.mode"
       @close="closeTask" @saved="closeTask" />
   </main>
@@ -101,8 +103,9 @@
 import { computed, getCurrentInstance, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from 'vue'
 import { automaticSchedule, generateToday, listCareTasks } from '@/api/nursing/care'
 import CareDialog from './CareDialog.vue'
+import RotationDialog from './RotationDialog.vue'
 import ScheduleResult from './ScheduleResult.vue'
-import { labels, shifts, statuses, time } from './task'
+import { labels, shifts, statuses, time, today } from './task'
 import { checkPermi } from '@/utils/permission'
 
 const { proxy } = getCurrentInstance()
@@ -118,7 +121,6 @@ const tabs = computed(() => [
   ...(manager.value ? [{ key: 'unassigned', label: '未分配' }, { key: 'mine', label: '本人负责' }] : [])
 ])
 
-const today = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)
 const date = value => time(value).slice(0, 10)
 const clock = value => time(value).slice(11).replace(/^(\d\d:\d\d):00$/, '$1')
 const relativeTime = (row, value) => date(value) === date(row.scheduledAt) ? clock(value) : time(value).slice(5, 16)
@@ -142,6 +144,7 @@ const scheduleFailed = ref(false)
 let scheduleRequest = 0
 const generating = ref(false)
 const selected = ref(null)
+const rotationOpen = ref(false)
 let requestId = 0
 let inFlight = false
 let session = 0
@@ -155,6 +158,10 @@ function actions(row) {
   if (canExecute.value && row.mine) choices.push('execute', row.pendingToId ? 'withdraw' : 'handover')
   if (manager.value) choices.push('assign')
   return choices
+}
+
+function openRotation() {
+  if (manager.value && !selected.value && !generating.value) rotationOpen.value = true
 }
 
 function openTask(row, mode) {
@@ -259,7 +266,7 @@ function reload(quiet = false) {
 }
 
 function refresh() {
-  if (!document.hidden && !selected.value && !generating.value && !inFlight && !failed.value) reload(true)
+  if (!document.hidden && !rotationOpen.value && !selected.value && !generating.value && !inFlight && !failed.value) reload(true)
 }
 
 function start() {
@@ -280,6 +287,7 @@ function stop() {
   session++
   generating.value = false
   summary.value = null
+  rotationOpen.value = false
   selected.value = null
   rows.value = []
   total.value = 0

@@ -42,7 +42,7 @@
         </el-select>
         <template v-if="mode === 'assign'">
           <el-checkbox v-model="form.saveDuty" :disabled="saving">同时设为 {{ shifts[row.shiftNo] }} 默认负责人</el-checkbox>
-          <p>默认分工仅适用于本次入住后续生成的同班次任务。</p>
+          <p>不勾选时只分配本次任务。勾选后，本次入住后续生成的同班次任务还会按轮班安排确定值班人。</p>
         </template>
       </template>
 
