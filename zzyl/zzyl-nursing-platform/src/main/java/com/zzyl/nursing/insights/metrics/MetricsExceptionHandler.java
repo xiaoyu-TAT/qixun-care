@@ -11,6 +11,11 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+/**
+ * 区分照护分析的权限、输入和服务异常，避免向前端暴露内部报错。
+ *
+ * @author zzyl
+ */
 @RestControllerAdvice(assignableTypes = {InsightMetricsController.class, CareBriefController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @Slf4j

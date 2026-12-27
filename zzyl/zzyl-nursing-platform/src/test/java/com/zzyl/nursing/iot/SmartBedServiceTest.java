@@ -1,6 +1,7 @@
 package com.zzyl.nursing.iot;
 
 import com.zzyl.nursing.iot.mapper.SmartBedMapper;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -51,6 +52,24 @@ class SmartBedServiceTest
         when(mapper.sensors(2L)).thenReturn(List.of(sensor(-1, 8L)));
         assertTrue(service.rooms(2L).isEmpty());
         assertTrue(bed.getDeviceVos().isEmpty());
+    }
+
+    @Test
+    void onlyFixedSensorsStartOverWhenTheResidentMovesBeds()
+    {
+        SmartBed bed = new SmartBed();
+        LocalDateTime checkIn = LocalDateTime.of(2026, 3, 1, 9, 0);
+        LocalDateTime move = checkIn.plusDays(1);
+        bed.setCheckInTime(checkIn);
+        assertEquals(checkIn, bed.readingsFrom(false));
+        bed.setLastMoveTime(move);
+        assertEquals(move, bed.readingsFrom(false));
+        assertEquals(checkIn, bed.readingsFrom(true));
+        bed.setCheckInTime(move.plusHours(1));
+        assertEquals(move.plusHours(1), bed.readingsFrom(false));
+        bed.setCheckInTime(null);
+        assertEquals(move, bed.readingsFrom(false));
+        assertNull(bed.readingsFrom(true));
     }
 
     private SensorView sensor(int type, Long id)

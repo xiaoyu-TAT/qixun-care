@@ -10,9 +10,19 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+/**
+ * 跟踪报警接单时限，升级超时未接单的报警并汇总每日响应情况。
+ *
+ * @author zzyl
+ */
 @Service
 public class AlertResponseService
 {
+    private static final String UNSUPPORTED_SUMMARY_RANGE = "请选择近 7 天或近 30 天查询。";
+
+    private static final int SHORT_SUMMARY_DAYS = 7;
+    private static final int LONG_SUMMARY_DAYS = 30;
+
     private final AlertResponseMapper mapper;
     private final int minutes;
 
@@ -28,7 +38,9 @@ public class AlertResponseService
     {
         // 与新报警一起提交。补判读数可能迟到，接单时限从员工实际能看到的创建时刻开始。
         if (minutes > 0 && change.getNotifyType() == AlertChange.CREATED)
+        {
             mapper.start(change.getRecord().getId(), minutes);
+        }
     }
 
     public List<Long> due(LocalDateTime now)
@@ -36,12 +48,15 @@ public class AlertResponseService
         return mapper.due(now);
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AlertNotice escalate(Long id, LocalDateTime now)
     {
         // 和接单竞争同一条报警，只向原收件人中的在用管理员升级。
         AlertNotice notice = mapper.lockDue(id, now);
-        if (notice == null || mapper.markEscalated(id, now) != 1) return null;
+        if (notice == null || mapper.markEscalated(id, now) != 1)
+        {
+            return null;
+        }
         notice.setNotifyType(AlertChange.ESCALATED);
         mapper.replacePending(id, notice.getUserId());
         mapper.enqueue(notice, now.plusMinutes(1));
@@ -50,7 +65,10 @@ public class AlertResponseService
 
     public List<AlertResponseDay> summary(Long user, int days)
     {
-        if (days != 7 && days != 30) throw new ServiceException("请选择近 7 天或近 30 天查询。");
+        if (days != SHORT_SUMMARY_DAYS && days != LONG_SUMMARY_DAYS)
+        {
+            throw new ServiceException(UNSUPPORTED_SUMMARY_RANGE);
+        }
         LocalDateTime now = LocalDateTime.now(IotTime.ZONE);
         return mapper.daily(user, now.toLocalDate().minusDays(days - 1L).atStartOfDay(), now);
     }

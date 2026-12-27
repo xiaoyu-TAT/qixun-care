@@ -5,6 +5,11 @@ import lombok.Setter;
 import lombok.AllArgsConstructor;
 import lombok.NoArgsConstructor;
 
+/**
+ * 云端设备的产品、标识码、连接状态和最近活动时间。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 @NoArgsConstructor

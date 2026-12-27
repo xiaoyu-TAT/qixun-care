@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import com.zzyl.common.core.controller.BaseController;
-import com.zzyl.common.core.domain.R;
+import com.zzyl.common.core.domain.ApiResult;
 import com.zzyl.common.utils.StringUtils;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiImplicitParam;
@@ -32,32 +32,32 @@ import io.swagger.annotations.ApiOperation;
 @RequestMapping("/test/user")
 public class TestController extends BaseController
 {
-    private final static Map<Integer, UserEntity> users = new LinkedHashMap<Integer, UserEntity>();
+    private static final Map<Integer, UserEntity> DEMO_USERS = new LinkedHashMap<Integer, UserEntity>();
     {
-        users.put(1, new UserEntity(1, "admin", "******", "15888888888"));
-        users.put(2, new UserEntity(2, "ry", "******", "15666666666"));
+        DEMO_USERS.put(1, new UserEntity(1, "admin", "******", "15888888888"));
+        DEMO_USERS.put(2, new UserEntity(2, "ry", "******", "15666666666"));
     }
 
     @ApiOperation("获取用户列表")
     @GetMapping("/list")
-    public R<List<UserEntity>> userList()
+    public ApiResult<List<UserEntity>> userList()
     {
-        List<UserEntity> userList = new ArrayList<UserEntity>(users.values());
-        return R.ok(userList);
+        List<UserEntity> userList = new ArrayList<UserEntity>(DEMO_USERS.values());
+        return ApiResult.ok(userList);
     }
 
     @ApiOperation("获取用户详细")
     @ApiImplicitParam(name = "userId", value = "用户ID", required = true, dataType = "int", paramType = "path", dataTypeClass = Integer.class)
     @GetMapping("/{userId}")
-    public R<UserEntity> getUser(@PathVariable Integer userId)
+    public ApiResult<UserEntity> getUser(@PathVariable Integer userId)
     {
-        if (!users.isEmpty() && users.containsKey(userId))
+        if (!DEMO_USERS.isEmpty() && DEMO_USERS.containsKey(userId))
         {
-            return R.ok(users.get(userId));
+            return ApiResult.ok(DEMO_USERS.get(userId));
         }
         else
         {
-            return R.fail("用户不存在");
+            return ApiResult.fail("用户不存在");
         }
     }
 
@@ -69,46 +69,46 @@ public class TestController extends BaseController
         @ApiImplicitParam(name = "mobile", value = "用户手机", dataType = "String", dataTypeClass = String.class)
     })
     @PostMapping("/save")
-    public R<String> save(UserEntity user)
+    public ApiResult<String> save(UserEntity user)
     {
         if (StringUtils.isNull(user) || StringUtils.isNull(user.getUserId()))
         {
-            return R.fail("用户ID不能为空");
+            return ApiResult.fail("用户ID不能为空");
         }
-        users.put(user.getUserId(), user);
-        return R.ok();
+        DEMO_USERS.put(user.getUserId(), user);
+        return ApiResult.ok();
     }
 
     @ApiOperation("更新用户")
     @PutMapping("/update")
-    public R<String> update(@RequestBody UserEntity user)
+    public ApiResult<String> update(@RequestBody UserEntity user)
     {
         if (StringUtils.isNull(user) || StringUtils.isNull(user.getUserId()))
         {
-            return R.fail("用户ID不能为空");
+            return ApiResult.fail("用户ID不能为空");
         }
-        if (users.isEmpty() || !users.containsKey(user.getUserId()))
+        if (DEMO_USERS.isEmpty() || !DEMO_USERS.containsKey(user.getUserId()))
         {
-            return R.fail("用户不存在");
+            return ApiResult.fail("用户不存在");
         }
-        users.remove(user.getUserId());
-        users.put(user.getUserId(), user);
-        return R.ok();
+        DEMO_USERS.remove(user.getUserId());
+        DEMO_USERS.put(user.getUserId(), user);
+        return ApiResult.ok();
     }
 
     @ApiOperation("删除用户信息")
     @ApiImplicitParam(name = "userId", value = "用户ID", required = true, dataType = "int", paramType = "path", dataTypeClass = Integer.class)
     @DeleteMapping("/{userId}")
-    public R<String> delete(@PathVariable Integer userId)
+    public ApiResult<String> delete(@PathVariable Integer userId)
     {
-        if (!users.isEmpty() && users.containsKey(userId))
+        if (!DEMO_USERS.isEmpty() && DEMO_USERS.containsKey(userId))
         {
-            users.remove(userId);
-            return R.ok();
+            DEMO_USERS.remove(userId);
+            return ApiResult.ok();
         }
         else
         {
-            return R.fail("用户不存在");
+            return ApiResult.fail("用户不存在");
         }
     }
 }

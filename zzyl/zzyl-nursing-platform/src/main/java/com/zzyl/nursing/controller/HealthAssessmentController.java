@@ -24,6 +24,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+/**
+ * 接收体检报告和评估申请，提供评估列表与报告详情。
+ *
+ * @author zzyl
+ */
 @Api(tags = "健康评估")
 @RestController
 @RequestMapping("/nursing/healthAssessment")

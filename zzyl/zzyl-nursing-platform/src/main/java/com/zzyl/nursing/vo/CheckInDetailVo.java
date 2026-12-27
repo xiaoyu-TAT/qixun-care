@@ -5,7 +5,11 @@ import java.util.List;
 import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 
-/** 按入住 ID 组装的只读详情。 */
+/**
+ * 按入住 ID 组装的只读详情。
+ *
+ * @author zzyl
+ */
 @ApiModel("入住详情")
 public class CheckInDetailVo
 {

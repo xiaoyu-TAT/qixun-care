@@ -13,7 +13,11 @@ import javax.validation.constraints.Size;
 import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 
-/** 年龄按生日计算，性别按入住表单约定 1 男、0 女。 */
+/**
+ * 年龄按生日计算，性别按入住表单约定 1 男、0 女。
+ *
+ * @author zzyl
+ */
 @ApiModel("入住老人基本信息")
 public class CheckInElderDto
 {

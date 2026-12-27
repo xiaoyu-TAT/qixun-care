@@ -4,7 +4,11 @@ import java.time.LocalDate;
 import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 
-/** 已授权查看的老人基本信息。 */
+/**
+ * 已授权查看的老人基本信息。
+ *
+ * @author zzyl
+ */
 @ApiModel("入住老人详情")
 public class CheckInElderVo
 {

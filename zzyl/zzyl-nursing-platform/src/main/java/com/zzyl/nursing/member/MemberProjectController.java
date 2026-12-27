@@ -29,7 +29,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
-/** 访客可浏览的护理项目目录。 */
+/**
+ * 访客可浏览的护理项目目录。
+ *
+ * @author zzyl
+ */
 @Api(tags = "小程序护理项目")
 @Slf4j
 @RestController
@@ -37,6 +41,11 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 @RequestMapping("/member/orders/project")
 public class MemberProjectController
 {
+    private static final int MAX_PROJECT_PAGE_SIZE = 100;
+    private static final String IMAGE_MEDIA_TYPE_PREFIX = "image/";
+    /** 列表每项有六个展示字段，详情还会追加可下单标记。 */
+    private static final int PROJECT_VIEW_CAPACITY = 16;
+
     private final INursingProjectService projects;
     private final AttachmentStorage storage;
 
@@ -46,9 +55,9 @@ public class MemberProjectController
                            @RequestParam(defaultValue = "1") int pageNum,
                            @RequestParam(defaultValue = "10") int pageSize, HttpServletRequest request)
     {
-        if (pageNum < 1 || pageSize < 1 || pageSize > 100)
+        if (pageNum < 1 || pageSize < 1 || pageSize > MAX_PROJECT_PAGE_SIZE)
         {
-            return AjaxResult.error(400, "请从第 1 页开始查询，每页选择 1 至 100 条。");
+            return AjaxResult.error(400, "请从第 1 页开始查询，每页选择 1 至 " + MAX_PROJECT_PAGE_SIZE + " 条。");
         }
         NursingProject query = new NursingProject();
         query.setName(name);
@@ -107,7 +116,7 @@ public class MemberProjectController
 
     private Map<String, Object> display(NursingProject item, String base, boolean detail)
     {
-        Map<String, Object> data = new HashMap<>();
+        Map<String, Object> data = new HashMap<>(PROJECT_VIEW_CAPACITY);
         data.put("id", item.getId());
         data.put("name", item.getName());
         data.put("price", item.getPrice());
@@ -129,7 +138,7 @@ public class MemberProjectController
     public ResponseEntity<AjaxResult> unavailable(Exception error, HttpServletResponse response)
     {
         log.error("S 小程序护理项目查询失败，异常类型={}", error.getClass().getSimpleName());
-        if (response.getContentType() != null && response.getContentType().startsWith("image/"))
+        if (response.getContentType() != null && response.getContentType().startsWith(IMAGE_MEDIA_TYPE_PREFIX))
         {
             return ResponseEntity.internalServerError().build();
         }

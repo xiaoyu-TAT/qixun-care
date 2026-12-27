@@ -6,10 +6,19 @@ import lombok.Getter;
 import lombok.Setter;
 import java.time.LocalDateTime;
 
+/**
+ * 按产品、设备和指标配置的报警阈值、生效时段与持续周期。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 public class AlertRule
 {
+    static final String ALL_DEVICES = "-1";
+    static final int ELDER_ALERT = 0;
+    static final int DEVICE_ALERT = 1;
+
     private Long id;
     @NotBlank(message = "请填写报警规则名称。")
     @Size(max = 80, message = "报警规则名称不能超过 80 个字符。")
@@ -23,7 +32,7 @@ public class AlertRule
     private String functionId;
     private String functionName;
     @NotBlank(message = "请选择全部设备或指定设备。")
-    private String iotId = "-1";
+    private String iotId = ALL_DEVICES;
     private String deviceName;
     @NotNull(message = "请选择异常类型。")
     @Min(value = 0, message = "请选择老人异常或设备异常。")
@@ -52,7 +61,7 @@ public class AlertRule
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
 
-    // 演示规则针对全部手表，批次来自数据库创建标记。
+    /** 演示规则针对全部手表，批次来自数据库创建标记。 */
     public boolean isOfflineSample()
     {
         return Device.SAMPLE_PRODUCT.equals(productKey) && "qx.demo.v1".equals(createBy);

@@ -6,6 +6,11 @@ import lombok.Getter;
 import lombok.Setter;
 import java.time.LocalDateTime;
 
+/**
+ * 智能床位的入住信息和关联设备，按入住及换床时间确定读数起点。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 public class SmartBed
@@ -24,8 +29,10 @@ public class SmartBed
     public LocalDateTime readingsFrom(boolean wearable)
     {
         // 随身手表跟随同一位长者，固定传感器只保留这次占床后的读数。
-        if (!wearable && lastMoveTime != null && (checkInTime == null || lastMoveTime.isAfter(checkInTime)))
-            return lastMoveTime;
-        return checkInTime;
+        if (wearable || lastMoveTime == null)
+        {
+            return checkInTime;
+        }
+        return checkInTime == null || lastMoveTime.isAfter(checkInTime) ? lastMoveTime : checkInTime;
     }
 }

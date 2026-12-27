@@ -29,7 +29,11 @@ public interface INursingLevelService extends IService<NursingLevel>
      */
     public List<NursingLevel> selectNursingLevelList(NursingLevel nursingLevel);
 
-    /** 入住办理使用的全部启用等级，不影响分页和导出。 */
+    /**
+     * 入住办理使用的全部启用等级，不影响分页和导出。
+     *
+     * @return 可选护理等级及对应护理费
+     */
     List<NursingLevel> selectEnabledLevels();
 
     /**
@@ -56,5 +60,10 @@ public interface INursingLevelService extends IService<NursingLevel>
      */
     public int deleteNursingLevelByIds(Long[] ids);
 
+    /**
+     * 查询编辑护理等级时可供选择和回显的计划。
+     *
+     * @return 含启用状态和已绑定等级编号的计划选项
+     */
     List<NursingOption> selectPlanOptions();
 }

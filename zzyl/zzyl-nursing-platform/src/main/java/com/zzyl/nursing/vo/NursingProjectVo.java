@@ -3,7 +3,11 @@ package com.zzyl.nursing.vo;
 import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 
-/** 选择器中使用字符串 ID，与计划明细回显保持一致。 */
+/**
+ * 选择器中使用字符串 ID，与计划明细回显保持一致。
+ *
+ * @author zzyl
+ */
 @ApiModel("护理项目选项")
 public class NursingProjectVo
 {

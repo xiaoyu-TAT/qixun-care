@@ -4,6 +4,11 @@ import lombok.Getter;
 import lombok.Setter;
 import java.time.LocalDateTime;
 
+/**
+ * 设备档案，记录云端标识、当前绑定对象和绑定版本。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 public class Device
@@ -32,7 +37,11 @@ public class Device
     private String deviceStatus;
     private String activeTime;
 
-    // 与 AlertMapper 中的正式设备筛选保持一致，只识别本批次的离线手表。
+    /**
+     * 与 AlertMapper 中的正式设备筛选保持一致，只识别本批次的离线手表。
+     *
+     * @return 当前设备是否为只读的离线手表样例
+     */
     public boolean isOfflineSample()
     {
         return isOfflineBand(productKey, iotId, managed);

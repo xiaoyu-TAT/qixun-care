@@ -21,7 +21,12 @@ public interface INursingProjectService extends IService<NursingProject>
      */
     public NursingProject selectNursingProjectById(Long id);
 
-    /** 家属端仅可查看当前启用的项目。 */
+    /**
+     * 家属端仅可查看当前启用的项目。
+     *
+     * @param id 护理项目主键
+     * @return 启用的护理项目，项目不存在或已停用时返回 null
+     */
     NursingProject selectEnabledProjectById(Long id);
 
     /**
@@ -56,5 +61,10 @@ public interface INursingProjectService extends IService<NursingProject>
      */
     public int deleteNursingProjectByIds(Long[] ids);
 
+    /**
+     * 查询选择器所需的全部护理项目，保留停用项目供回显。
+     *
+     * @return 带项目名称、字符串编号和启用状态的选项列表
+     */
     List<NursingProjectVo> selectAll();
 }

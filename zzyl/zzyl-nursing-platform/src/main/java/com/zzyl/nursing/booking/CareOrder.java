@@ -7,6 +7,11 @@ import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * 家属确认的护理项目和计价快照，用于核对报价与重复提交的订单。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 public class CareOrder

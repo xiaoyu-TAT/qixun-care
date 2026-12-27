@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import com.zzyl.common.annotation.Anonymous;
 import com.zzyl.common.constant.HttpStatus;
-import com.zzyl.common.core.domain.R;
+import com.zzyl.common.core.domain.ApiResult;
 import com.zzyl.common.exception.ServiceException;
 import com.zzyl.common.utils.SecurityUtils;
 import com.zzyl.nursing.assistant.AssistantPrivacy;
@@ -29,6 +29,11 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * 为工作流回调和员工直接查询提供只读的护理业务接口。
+ *
+ * @author zzyl
+ */
 @Api(tags = "护理助手业务查询")
 @Slf4j
 @RestController
@@ -48,7 +53,7 @@ public class AssistantDataController
 
     @ApiOperation("按日期查询待探访预约")
     @PostMapping("/tools/reservations")
-    public R<?> reservations(@RequestHeader(name = "X-Qixun-Token", required = false) String token,
+    public ApiResult<?> reservations(@RequestHeader(name = "X-Qixun-Token", required = false) String token,
                              @RequestHeader(name = "X-Qixun-User", required = false) String subject,
                              @Validated @RequestBody VisitQuery request)
     {
@@ -58,7 +63,7 @@ public class AssistantDataController
 
     @ApiOperation("查询在住老人基本信息")
     @PostMapping("/tools/basic")
-    public R<?> basic(@RequestHeader(name = "X-Qixun-Token", required = false) String token,
+    public ApiResult<?> basic(@RequestHeader(name = "X-Qixun-Token", required = false) String token,
                       @RequestHeader(name = "X-Qixun-User", required = false) String subject,
                       @Validated @RequestBody ResidentQuery request)
     {
@@ -68,7 +73,7 @@ public class AssistantDataController
 
     @ApiOperation("查询在住老人最新健康评估")
     @PostMapping("/tools/health")
-    public R<?> health(@RequestHeader(name = "X-Qixun-Token", required = false) String token,
+    public ApiResult<?> health(@RequestHeader(name = "X-Qixun-Token", required = false) String token,
                        @RequestHeader(name = "X-Qixun-User", required = false) String subject,
                        @Validated @RequestBody ResidentQuery request)
     {
@@ -76,11 +81,11 @@ public class AssistantDataController
         return service.health(request.getKeyword());
     }
 
-    // 只登记三个固定的工作流回调，逐次验证独立凭据及当前员工权限。
+    /** 只登记三个固定的工作流回调，逐次验证独立凭据及当前员工权限。 */
     @Anonymous
     @ApiOperation("查询今日可见护理任务")
     @PostMapping("/tools/tasks")
-    public R<?> tasks(@RequestHeader(name = "X-Qixun-Token", required = false) String token,
+    public ApiResult<?> tasks(@RequestHeader(name = "X-Qixun-Token", required = false) String token,
                        @RequestHeader(name = "X-Qixun-User", required = false) String subject,
                        @Validated @RequestBody ResidentQuery request)
     {
@@ -90,7 +95,7 @@ public class AssistantDataController
     @Anonymous
     @ApiOperation("查询本人收到的未完成报警")
     @PostMapping("/tools/alerts")
-    public R<?> alerts(@RequestHeader(name = "X-Qixun-Token", required = false) String token,
+    public ApiResult<?> alerts(@RequestHeader(name = "X-Qixun-Token", required = false) String token,
                        @RequestHeader(name = "X-Qixun-User", required = false) String subject,
                        @Validated @RequestBody ResidentQuery request)
     {
@@ -100,7 +105,7 @@ public class AssistantDataController
     @Anonymous
     @ApiOperation("查询 30 天内到期的在住合同")
     @PostMapping("/tools/contracts")
-    public R<?> contracts(@RequestHeader(name = "X-Qixun-Token", required = false) String token,
+    public ApiResult<?> contracts(@RequestHeader(name = "X-Qixun-Token", required = false) String token,
                        @RequestHeader(name = "X-Qixun-User", required = false) String subject,
                        @Validated @RequestBody ResidentQuery request)
     {
@@ -110,12 +115,14 @@ public class AssistantDataController
     @ApiOperation("不经过模型，按登录员工的权限直接查询")
     @PreAuthorize("@ss.hasPermi('nursing:assistant:chat')")
     @PostMapping("/lookup/{action}")
-    public R<?> lookup(@PathVariable String action, @Validated @RequestBody ResidentQuery request)
+    public ApiResult<?> lookup(@PathVariable String action, @Validated @RequestBody ResidentQuery request)
     {
         var viewer = guard.signedIn(SecurityUtils.getLoginUser(), action);
         String keyword = request.getKeyword().strip();
         if (AssistantPrivacy.hasContact(keyword))
-            throw new ServiceException("请移除证件号、联系方式或链接后再查询。", 400);
+        {
+            throw new ServiceException("请移除证件号、联系方式或链接后再查询。", HttpStatus.BAD_REQUEST);
+        }
         switch (action)
         {
             case "reservations": return service.reservations(keyword);
@@ -126,25 +133,25 @@ public class AssistantDataController
     }
 
     @ExceptionHandler({ MethodArgumentNotValidException.class, HttpMessageNotReadableException.class })
-    public R<?> badRequest()
+    public ApiResult<?> badRequest()
     {
-        return R.fail(HttpStatus.BAD_REQUEST, "请检查预约日期、老人姓名或老人ID后再查询。");
+        return ApiResult.fail(HttpStatus.BAD_REQUEST, "请检查预约日期、老人姓名或老人ID后再查询。");
     }
 
     @ExceptionHandler(AuthenticationException.class)
-    public R<?> expired()
+    public ApiResult<?> expired()
     {
-        return R.fail(HttpStatus.UNAUTHORIZED, "登录状态已过期，请重新登录后查询。");
+        return ApiResult.fail(HttpStatus.UNAUTHORIZED, "登录状态已过期，请重新登录后查询。");
     }
 
     @ExceptionHandler(AccessDeniedException.class)
-    public R<?> denied()
+    public ApiResult<?> denied()
     {
-        return R.fail(HttpStatus.FORBIDDEN, "没有该项查询权限，请联系管理员核对授权。");
+        return ApiResult.fail(HttpStatus.FORBIDDEN, "没有该项查询权限，请联系管理员核对授权。");
     }
 
     @ExceptionHandler(ServiceException.class)
-    public R<?> rejected(ServiceException error)
+    public ApiResult<?> rejected(ServiceException error)
     {
         if (Integer.valueOf(HttpStatus.FORBIDDEN).equals(error.getCode()))
         {
@@ -152,16 +159,16 @@ public class AssistantDataController
         }
         if (Integer.valueOf(HttpStatus.BAD_REQUEST).equals(error.getCode()))
         {
-            return R.fail(HttpStatus.BAD_REQUEST, error.getMessage());
+            return ApiResult.fail(HttpStatus.BAD_REQUEST, error.getMessage());
         }
         return unavailable(error);
     }
 
     @ExceptionHandler(Exception.class)
-    public R<?> unavailable(Exception error)
+    public ApiResult<?> unavailable(Exception error)
     {
         log.error("S 护理助手查询失败，异常类型={}", error.getClass().getSimpleName());
-        return R.fail("服务暂时不可用，请稍后重试。若问题持续，请联系管理员。");
+        return ApiResult.fail("服务暂时不可用，请稍后重试。若问题持续，请联系管理员。");
     }
 
     @Getter

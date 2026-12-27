@@ -29,5 +29,10 @@ public interface NursingLevelMapper extends BaseMapper<NursingLevel>
      */
     public List<NursingLevel> selectNursingLevelList(NursingLevel nursingLevel);
 
+    /**
+     * 查询护理等级可选的计划及其现有关联，保留停用状态供编辑时识别。
+     *
+     * @return 按计划顺序排列的选项，包含启用状态及已关联的护理等级编号
+     */
     List<NursingOption> selectPlanOptions();
 }

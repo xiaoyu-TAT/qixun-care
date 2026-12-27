@@ -8,6 +8,7 @@ import com.huaweicloud.sdk.core.http.HttpConfig;
 import com.huaweicloud.sdk.core.region.Region;
 import com.huaweicloud.sdk.iotda.v5.IoTDAClient;
 import com.huaweicloud.sdk.iotda.v5.model.*;
+import com.zzyl.common.constant.HttpStatus;
 import com.zzyl.common.exception.ServiceException;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -16,6 +17,11 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+/**
+ * 调用华为云 IoTDA 查询产品、管理设备和下发指令，将云端错误转为业务提示。
+ *
+ * @author zzyl
+ */
 @Component
 @RequiredArgsConstructor
 @Slf4j
@@ -27,7 +33,10 @@ public class HuaweiIotGateway implements IotGateway
 
     private synchronized IoTDAClient client()
     {
-        if (client != null) return client;
+        if (client != null)
+        {
+            return client;
+        }
         if (settings.getAk().isBlank() || settings.getSk().isBlank() || settings.getEndpoint().isBlank()
                 || settings.getProjectId().isBlank() || settings.getAppId().isBlank())
         {
@@ -55,14 +64,22 @@ public class HuaweiIotGateway implements IotGateway
         {
             int status = e.getHttpStatusCode();
             log.warn("IoTDA 操作未成功，操作={} 状态={} 错误码={}", operation, status, e.getErrorCode());
-            if (status == 401 || status == 403)
+            if (status == HttpStatus.UNAUTHORIZED || status == HttpStatus.FORBIDDEN)
+            {
                 throw new ServiceException("IoTDA 认证或授权失败，请联系管理员核对接入配置和权限。");
-            if (status == 409)
+            }
+            if (status == HttpStatus.CONFLICT)
+            {
                 throw new ServiceException("设备已在云端注册，请核对标识码并选择绑定已有设备。");
-            if (status == 404)
+            }
+            if (status == HttpStatus.NOT_FOUND)
+            {
                 throw new ServiceException("云端未找到对应资源，请核对设备 ID 或重新同步产品。");
-            if (status == 400)
+            }
+            if (status == HttpStatus.BAD_REQUEST)
+            {
                 throw new ServiceException("云端未接受此次操作，请核对产品和设备信息后重试。");
+            }
             throw unavailable();
         }
         catch (RuntimeException e)
@@ -88,10 +105,19 @@ public class HuaweiIotGateway implements IotGateway
             {
                 ListProductsResponse page = api.listProducts(new ListProductsRequest().withAppId(settings.getAppId())
                     .withLimit(pageSize).withMarker(marker));
-                for (ProductSummary p : page.getProducts()) result.add(new Product(p.getProductId(), p.getName()));
-                if (page.getProducts().size() < pageSize) return result;
+                for (ProductSummary p : page.getProducts())
+                {
+                    result.add(new Product(p.getProductId(), p.getName()));
+                }
+                if (page.getProducts().size() < pageSize)
+                {
+                    return result;
+                }
                 String next = page.getPage().getMarker();
-                if (next == null || next.isBlank() || next.equals(marker)) throw unavailable();
+                if (next == null || next.isBlank() || next.equals(marker))
+                {
+                    throw unavailable();
+                }
                 marker = next;
             }
         });
@@ -104,11 +130,17 @@ public class HuaweiIotGateway implements IotGateway
             List<Map<String, Object>> model = new ArrayList<>();
             List<ServiceCapability> services = api.showProduct(new ShowProductRequest().withProductId(productKey))
                 .getServiceCapabilities();
-            if (services == null) return model;
+            if (services == null)
+            {
+                return model;
+            }
             for (ServiceCapability service : services)
             {
                 List<Map<String, Object>> fields = new ArrayList<>();
-                if (service.getProperties() == null) continue;
+                if (service.getProperties() == null)
+                {
+                    continue;
+                }
                 for (ServiceProperty property : service.getProperties())
                 {
                     Map<String, Object> field = new LinkedHashMap<>();
@@ -172,11 +204,17 @@ public class HuaweiIotGateway implements IotGateway
             List<DeviceShadowData> services = api.showDeviceShadow(new ShowDeviceShadowRequest()
                 .withDeviceId(iotId)).getShadow();
             List<PropertyReading> values = new ArrayList<>();
-            if (services == null) return values;
+            if (services == null)
+            {
+                return values;
+            }
             for (DeviceShadowData service : services)
             {
                 DeviceShadowProperties report = service.getReported();
-                if (report == null || report.getProperties() == null || report.getEventTime() == null) continue;
+                if (report == null || report.getProperties() == null || report.getEventTime() == null)
+                {
+                    continue;
+                }
                 LocalDateTime at = IotTime.local(report.getEventTime());
                 JsonNode data = json.valueToTree(report.getProperties());
                 data.fields().forEachRemaining(p -> values.add(new PropertyReading(service.getServiceId(),
@@ -190,7 +228,9 @@ public class HuaweiIotGateway implements IotGateway
     public boolean open(String iotId)
     {
         if (settings.getDoorService().isBlank() || settings.getDoorCommand().isBlank())
+        {
             throw new ServiceException("尚未配置门禁指令，请联系管理员配置后再试。");
+        }
         return request("门禁开门", api -> {
             DeviceCommandRequest body = new DeviceCommandRequest().withServiceId(settings.getDoorService())
                 .withCommandName(settings.getDoorCommand()).withParas(Collections.emptyMap());

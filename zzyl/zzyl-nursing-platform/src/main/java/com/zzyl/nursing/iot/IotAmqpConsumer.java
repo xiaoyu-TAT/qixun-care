@@ -17,6 +17,11 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
 
+/**
+ * 接收 IoTDA 队列中的属性上报，在上报处理完成后确认消息。
+ *
+ * @author zzyl
+ */
 @Component
 @Slf4j
 public class IotAmqpConsumer implements SmartLifecycle
@@ -41,14 +46,20 @@ public class IotAmqpConsumer implements SmartLifecycle
     {
         if (isRunning() || !settings.isAmqpEnabled() || settings.getEndpoint().isBlank()
                 || settings.getAmqpKey().isBlank() || settings.getAmqpCode().isBlank()
-                || settings.getQueue().isBlank() || settings.getInstanceId().isBlank()) return;
+                || settings.getQueue().isBlank() || settings.getInstanceId().isBlank())
+        {
+            return;
+        }
         task = executor.submit(this::listen);
     }
 
     @Override
     public synchronized void stop()
     {
-        if (task != null) task.cancel(true);
+        if (task != null)
+        {
+            task.cancel(true);
+        }
         task = null;
     }
 
@@ -69,7 +80,10 @@ public class IotAmqpConsumer implements SmartLifecycle
             }
             catch (JMSException | RuntimeException e)
             {
-                if (!isRunning()) return;
+                if (!isRunning())
+                {
+                    return;
+                }
                 log.warn("S IoTDA 队列接收中断，15 秒后重连，异常类型={}", e.getClass().getSimpleName());
                 try
                 {
@@ -95,7 +109,10 @@ public class IotAmqpConsumer implements SmartLifecycle
             while (!Thread.currentThread().isInterrupted())
             {
                 Message message = consumer.receive(2000);
-                if (message != null) process(message);
+                if (message != null)
+                {
+                    process(message);
+                }
             }
         }
     }
@@ -119,13 +136,21 @@ public class IotAmqpConsumer implements SmartLifecycle
         if (message instanceof BytesMessage)
         {
             byte[] bytes = message.getBody(byte[].class);
-            if (bytes != null) body = new String(bytes, StandardCharsets.UTF_8);
+            if (bytes != null)
+            {
+                body = new String(bytes, StandardCharsets.UTF_8);
+            }
         }
         else if (message instanceof TextMessage)
+        {
             body = ((TextMessage) message).getText();
+        }
 
         // 事务提交后才确认消息。写入失败时关闭会话，由队列重新投递。
-        if (body != null) parser.parse(body).ifPresent(service::accept);
+        if (body != null)
+        {
+            parser.parse(body).ifPresent(service::accept);
+        }
         message.acknowledge();
     }
 }

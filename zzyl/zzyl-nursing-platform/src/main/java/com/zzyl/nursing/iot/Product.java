@@ -5,6 +5,11 @@ import lombok.Setter;
 import lombok.AllArgsConstructor;
 import lombok.NoArgsConstructor;
 
+/**
+ * 设备接入时可选的云端产品编号和名称。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 @NoArgsConstructor

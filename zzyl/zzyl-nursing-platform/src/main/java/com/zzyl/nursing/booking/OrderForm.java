@@ -7,6 +7,11 @@ import javax.validation.constraints.*;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * 护理服务核价、订单提交和服务评价的请求参数。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 public class OrderForm

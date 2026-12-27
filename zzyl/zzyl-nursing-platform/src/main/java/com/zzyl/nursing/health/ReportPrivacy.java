@@ -3,7 +3,11 @@ package com.zzyl.nursing.health;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-/** 降低常见标识进入临时缓存和模型的风险，不能替代上传前的人工脱敏。 */
+/**
+ * 降低常见标识进入临时缓存和模型的风险，不能替代上传前的人工脱敏。
+ *
+ * @author zzyl
+ */
 public final class ReportPrivacy
 {
     private static final String DIGIT = "[0-9０-９]";

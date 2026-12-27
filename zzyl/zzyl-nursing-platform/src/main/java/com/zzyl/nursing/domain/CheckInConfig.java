@@ -7,7 +7,11 @@ import java.math.BigDecimal;
 import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 
-/** 入住费用快照。 */
+/**
+ * 入住费用快照。
+ *
+ * @author zzyl
+ */
 @ApiModel("入住费用配置")
 public class CheckInConfig extends BaseEntity
 {

@@ -3,7 +3,11 @@ package com.zzyl.nursing.vo;
 import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 
-/** 本次入住登记的家属。 */
+/**
+ * 本次入住登记的家属。
+ *
+ * @author zzyl
+ */
 @ApiModel("入住家属详情")
 public class ElderFamilyVo
 {

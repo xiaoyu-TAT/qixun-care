@@ -52,6 +52,40 @@ class GeneratorTemplateTest
             assertThat(column("id", type).getJavaType()).as(type).isEqualTo("Long");
         }
         assertThat(column("price", "decimal(10,2)").getJavaType()).isEqualTo("BigDecimal");
+        assertThat(column("price", "decimal(10,0)").getJavaType()).isEqualTo("Long");
+        assertThat(column("count", "number(10)").getJavaType()).isEqualTo("Integer");
+        assertThat(column("count", "number(11)").getJavaType()).isEqualTo("Long");
+    }
+
+    @Test
+    void appliesColumnNameConventionsAfterChoosingTypeDefaults()
+    {
+        assertThat(column("short_note", "varchar(499)").getHtmlType()).isEqualTo("input");
+        assertThat(column("long_note", "varchar(500)").getHtmlType()).isEqualTo("textarea");
+        assertThat(column("room_NAME", "varchar(40)").getQueryType()).isEqualTo("LIKE");
+        assertThat(column("job_status", "int").getHtmlType()).isEqualTo("radio");
+        assertThat(column("room_type", "int").getHtmlType()).isEqualTo("select");
+        assertThat(column("sex", "char(1)").getHtmlType()).isEqualTo("select");
+        assertThat(column("cover_image", "varchar(500)").getHtmlType()).isEqualTo("imageUpload");
+        assertThat(column("attached_file", "varchar(500)").getHtmlType()).isEqualTo("fileUpload");
+        assertThat(column("page_content", "text").getHtmlType()).isEqualTo("editor");
+    }
+
+    @Test
+    void customOutputKeepsOnlyJavaAndMapperXml()
+    {
+        for (String category : List.of(GenConstants.TPL_CRUD, GenConstants.TPL_TREE, GenConstants.TPL_SUB))
+        {
+            for (String web : List.of("element-plus", "element-ui"))
+            {
+                List<String> templates = VelocityUtils.getTemplateList(category, web);
+                for (String path : templates)
+                {
+                    assertThat(VelocityUtils.isBackendTemplate(path)).as(path)
+                            .isEqualTo(path.startsWith("vm/java/") || path.startsWith("vm/xml/"));
+                }
+            }
+        }
     }
 
     @Test
@@ -153,7 +187,7 @@ class GeneratorTemplateTest
             assertThat(code.get("mapper.xml.vm")).contains("select" + entity + "List", " like concat(")
                     .doesNotContain("<insert ", "<update ", "<delete ");
             assertThat(code.get("controller.java.vm")).contains("@Api(tags =", "@ApiOperation", "@ApiParam",
-                    "TableDataInfo<" + entity + "> list(", "startPage();", "R<" + entity + "> getInfo(", "R.ok(");
+                    "TableDataInfo<" + entity + "> list(", "startPage();", "ApiResult<" + entity + "> getInfo(", "ApiResult.ok(");
         }
         compile(output);
 
@@ -165,7 +199,10 @@ class GeneratorTemplateTest
         Map<String, String> sub = render(plan, output);
         assertThat(sub.get("domain.java.vm")).contains("@TableField(exist = false)", "List<NursingProjectPlan>");
         assertThat(sub.get("sub-domain.java.vm")).contains("@Data", "private Long planId;");
-        assertThat(sub.get("serviceImpl.java.vm")).contains("@Transactional", "baseMapper.batchNursingProjectPlan(");
+        String service = sub.get("serviceImpl.java.vm");
+        assertThat(service).contains("baseMapper.batchNursingProjectPlan(");
+        assertThat(service.lines().map(String::trim).filter(line -> line.startsWith("@Transactional")))
+                .hasSize(4).containsOnly("@Transactional(rollbackFor = Exception.class)");
         assertThat(sub.get("mapper.xml.vm")).contains("<collection ", "insert into nursing_project_plan");
         compile(output);
     }

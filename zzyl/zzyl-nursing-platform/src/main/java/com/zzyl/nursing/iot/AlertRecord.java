@@ -4,11 +4,16 @@ import lombok.Getter;
 import lombok.Setter;
 import java.time.LocalDateTime;
 
+/**
+ * 报警发生时的设备与读数快照，以及接单、交接和办结信息。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 public class AlertRecord extends DeviceData
 {
-    // 仅用于隔离上报超时的入住批次，不随收件记录返回。
+    /** 仅用于隔离上报超时的入住批次，不随收件记录返回。 */
     @com.fasterxml.jackson.annotation.JsonIgnore
     private Long reportCheckInId;
     private Long alertRuleId;

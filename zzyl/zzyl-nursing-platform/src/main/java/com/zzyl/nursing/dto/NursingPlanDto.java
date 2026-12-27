@@ -17,7 +17,11 @@ import com.zzyl.nursing.domain.NursingProjectPlan;
 import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 
-/** 只接收可编辑字段，操作人由登录上下文提供。 */
+/**
+ * 只接收可编辑字段，操作人由登录上下文提供。
+ *
+ * @author zzyl
+ */
 @ApiModel("护理计划表单")
 public class NursingPlanDto
 {
@@ -63,7 +67,10 @@ public class NursingPlanDto
     @JsonSetter("nursingProjectPlanList")
     public void setLegacyItems(List<NursingProjectPlan> items)
     {
-        if (projectPlans == null) projectPlans = items;
+        if (projectPlans == null)
+        {
+            projectPlans = items;
+        }
     }
 
     public NursingPlan toPlan()

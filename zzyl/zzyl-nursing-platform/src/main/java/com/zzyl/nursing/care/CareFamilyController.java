@@ -14,6 +14,11 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * 家属端按绑定关系查询护理反馈与周报的接口。
+ *
+ * @author zzyl
+ */
 @Api(tags = "小程序 · 家人护理")
 @RestController
 @RequestMapping("/member/care")

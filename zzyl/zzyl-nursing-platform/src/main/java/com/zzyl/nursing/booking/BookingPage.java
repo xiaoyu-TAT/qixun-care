@@ -9,6 +9,11 @@ import javax.validation.constraints.Min;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * 校验分页参数，在家属端响应的 data 字段中返回记录和总数。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 public class BookingPage

@@ -7,6 +7,11 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+/**
+ * 按轮次调度接单超时升级、处理超时跟进和到期提醒重试。
+ *
+ * @author zzyl
+ */
 @Component("alertDeliveryTask")
 @RequiredArgsConstructor
 @Slf4j
@@ -27,7 +32,10 @@ public class AlertDeliveryTask
             try
             {
                 AlertNotice notice = response.escalate(id, now);
-                if (notice != null) socket.retry(notice);
+                if (notice != null)
+                {
+                    socket.retry(notice);
+                }
             }
             catch (RuntimeException e)
             {
@@ -52,7 +60,10 @@ public class AlertDeliveryTask
             try
             {
                 AlertNotice notice = service.reserve(candidate, now);
-                if (notice != null) socket.retry(notice);
+                if (notice != null)
+                {
+                    socket.retry(notice);
+                }
             }
             catch (RuntimeException e)
             {

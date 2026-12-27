@@ -10,6 +10,11 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * 供家属查询和确认本人护理账单，确认操作不涉及付款。
+ *
+ * @author zzyl
+ */
 @Api(tags = "小程序 · 护理账单核对")
 @RestController
 @RequestMapping(value = "/member/bill", produces = "application/json")

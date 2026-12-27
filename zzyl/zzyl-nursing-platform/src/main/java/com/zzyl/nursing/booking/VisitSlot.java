@@ -10,6 +10,11 @@ import javax.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * 参观或探访时段的开放状态、名额与调整版本。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 public class VisitSlot

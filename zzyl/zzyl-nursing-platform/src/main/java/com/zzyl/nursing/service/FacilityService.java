@@ -17,6 +17,11 @@ import com.zzyl.nursing.domain.RoomType;
 import com.zzyl.nursing.mapper.FacilityMapper;
 import com.zzyl.nursing.vo.TreeVo;
 
+/**
+ * 维护楼层、房型、房间和床位，变更容量时核对现有床位和入住状态。
+ *
+ * @author zzyl
+ */
 @Service
 public class FacilityService
 {
@@ -54,7 +59,7 @@ public class FacilityService
         return mapper.bedTree(status);
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int saveType(RoomType type, boolean editing)
     {
         if (editing)
@@ -73,7 +78,7 @@ public class FacilityService
         return writeHousing(() -> editing ? mapper.updateFloor(floor) : mapper.insertFloor(floor));
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int saveRoom(Room room, boolean editing)
     {
         RoomType type = required(mapper.lockType(room.getRoomTypeId()), "房型");
@@ -101,16 +106,21 @@ public class FacilityService
         return writeHousing(() -> editing ? mapper.updateRoom(room) : mapper.insertRoom(room));
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int saveBed(Bed bed, boolean editing)
     {
         // 同一房间的增床请求串行核对剩余容量，入住状态仅由入住流程写入。
         Room room = required(mapper.lockRoom(bed.getRoomId()), "房间");
-        if (!editing && (room.getTypeStatus() != 1 || mapper.beds(room.getId()).size() >= room.getBedCount()))
+        if (!editing && !canAddBed(room))
         {
             throw new ServiceException("房型已停用或房间床位已满");
         }
         return write(() -> editing ? mapper.updateBed(bed) : mapper.insertBed(bed));
+    }
+
+    private boolean canAddBed(Room room)
+    {
+        return room.getTypeStatus() == 1 && mapper.beds(room.getId()).size() < room.getBedCount();
     }
 
     public int deleteType(Long id) { return writeHousing(() -> mapper.deleteType(id)); }

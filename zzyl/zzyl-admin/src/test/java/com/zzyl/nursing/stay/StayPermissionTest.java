@@ -4,7 +4,7 @@ import com.zzyl.common.core.domain.entity.SysUser;
 import com.zzyl.common.core.domain.model.LoginUser;
 import com.zzyl.framework.web.service.PermissionService;
 import com.zzyl.nursing.controller.StayLifecycleController;
-import com.zzyl.nursing.dto.StayChange;
+import com.zzyl.nursing.dto.AbstractStayChange;
 import com.zzyl.nursing.service.StayLifecycleService;
 import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
@@ -62,10 +62,10 @@ class StayPermissionTest
         login(MOVE, CHECKOUT, RENEW);
         assertThrows(AccessDeniedException.class, () -> controller.timeline(100L));
         assertThrows(AccessDeniedException.class, () -> controller.review(100L));
-        assertThrows(AccessDeniedException.class, () -> controller.move(100L, new StayChange.Move()));
+        assertThrows(AccessDeniedException.class, () -> controller.move(100L, new AbstractStayChange.Move()));
         login(QUERY, RENEW);
-        assertThrows(AccessDeniedException.class, () -> controller.renew(100L, new StayChange.Renew()));
-        assertThrows(AccessDeniedException.class, () -> controller.checkout(100L, new StayChange.Checkout()));
+        assertThrows(AccessDeniedException.class, () -> controller.renew(100L, new AbstractStayChange.Renew()));
+        assertThrows(AccessDeniedException.class, () -> controller.checkout(100L, new AbstractStayChange.Checkout()));
         verifyNoInteractions(service);
         controller.timeline(100L);
         verify(service).timeline(100L);
@@ -73,7 +73,7 @@ class StayPermissionTest
         controller.review(100L);
         verify(service).review(100L);
         login(QUERY, MOVE);
-        var form = new StayChange.Move();
+        var form = new AbstractStayChange.Move();
         controller.move(100L, form);
         verify(service).move(100L, form, "合成员工");
     }

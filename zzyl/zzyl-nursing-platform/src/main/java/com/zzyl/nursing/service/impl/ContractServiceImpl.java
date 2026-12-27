@@ -6,6 +6,11 @@ import org.springframework.stereotype.Service;
 import com.zzyl.nursing.mapper.ContractMapper;
 import com.zzyl.nursing.service.IContractService;
 
+/**
+ * 按同一办理时点先标记到期合同，再激活符合入住条件的合同。
+ *
+ * @author zzyl
+ */
 @Service
 public class ContractServiceImpl implements IContractService
 {

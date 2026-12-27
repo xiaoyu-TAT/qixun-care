@@ -15,9 +15,14 @@ import javax.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * 续签、换床和退住申请共用的入住版本号，用于识别过期表单。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
-public abstract class StayChange
+public abstract class AbstractStayChange
 {
     @NotNull(message = "请刷新入住记录后重试。")
     @Min(value = 0, message = "请刷新入住记录后重试。")
@@ -25,7 +30,7 @@ public abstract class StayChange
 
     @Getter
     @Setter
-    public static class Renew extends StayChange
+    public static class Renew extends AbstractStayChange
     {
         @NotBlank(message = "请填写续签合同名称。")
         @Size(max = 100, message = "合同名称最多 100 个字。")
@@ -43,7 +48,7 @@ public abstract class StayChange
 
     @Getter
     @Setter
-    public static class Move extends StayChange
+    public static class Move extends AbstractStayChange
     {
         @NotNull(message = "请选择新床位。")
         private Long bedId;
@@ -56,9 +61,11 @@ public abstract class StayChange
 
     @Getter
     @Setter
-    public static class Checkout extends StayChange
+    public static class Checkout extends AbstractStayChange
     {
-        @AssertTrue(message = "请核对未结事项并确认退住。")
+        public static final String CONFIRMATION_REQUIRED = "请核对未结事项并确认退住。";
+
+        @AssertTrue(message = CONFIRMATION_REQUIRED)
         private boolean confirmed;
         @NotNull(message = "请重新核对待执行任务。")
         private List<String> taskVersions;

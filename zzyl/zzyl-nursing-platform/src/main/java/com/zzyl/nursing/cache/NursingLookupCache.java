@@ -16,15 +16,23 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-/** 入住选项与价格的旁路缓存。床位占用、个人资料和写入校验不经过这里。 */
+/**
+ * 入住选项与价格的旁路缓存。床位占用、个人资料和写入校验不经过这里。
+ *
+ * @author zzyl
+ */
 @Component
 public class NursingLookupCache
 {
     public enum Region
     {
+        /** 入住表单可选的启用护理等级。 */
         LEVEL("zzyl:nursingLevel:all"),
+        /** 护理计划列表和带等级绑定信息的计划选项。 */
         PLAN("zzyl:nursingPlan:all"),
+        /** 护理项目选择器使用的不同字段组合。 */
         PROJECT("zzyl:nursingProject:all"),
+        /** 按房间编号缓存入住时展示的床位费。 */
         ROOM("zzyl:room:price");
 
         private final String key;
@@ -39,7 +47,7 @@ public class NursingLookupCache
     private static final Logger METRICS = LoggerFactory.getLogger("qixun.metrics");
     private static final String TTL_SECONDS = "300";
 
-    // 一个哈希保存一组同时失效的数据。仅首次创建时设置期限，避免热点数据永不过期。
+    /** 一个哈希保存一组同时失效的数据。仅首次创建时设置期限，避免热点数据永不过期。 */
     private static final DefaultRedisScript<String> VERSION = new DefaultRedisScript<>(
         "local v = redis.call('hget', KEYS[1], '_version')\n" +
         "if v then return v end\n" +
@@ -47,7 +55,7 @@ public class NursingLookupCache
         "redis.call('expire', KEYS[1], ARGV[2])\n" +
         "return ARGV[1]", String.class);
 
-    // 查库期间若发生了提交或过期，旧查询不能把失效前的数据重新写回。
+    /** 查库期间若发生了提交或过期，旧查询不能把失效前的数据重新写回。 */
     private static final DefaultRedisScript<Long> FILL = new DefaultRedisScript<>(
         "if redis.call('hget', KEYS[1], '_version') ~= ARGV[1] then return 0 end\n" +
         "return redis.call('hset', KEYS[1], ARGV[2], ARGV[3])", Long.class);

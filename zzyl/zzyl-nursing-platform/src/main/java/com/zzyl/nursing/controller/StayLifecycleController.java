@@ -3,9 +3,9 @@ package com.zzyl.nursing.controller;
 import com.zzyl.common.annotation.Log;
 import com.zzyl.common.core.controller.BaseController;
 import com.zzyl.common.core.domain.AjaxResult;
-import com.zzyl.common.core.domain.R;
+import com.zzyl.common.core.domain.ApiResult;
 import com.zzyl.common.enums.BusinessType;
-import com.zzyl.nursing.dto.StayChange;
+import com.zzyl.nursing.dto.AbstractStayChange;
 import com.zzyl.nursing.service.StayLifecycleService;
 import com.zzyl.nursing.vo.StayTimeline;
 import io.swagger.annotations.Api;
@@ -26,6 +26,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * 查询入住变更记录，分别校验续签、换床和退住所需的操作权限。
+ *
+ * @author zzyl
+ */
 @Api(tags = "入住变更")
 @RestController
 @RequestMapping("/nursing/checkIn/{id}")
@@ -37,24 +42,24 @@ public class StayLifecycleController extends BaseController
     @ApiOperation("本次入住的合同与变更记录")
     @PreAuthorize("@ss.hasPermi('nursing:checkIn:query')")
     @GetMapping("/timeline")
-    public R<StayTimeline> timeline(@PathVariable("id") Long id)
+    public ApiResult<StayTimeline> timeline(@PathVariable("id") Long id)
     {
-        return R.ok(service.timeline(id));
+        return ApiResult.ok(service.timeline(id));
     }
 
     @ApiOperation("核对待执行任务、未结订单和报警")
     @PreAuthorize("@ss.hasPermi('nursing:checkIn:query') and @ss.hasPermi('nursing:checkIn:checkout')")
     @GetMapping("/review")
-    public R<StayTimeline.Review> review(@PathVariable("id") Long id)
+    public ApiResult<StayTimeline.Review> review(@PathVariable("id") Long id)
     {
-        return R.ok(service.review(id));
+        return ApiResult.ok(service.review(id));
     }
 
     @ApiOperation("续签并延长入住及计费期限")
     @PreAuthorize("@ss.hasPermi('nursing:checkIn:query') and @ss.hasPermi('nursing:checkIn:renew') and @ss.hasPermi('nursing:checkIn:add')")
     @Log(title = "入住续签", businessType = BusinessType.UPDATE, isSaveRequestData = false, isSaveResponseData = false)
     @PostMapping("/renew")
-    public AjaxResult renew(@PathVariable("id") Long id, @Valid @RequestBody StayChange.Renew form)
+    public AjaxResult renew(@PathVariable("id") Long id, @Valid @RequestBody AbstractStayChange.Renew form)
     {
         return toAjax(service.renew(id, form, getUsername()));
     }
@@ -63,7 +68,7 @@ public class StayLifecycleController extends BaseController
     @PreAuthorize("@ss.hasPermi('nursing:checkIn:query') and @ss.hasPermi('nursing:checkIn:move')")
     @Log(title = "办理换床", businessType = BusinessType.UPDATE, isSaveRequestData = false, isSaveResponseData = false)
     @PostMapping("/move")
-    public AjaxResult move(@PathVariable("id") Long id, @Valid @RequestBody StayChange.Move form)
+    public AjaxResult move(@PathVariable("id") Long id, @Valid @RequestBody AbstractStayChange.Move form)
     {
         return toAjax(service.move(id, form, getUsername()));
     }
@@ -72,7 +77,7 @@ public class StayLifecycleController extends BaseController
     @PreAuthorize("@ss.hasPermi('nursing:checkIn:query') and @ss.hasPermi('nursing:checkIn:checkout')")
     @Log(title = "办理退住", businessType = BusinessType.UPDATE, isSaveRequestData = false, isSaveResponseData = false)
     @PostMapping("/checkout")
-    public AjaxResult checkout(@PathVariable("id") Long id, @Valid @RequestBody StayChange.Checkout form)
+    public AjaxResult checkout(@PathVariable("id") Long id, @Valid @RequestBody AbstractStayChange.Checkout form)
     {
         return toAjax(service.checkout(id, form, getUsername()));
     }

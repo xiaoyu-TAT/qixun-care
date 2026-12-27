@@ -5,7 +5,11 @@ import java.time.LocalDate;
 import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 
-/** 老人当前档案。 */
+/**
+ * 老人当前档案。
+ *
+ * @author zzyl
+ */
 @ApiModel("老人档案")
 public class Elder extends BaseEntity
 {

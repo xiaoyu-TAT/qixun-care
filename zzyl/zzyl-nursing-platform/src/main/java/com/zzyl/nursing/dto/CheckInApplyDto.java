@@ -6,7 +6,11 @@ import javax.validation.constraints.NotNull;
 import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 
-/** 一次提交的四组入住资料。 */
+/**
+ * 一次提交的四组入住资料。
+ *
+ * @author zzyl
+ */
 @ApiModel("入住办理申请")
 public class CheckInApplyDto
 {

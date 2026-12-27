@@ -17,7 +17,7 @@ import com.zzyl.nursing.dto.CheckInConfigDto;
 import com.zzyl.nursing.dto.CheckInContractDto;
 import com.zzyl.nursing.dto.CheckInElderDto;
 import com.zzyl.nursing.dto.ElderFamilyDto;
-import com.zzyl.nursing.dto.StayChange;
+import com.zzyl.nursing.dto.AbstractStayChange;
 import com.zzyl.nursing.iot.AlertRecord;
 import com.zzyl.nursing.iot.FamilyBinding;
 import com.zzyl.nursing.iot.MemberHealthService;
@@ -296,7 +296,7 @@ class StayJourneyMysqlIT
             + "physical_location_type,binding_location,device_description,remark,create_by,binding_time)"
             + " values (?,?,?,'demo','睡眠监测带',1,2,?,'test','test','demo',curdate()-interval 2 day)",
             run, run, "合成设备", target);
-        var form = new StayChange.Move();
+        var form = new AbstractStayChange.Move();
         form.setVersion(0);
         form.setBedId(target);
         form.setRoomId(room);
@@ -318,7 +318,7 @@ class StayJourneyMysqlIT
         var review = lifecycle.review(stay);
         assertTrue(review.getOrders().isEmpty());
         assertEquals(1, review.getTasks().size());
-        var form = new StayChange.Checkout();
+        var form = new AbstractStayChange.Checkout();
         form.setConfirmed(true);
         form.setVersion(review.getVersion());
         form.setTaskVersions(review.getTasks().stream().map(StayTimeline.Pending::getTaskVersion).collect(Collectors.toList()));

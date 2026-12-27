@@ -10,7 +10,11 @@ import javax.validation.constraints.Positive;
 import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 
-/** 等级名称、费用和床位归属在服务端再次核对。 */
+/**
+ * 等级名称、费用和床位归属在服务端再次核对。
+ *
+ * @author zzyl
+ */
 @ApiModel("入住期限与费用设置")
 public class CheckInConfigDto
 {

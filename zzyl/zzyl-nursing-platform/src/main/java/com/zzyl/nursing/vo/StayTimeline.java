@@ -10,7 +10,11 @@ import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 
-/** 档案只返回合同摘要和变更，不读取证件、家属电话或协议文件。 */
+/**
+ * 档案只返回合同摘要和变更，不读取证件、家属电话或协议文件。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 public class StayTimeline

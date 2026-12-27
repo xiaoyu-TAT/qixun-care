@@ -6,6 +6,11 @@ import lombok.Getter;
 import lombok.Setter;
 import org.springframework.format.annotation.DateTimeFormat;
 
+/**
+ * 按设备绑定版本、服务属性和上报时段筛选历史读数。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 public class DataQuery
@@ -25,6 +30,8 @@ public class DataQuery
     public void checkRange()
     {
         if (startTime != null && endTime != null && startTime.isAfter(endTime))
+        {
             throw new ServiceException("开始时间不能晚于结束时间，请重新选择。");
+        }
     }
 }

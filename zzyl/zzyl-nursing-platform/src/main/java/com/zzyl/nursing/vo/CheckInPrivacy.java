@@ -1,13 +1,22 @@
 package com.zzyl.nursing.vo;
 
-/** 对每次单独组装的详情做展示脱敏，不改变入住、家属或合同的存储值。 */
+/**
+ * 对每次单独组装的详情做展示脱敏，不改变入住、家属或合同的存储值。
+ *
+ * @author zzyl
+ */
 public final class CheckInPrivacy
 {
+    private static final String INVALID_LENGTH_MASK = "***";
+
     private CheckInPrivacy() {}
 
     public static CheckInDetailVo masked(CheckInDetailVo record)
     {
-        if (record == null) return null;
+        if (record == null)
+        {
+            return null;
+        }
         var elder = record.getCheckInElderVo();
         if (elder != null)
         {
@@ -26,7 +35,10 @@ public final class CheckInPrivacy
                 person.setPhone(mask(person.getPhone(), 11));
             }
         }
-        if (record.getCheckInConfigVo() != null) record.getCheckInConfigVo().setInvoiceImage(null);
+        if (record.getCheckInConfigVo() != null)
+        {
+            record.getCheckInConfigVo().setInvoiceImage(null);
+        }
         var contract = record.getContract();
         if (contract != null)
         {
@@ -39,14 +51,23 @@ public final class CheckInPrivacy
 
     private static String mask(String value, int length)
     {
-        if (value == null || value.isBlank()) return null;
-        if (value.length() != length) return "***";
+        if (value == null || value.isBlank())
+        {
+            return null;
+        }
+        if (value.length() != length)
+        {
+            return INVALID_LENGTH_MASK;
+        }
         return value.substring(0, 3) + "*".repeat(length - 7) + value.substring(length - 4);
     }
 
     private static String name(String name)
     {
-        if (name == null || name.isBlank()) return null;
+        if (name == null || name.isBlank())
+        {
+            return null;
+        }
         int end = name.offsetByCodePoints(0, 1);
         return end == name.length() ? "*" : name.substring(0, end) + "**";
     }

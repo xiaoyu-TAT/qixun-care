@@ -14,6 +14,11 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+/**
+ * 统一处理智能监测接口的权限、输入、业务和系统异常。
+ *
+ * @author zzyl
+ */
 @RestControllerAdvice(basePackageClasses = DeviceController.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @Slf4j
@@ -35,7 +40,10 @@ public class IotExceptionHandler
     public AjaxResult validation(BindException ex)
     {
         FieldError error = ex.getFieldError();
-        if (error == null || error.isBindingFailure()) return input();
+        if (error == null || error.isBindingFailure())
+        {
+            return input();
+        }
         return AjaxResult.error(error.getDefaultMessage());
     }
 

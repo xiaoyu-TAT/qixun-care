@@ -9,6 +9,11 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * 按楼层查询接入设备的房间、床位和在住老人读数。
+ *
+ * @author zzyl
+ */
 @Api(tags = "在住管理 · 智能床位")
 @RestController
 @RequiredArgsConstructor

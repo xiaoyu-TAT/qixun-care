@@ -5,7 +5,11 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 
-/** 级联选择器的一层，叶子节点省略 children。 */
+/**
+ * 级联选择器的一层，叶子节点省略 children。
+ *
+ * @author zzyl
+ */
 @JsonInclude(JsonInclude.Include.NON_EMPTY)
 @ApiModel("楼层房间床位树节点")
 public class TreeVo

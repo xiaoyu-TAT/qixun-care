@@ -16,6 +16,11 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * 家属端的家人绑定、手表读数和指标异常查询接口。
+ *
+ * @author zzyl
+ */
 @Api(tags = "小程序 · 家人健康数据")
 @RestController
 @RequestMapping("/member/user")

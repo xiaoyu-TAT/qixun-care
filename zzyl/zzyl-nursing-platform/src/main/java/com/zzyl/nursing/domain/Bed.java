@@ -9,7 +9,11 @@ import com.zzyl.common.core.domain.BaseEntity;
 import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 
-/** 床位状态由入住业务维护。 */
+/**
+ * 床位状态由入住业务维护。
+ *
+ * @author zzyl
+ */
 @ApiModel("床位")
 public class Bed extends BaseEntity
 {

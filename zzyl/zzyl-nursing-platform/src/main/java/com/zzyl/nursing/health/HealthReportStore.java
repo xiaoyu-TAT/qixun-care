@@ -20,13 +20,24 @@ import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
-/** 只允许同一操作员使用本次上传的体检报告，证件号不出现在 Redis 键中。 */
+/**
+ * 只允许同一操作员使用本次上传的体检报告，证件号不出现在 Redis 键中。
+ *
+ * @author zzyl
+ */
 @Component
 public class HealthReportStore
 {
     private static final Duration TTL = Duration.ofMinutes(15);
     private static final int MAX_CHARS = 32000;
-    // 读取和占用必须原子完成，避免重复调用模型。保留原有效期，失败重试不续期。
+    private static final String PDF_EXTENSION = ".pdf";
+    private static final String PDF_HEADER = "%PDF-";
+    private static final int MAX_PDF_BYTES = 10 * 1024 * 1024;
+    private static final int MAX_PDF_PAGES = 50;
+    private static final String REPORT_TEXT_TOO_LONG = "报告文字过长，请精简后上传";
+    private static final String REPORT_TEXT_MISSING = "未读取到文字，请将扫描件转为可复制文字的 PDF";
+
+    /** 读取和占用必须原子完成，避免重复调用模型。保留原有效期，失败重试不续期。 */
     private static final RedisScript<String> CLAIM = RedisScript.of(
         "local data = redis.call('GET',KEYS[1]); if not data then return nil end; "
         + "local prefix = ARGV[1]; if string.sub(data,1,3) ~= 'v2:' then prefix = ARGV[2] end; "
@@ -76,8 +87,14 @@ public class HealthReportStore
         String key = key(userId, url);
         try
         {
-            if (saved) redis.delete(key);
-            else redis.execute(RESTORE, List.of(key), cached(url, idCard, text));
+            if (saved)
+            {
+                redis.delete(key);
+            }
+            else
+            {
+                redis.execute(RESTORE, List.of(key), cached(url, idCard, text));
+            }
         }
         catch (DataAccessException ignored)
         {
@@ -112,29 +129,35 @@ public class HealthReportStore
     static String extract(MultipartFile file)
     {
         String name = file == null ? null : file.getOriginalFilename();
-        if (name == null || !name.toLowerCase(Locale.ROOT).endsWith(".pdf")
-                || file.isEmpty() || file.getSize() > 10 * 1024 * 1024)
+        if (name == null || !name.toLowerCase(Locale.ROOT).endsWith(PDF_EXTENSION)
+                || file.isEmpty() || file.getSize() > MAX_PDF_BYTES)
         {
             throw new ServiceException("请上传不超过10MB的 PDF 体检报告");
         }
         try
         {
             byte[] data = file.getBytes();
-            if (data.length < 5 || !"%PDF-".equals(new String(data, 0, 5, StandardCharsets.US_ASCII)))
+            if (data.length < PDF_HEADER.length()
+                    || !PDF_HEADER.equals(new String(data, 0, PDF_HEADER.length(), StandardCharsets.US_ASCII)))
             {
                 throw new ServiceException("文件内容不是有效的 PDF");
             }
             try (PDDocument pdf = Loader.loadPDF(data))
             {
-                if (pdf.isEncrypted() || pdf.getNumberOfPages() > 50)
+                if (pdf.isEncrypted() || pdf.getNumberOfPages() > MAX_PDF_PAGES)
+                {
                     throw new ServiceException("请上传未加密且不超过50页的 PDF");
+                }
                 StringBuilder content = new StringBuilder();
                 new PDFTextStripper().writeText(pdf, new Writer()
                 {
                     @Override
                     public void write(char[] buffer, int offset, int count)
                     {
-                        if (content.length() + count > MAX_CHARS) throw new ServiceException("报告文字过长，请精简后上传");
+                        if (content.length() + count > MAX_CHARS)
+                        {
+                            throw new ServiceException(REPORT_TEXT_TOO_LONG);
+                        }
                         content.append(buffer, offset, count);
                     }
 
@@ -142,7 +165,10 @@ public class HealthReportStore
                     @Override public void close() {}
                 });
                 String text = content.toString().strip();
-                if (text.isEmpty()) throw new ServiceException("未读取到文字，请将扫描件转为可复制文字的 PDF");
+                if (text.isEmpty())
+                {
+                    throw new ServiceException(REPORT_TEXT_MISSING);
+                }
                 return text;
             }
         }

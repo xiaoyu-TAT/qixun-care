@@ -3,7 +3,7 @@ package com.zzyl.nursing.stay;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zzyl.common.exception.ServiceException;
 import com.zzyl.nursing.care.mapper.CareTaskMapper;
-import com.zzyl.nursing.dto.StayChange;
+import com.zzyl.nursing.dto.AbstractStayChange;
 import com.zzyl.nursing.domain.CheckIn;
 import com.zzyl.nursing.mapper.CheckInMapper;
 import com.zzyl.nursing.service.impl.CheckInServiceImpl;
@@ -66,7 +66,7 @@ class StayLifecycleTest extends StayFixture
     @Test
     void renewalArchivesOriginalAndIsolatedFromStaleOrTerminatedRequests() throws Exception
     {
-        var form = new StayChange.Renew();
+        var form = new AbstractStayChange.Renew();
         form.setVersion(0);
         form.setContractName("续签甲");
         form.setSignDate(now.minusDays(1));
@@ -174,9 +174,9 @@ class StayLifecycleTest extends StayFixture
         assertEquals(renewed.getStartDate(), health.scope(1L, "watch").getSince());
     }
 
-    private StayChange.Renew renewal()
+    private AbstractStayChange.Renew renewal()
     {
-        var form = new StayChange.Renew();
+        var form = new AbstractStayChange.Renew();
         form.setVersion(0);
         form.setContractName("补签");
         form.setSignDate(now.minusDays(1));
@@ -299,9 +299,9 @@ class StayLifecycleTest extends StayFixture
         assertNull(health.scope(1L, "watch"));
     }
 
-    private StayChange.Move move(long bed, int fee)
+    private AbstractStayChange.Move move(long bed, int fee)
     {
-        var form = new StayChange.Move();
+        var form = new AbstractStayChange.Move();
         form.setVersion(0);
         form.setBedId(bed);
         form.setRoomId(2L);
@@ -367,7 +367,7 @@ class StayLifecycleTest extends StayFixture
         assertEquals(1, review.getTasks().size());
         assertEquals(1, review.getOrders().size());
         assertEquals(2, review.getAlerts().size());
-        var form = new StayChange.Checkout();
+        var form = new AbstractStayChange.Checkout();
         form.setVersion(review.getVersion());
         form.setTaskVersions(List.of(review.getTasks().get(0).getTaskVersion()));
         form.setConfirmed(true);

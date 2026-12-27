@@ -10,18 +10,25 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.CollectionUtils;
 
+/**
+ * 按当前入住和手表绑定范围汇总健康读数，保留没有采样的日期。
+ *
+ * @author zzyl
+ */
 @Service
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
 public class HealthMetrics
 {
+    private static final List<String> WATCH_INDICATORS = List.of("HeartRate", "xueyang", "BodyTemp");
     private final InsightMetricsMapper mapper;
 
     @Value
@@ -63,7 +70,9 @@ public class HealthMetrics
         LocalDateTime now = window.getNow();
         var allowed = mapper.residents(user, manager, checkInId, now, now.getHour() / 8);
         if (checkInId == null || allowed.isEmpty())
+        {
             throw new ServiceException("你没有查看该长者健康趋势的权限，请核对当前入住和护理分工。", 403);
+        }
         Resident scope = allowed.get(0);
         int eligibleDays = 0;
         LocalDateTime since = null;
@@ -74,9 +83,11 @@ public class HealthMetrics
             eligibleDays = 1 + (int) ChronoUnit.DAYS.between(since.toLocalDate(), now.toLocalDate());
             rows = mapper.readings(scope, since, now);
         }
-        var indicators = new ArrayList<Indicator>();
-        for (String key : List.of("HeartRate", "xueyang", "BodyTemp"))
+        var indicators = new ArrayList<Indicator>(WATCH_INDICATORS.size());
+        for (String key : WATCH_INDICATORS)
+        {
             indicators.add(indicator(key, rows, window, eligibleDays));
+        }
         return new Report(scope.getDeviceId() != null, eligibleDays, since, now, indicators);
     }
 
@@ -84,15 +95,18 @@ public class HealthMetrics
     {
         long samples = 0;
         BigDecimal total = BigDecimal.ZERO;
-        var points = new HashMap<LocalDate, Point>();
+        Map<LocalDate, Point> points = CollectionUtils.newHashMap(window.getDays());
         for (Reading row : rows)
         {
-            if (!key.equals(row.getIndicator())) continue;
+            if (!key.equals(row.getIndicator()))
+            {
+                continue;
+            }
             samples += row.getSamples();
             total = total.add(row.getTotal());
             points.put(row.getDay(), new Point(row.getDay(), row.getSamples(), average(row.getTotal(), row.getSamples())));
         }
-        var days = new ArrayList<Point>();
+        var days = new ArrayList<Point>(window.getDays());
         for (int i = 0; i < window.getDays(); i++)
         {
             LocalDate day = window.getStart().toLocalDate().plusDays(i);

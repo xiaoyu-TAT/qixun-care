@@ -1,13 +1,19 @@
 package com.zzyl.nursing.assistant;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import java.util.List;
 
+/**
+ * 识别提问中的联系方式，对查询结果中的长者和访客姓名脱敏。
+ *
+ * @author zzyl
+ */
 public final class AssistantPrivacy
 {
+    private static final List<String> NAME_FIELDS = List.of("name", "elderName", "visitorName");
     private static final Pattern CONTACT = Pattern.compile(
         "(?:[0-9０-９][\\s‐‑–—-]?){11}|[\\w.+%-]+@[\\w.-]+|https?://|/common/attachments/",
         Pattern.CASE_INSENSITIVE);
@@ -22,7 +28,7 @@ public final class AssistantPrivacy
     public static Map<String, Object> mask(Map<String, Object> row)
     {
         var result = new HashMap<>(row);
-        for (String key : List.of("name", "elderName", "visitorName"))
+        for (String key : NAME_FIELDS)
         {
             if (result.get(key) instanceof String)
             {

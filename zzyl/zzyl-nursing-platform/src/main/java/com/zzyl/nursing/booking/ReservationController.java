@@ -14,6 +14,11 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * 供员工维护到访时段、查询预约和确认到访。
+ *
+ * @author zzyl
+ */
 @Api(tags = "到访预约管理")
 @RestController
 @RequestMapping(value = "/nursing/reservation", produces = "application/json")

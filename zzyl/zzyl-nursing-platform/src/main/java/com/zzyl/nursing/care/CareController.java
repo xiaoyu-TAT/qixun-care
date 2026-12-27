@@ -16,6 +16,11 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * 管理端护理任务的排期、分配、执行和交接班接口。
+ *
+ * @author zzyl
+ */
 @Api(tags = "护理执行")
 @RestController
 @RequestMapping("/nursing/care")

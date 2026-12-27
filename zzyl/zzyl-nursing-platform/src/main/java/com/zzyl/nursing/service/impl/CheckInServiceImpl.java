@@ -39,9 +39,17 @@ import com.zzyl.nursing.vo.CheckInElderVo;
 import com.zzyl.nursing.vo.CheckInListVo;
 import com.zzyl.nursing.vo.ElderFamilyVo;
 
+/**
+ * 办理入住时锁定床位、房间和护理等级，在同一事务内登记老人、费用及合同。
+ *
+ * @author zzyl
+ */
 @Service
 public class CheckInServiceImpl implements ICheckInService
 {
+    private static final int ELDER_IN_RESIDENCE = 1;
+    private static final int ELDER_CHECKING_OUT = 4;
+
     private final CheckInMapper mapper;
     private final FacilityMapper facilities;
     private final ContractNumberGenerator numbers;
@@ -116,9 +124,7 @@ public class CheckInServiceImpl implements ICheckInService
 
     private void checkSelection(CheckInConfigDto config, Room room, NursingLevel level)
     {
-        if (room == null || room.getTypeStatus() != 1
-                || (config.getRoomId() != null && !room.getId().equals(config.getRoomId()))
-                || (config.getFloorId() != null && !room.getFloorId().equals(config.getFloorId())))
+        if (room == null || room.getTypeStatus() != 1 || !matchesLocation(config, room))
         {
             throw new ServiceException("房型已停用或床位归属不一致，请重新选择");
         }
@@ -126,11 +132,24 @@ public class CheckInServiceImpl implements ICheckInService
         {
             throw new ServiceException("护理等级不存在或已停用");
         }
-        if ((config.getNursingFee() != null && level.getFee().compareTo(config.getNursingFee()) != 0)
-                || (config.getBedFee() != null && room.getPrice().compareTo(config.getBedFee()) != 0))
+        if (feeChanged(config.getNursingFee(), level.getFee()) || feeChanged(config.getBedFee(), room.getPrice()))
         {
             throw new ServiceException("护理费或床位费已变化，请重新选择护理等级和床位");
         }
+    }
+
+    private boolean matchesLocation(CheckInConfigDto config, Room room)
+    {
+        if (config.getRoomId() != null && !room.getId().equals(config.getRoomId()))
+        {
+            return false;
+        }
+        return config.getFloorId() == null || room.getFloorId().equals(config.getFloorId());
+    }
+
+    private boolean feeChanged(BigDecimal submitted, BigDecimal current)
+    {
+        return submitted != null && current.compareTo(submitted) != 0;
     }
 
     private Elder saveElder(CheckInElderDto input, Bed bed, String operator)
@@ -148,7 +167,7 @@ public class CheckInServiceImpl implements ICheckInService
         }
         else
         {
-            if (current.getStatus() == 1 || current.getStatus() == 4)
+            if (current.getStatus() == ELDER_IN_RESIDENCE || current.getStatus() == ELDER_CHECKING_OUT)
             {
                 throw new ServiceException("该老人已在住或正在办理退住");
             }

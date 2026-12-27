@@ -6,6 +6,11 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 
+/**
+ * 将设备上报的带时区时间转换为上海本地时间。
+ *
+ * @author zzyl
+ */
 public final class IotTime
 {
     public static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");

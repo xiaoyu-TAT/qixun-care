@@ -3,7 +3,11 @@ package com.zzyl.nursing.iot;
 import lombok.Getter;
 import lombok.Setter;
 
-/** 各耗时分别带样本数，跨日合计时按有效样本加权。 */
+/**
+ * 各耗时分别带样本数，跨日合计时按有效样本加权。
+ *
+ * @author zzyl
+ */
 @Getter
 @Setter
 public class AlertResponseDay

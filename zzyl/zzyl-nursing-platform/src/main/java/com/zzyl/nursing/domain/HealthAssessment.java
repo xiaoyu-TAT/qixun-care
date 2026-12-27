@@ -7,7 +7,11 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-/** 按评估时点保存快照。查询时只返回脱敏证件号，不返回原始附件路径。 */
+/**
+ * 按评估时点保存快照。查询时只返回脱敏证件号，不返回原始附件路径。
+ *
+ * @author zzyl
+ */
 public class HealthAssessment extends BaseEntity
 {
     private static final long serialVersionUID = 1L;

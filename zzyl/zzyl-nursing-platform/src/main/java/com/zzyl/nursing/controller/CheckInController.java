@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.zzyl.common.annotation.Log;
 import com.zzyl.common.core.controller.BaseController;
 import com.zzyl.common.core.domain.AjaxResult;
-import com.zzyl.common.core.domain.R;
+import com.zzyl.common.core.domain.ApiResult;
 import com.zzyl.common.core.page.TableDataInfo;
 import com.zzyl.common.enums.BusinessType;
 import com.zzyl.nursing.dto.CheckInApplyDto;
@@ -32,6 +32,11 @@ import io.swagger.annotations.ApiImplicitParams;
 import io.swagger.annotations.ApiOperation;
 import io.swagger.annotations.ApiParam;
 
+/**
+ * 办理入住并按查看权限分别提供脱敏详情和完整资料。
+ *
+ * @author zzyl
+ */
 @Api(tags = "入住办理")
 @RestController
 @RequestMapping("/nursing/checkIn")
@@ -85,7 +90,10 @@ public class CheckInController extends BaseController
     @PostMapping("/search")
     public TableDataInfo<CheckInListVo> search(@Valid @RequestBody Search query)
     {
-        if (query.getScope() == null) return pageQuery(query.getElderName(), query.getIdNumber());
+        if (query.getScope() == null)
+        {
+            return pageQuery(query.getElderName(), query.getIdNumber());
+        }
         startPage();
         return getDataTable(service.search(query.getElderName(), query.getIdNumber(), query.getScope()));
     }
@@ -93,29 +101,29 @@ public class CheckInController extends BaseController
     @ApiOperation("查询入住详情")
     @PreAuthorize("@ss.hasPermi('nursing:checkIn:query')")
     @GetMapping("/detail/{id}")
-    public R<CheckInDetailVo> detail(@ApiParam("入住记录ID") @PathVariable("id") Long id)
+    public ApiResult<CheckInDetailVo> detail(@ApiParam("入住记录ID") @PathVariable("id") Long id)
     {
-        return R.ok(CheckInPrivacy.masked(service.detail(id)));
+        return ApiResult.ok(CheckInPrivacy.masked(service.detail(id)));
     }
 
     @ApiOperation("按床位查询当前入住详情")
     @PreAuthorize("@ss.hasPermi('nursing:checkIn:query')")
     @GetMapping("/bed/{bedId}")
-    public R<CheckInDetailVo> byBed(@ApiParam("床位ID") @PathVariable("bedId") Long bedId)
+    public ApiResult<CheckInDetailVo> byBed(@ApiParam("床位ID") @PathVariable("bedId") Long bedId)
     {
-        return R.ok(CheckInPrivacy.masked(service.activeByBed(bedId)));
+        return ApiResult.ok(CheckInPrivacy.masked(service.activeByBed(bedId)));
     }
 
     @ApiOperation("核对完整入住资料")
     @PreAuthorize("@ss.hasPermi('nursing:checkIn:query') and @ss.hasPermi('nursing:checkIn:sensitive')")
     @Log(title = "查看完整入住资料", isSaveRequestData = false, isSaveResponseData = false)
     @GetMapping("/detail/{id}/sensitive")
-    public R<CheckInDetailVo> sensitive(@PathVariable("id") Long id)
+    public ApiResult<CheckInDetailVo> sensitive(@PathVariable("id") Long id)
     {
-        return R.ok(service.detail(id));
+        return ApiResult.ok(service.detail(id));
     }
 
-    // 避免记录含身份证号、电话和证件引用的错误入参。
+    /** 避免记录含身份证号、电话和证件引用的错误入参。 */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public AjaxResult invalidForm(MethodArgumentNotValidException error)
     {
