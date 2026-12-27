@@ -53,7 +53,7 @@
 
 本机后端从 `.env` 读取以下变量，完整字段见 [IotSettings](zzyl-nursing-platform/src/main/java/com/zzyl/nursing/iot/IotSettings.java)。把凭证保存在本机私有配置中，前端环境变量、日志、截图和提交都不应包含密钥。
 
-使用[容器部署](deploy/compose.yaml)时，默认 `api` 服务未传入 `ZZYL_IOT_*` 和 `ZZYL_ALERT_*`。只填写部署环境文件不会启用云端接入或修改报警时限。需在私有部署配置中把所需变量传给后端容器，更新容器后再核对订阅和入库。
+使用[容器部署](deploy/README.md#设备接入与超时设置)时，在独立部署配置中设置下列变量。[Compose](deploy/compose.yaml) 逐项传给 `api` 服务，另支持设备未上报、报警接单和处理时限。更新配置后按交付流程重新部署，再核对订阅和入库。未配置云端接入时可独立运行其他业务。
 
 | 变量 | 取值 |
 | --- | --- |

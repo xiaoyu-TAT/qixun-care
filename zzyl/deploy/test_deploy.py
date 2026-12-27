@@ -1,4 +1,4 @@
-"""用独立沙箱和模拟 Docker 命令检查环境隔离与部署时序。"""
+"""在独立沙箱检查 Compose 渲染和部署时序，模拟所有容器操作。"""
 import json
 import shutil
 import subprocess
@@ -51,6 +51,74 @@ printf '%s\\n' "$*" >> called
                               ZZYL_DB_PASSWORD="development")
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIn(f"--project-name zzyl-deploy --env-file {path} ", self.calls.read_text())
+
+    def compose_sandbox(self):
+        for name in ("compose.yaml", "deploy/compose.yaml"):
+            shutil.copy2(ROOT / name, self.work / name)
+        (self.work / "bin/docker").symlink_to(shutil.which("docker"))
+        # Docker Desktop 的 Compose 插件通常注册在个人目录，沙箱只链接程序本身。
+        plugin = shutil.which("docker-compose")
+        if plugin:
+            plugins = self.work / ".docker/cli-plugins"
+            plugins.mkdir(parents=True)
+            (plugins / "docker-compose").symlink_to(plugin)
+        self.executable("docker", """
+[[ $1 == compose && "${*: -2}" == "config --quiet" ]] || exit 2
+export DOCKER_HOST="unix://$HOME/unused.sock"
+bin/docker "$@"
+bin/docker "${@:1:$#-1}" --format json > rendered.json
+""")
+        (self.work / ".env").write_text("ZZYL_IOT_SK=sample-development\n")
+        config = self.work / "deployment"
+        config.write_text("".join(f"ZZYL_{key}=sample-required\n" for key in (
+            "DB_ROOT_PASSWORD", "DB_PASSWORD", "REDIS_PASSWORD", "DRUID_PASSWORD", "TOKEN_SECRET")))
+        return config
+
+    def test_compose_api_settings_defaults_overrides_and_isolation(self):
+        defaults = {
+            "ZZYL_IOT_AK": "", "ZZYL_IOT_SK": "", "ZZYL_IOT_REGION": "cn-east-3", "ZZYL_IOT_ENDPOINT": "",
+            "ZZYL_IOT_PROJECT_ID": "", "ZZYL_IOT_APP_ID": "", "ZZYL_IOT_INSTANCE_ID": "",
+            "ZZYL_IOT_AMQP_KEY": "", "ZZYL_IOT_AMQP_CODE": "", "ZZYL_IOT_AMQP_QUEUE": "DefaultQueue",
+            "ZZYL_IOT_AMQP_ENABLED": "true", "ZZYL_IOT_DOOR_SERVICE": "", "ZZYL_IOT_DOOR_COMMAND": "",
+            "ZZYL_IOT_DOOR_RESULT": "result", "ZZYL_IOT_REPORT_TIMEOUT_MINUTES": "15",
+            "ZZYL_ALERT_CLAIM_MINUTES": "10", "ZZYL_ALERT_HANDLE_MINUTES": "30", "ZZYL_CARE_GRACE_MINUTES": "60",
+        }
+        custom = {key: "sample-" + key for key in defaults}
+        custom.update(ZZYL_IOT_AMQP_ENABLED="false", ZZYL_IOT_REPORT_TIMEOUT_MINUTES="0",
+                      ZZYL_ALERT_CLAIM_MINUTES="0", ZZYL_ALERT_HANDLE_MINUTES="17", ZZYL_CARE_GRACE_MINUTES="45")
+        config = self.compose_sandbox()
+        required = config.read_text() + "ZZYL_IOT_UNUSED=sample-unused\n"
+        for case, values in (("missing", {}), ("empty", dict.fromkeys(defaults, "")), ("custom", custom)):
+            with self.subTest(case=case):
+                config.write_text(required + "".join(f"{key}={value}\n" for key, value in values.items()))
+                result = self.command("./deploy/deploy.sh", "config", ZZYL_ENV_FILE=str(config),
+                                      ZZYL_IOT_SK="sample-terminal", ZZYL_ALERT_CLAIM_MINUTES="99")
+                self.assertNotIn("sample-", result.stdout + result.stderr)
+                self.assertEqual(0, result.returncode, result.stderr)
+                services = json.loads((self.work / "rendered.json").read_text())["services"]
+                self.assertIn("api", services)
+                expected = custom if case == "custom" else defaults
+                for name, service in services.items():
+                    settings = {key: value for key, value in service.get("environment", {}).items()
+                                if key.startswith(("ZZYL_IOT_", "ZZYL_ALERT_", "ZZYL_CARE_GRACE_MINUTES"))}
+                    self.assertEqual(expected if name == "api" else {}, settings, name)
+
+    def test_compose_parse_error_hides_private_values(self):
+        config = self.compose_sandbox()
+        config.write_text(config.read_text() + 'ZZYL_IOT_SK="sample-unclosed\n')
+        result = self.command("./deploy/deploy.sh", "config", ZZYL_ENV_FILE=str(config))
+        self.assertNotEqual(0, result.returncode)
+        self.assertNotIn("sample-", result.stderr + result.stdout)
+        self.assertIn("配置", result.stderr)
+
+    def test_compose_preserves_command_failure_status_without_raw_error(self):
+        config = self.work / "deployment"
+        config.write_text("independent")
+        self.executable("docker", "echo 'sample-private-value' >&2; exit 27")
+        result = self.command("./deploy/deploy.sh", "status", ZZYL_ENV_FILE=str(config))
+        self.assertEqual(27, result.returncode)
+        self.assertIn("Compose ps", result.stderr)
+        self.assertNotIn("sample-", result.stderr + result.stdout)
 
     def test_verification_project_requires_explicit_configuration_and_excludes_dev(self):
         target = self.work / "verification"

@@ -26,8 +26,14 @@ compose() {
   # 只传入部署所需的环境变量，避免开发终端已导出的密码覆盖独立配置。
   local -a allowed=("PATH=$PATH" "HOME=$HOME" "ZZYL_RELEASE=$ZZYL_RELEASE")
   if [[ -n ${ZZYL_WEB_PORT:-} ]]; then allowed+=("ZZYL_WEB_PORT=$ZZYL_WEB_PORT"); fi
+  # Compose 解析配置时可能在错误或警告中回显私密值，即使使用 config --quiet。
+  local status
   env -i "${allowed[@]}" docker compose --project-name "$project" --env-file "$env_file" \
-    -f compose.yaml -f deploy/compose.yaml "$@"
+    -f compose.yaml -f deploy/compose.yaml "$@" 2>/dev/null || {
+    status=$?
+    echo "Compose $1 失败，请检查独立部署配置的格式、必填项和 Docker 服务状态。" >&2
+    return "$status"
+  }
 }
 
 check_artifacts() {
