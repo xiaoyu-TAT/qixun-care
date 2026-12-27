@@ -51,6 +51,8 @@ services:
       - ./sql/40-order-service.sql:/docker-entrypoint-initdb.d/40-order-service.sql:ro
       - ./sql/41-resident-archive.sql:/docker-entrypoint-initdb.d/41-resident-archive.sql:ro
       - ./sql/42-assistant-tools.sql:/docker-entrypoint-initdb.d/42-assistant-tools.sql:ro
+      - ./sql/43-care-plan-times.sql:/docker-entrypoint-initdb.d/43-care-plan-times.sql:ro
+      - ./sql/44-care-rotation.sql:/docker-entrypoint-initdb.d/44-care-rotation.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql --protocol=tcp -h127.0.0.1 -u$$MYSQL_USER zzyl -e 'SELECT 1 FROM sys_config, QRTZ_LOCKS LIMIT 1'"]
       interval: 5s

@@ -185,6 +185,16 @@ case "$*" in
         self.assertIn("-e MYSQL_PWD", self.calls.read_text())
         self.assertNotIn("api web", self.calls.read_text())
 
+    def test_missing_rotation_unique_key_stops_before_switch(self):
+        config = self.probe_sandbox()
+        schema = self.work / "schema"
+        key = "unique:care_rotation.uk_rotation_day(day_no,user_id)"
+        schema.write_text(schema.read_text().replace(key, "index:care_rotation.uk_rotation_day(day_no,user_id)"))
+        result = self.command("./deploy/deploy.sh", "activate", ZZYL_ENV_FILE=str(config))
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("44-care-rotation.sql", result.stderr)
+        self.assertNotIn("--pull never", self.calls.read_text())
+
     def test_health_checks_include_websocket_denial_and_application_codes(self):
         config = self.work / "deployment"
         config.write_text("independent")

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zzyl.nursing.care.mapper.CareRotationMapper">
+    <!-- 首次排班和清空后都没有模板行可锁，保存时统一锁护理工作台菜单。 -->
+    <select id="lockMenu" resultType="long">
+        select menu_id from sys_menu where perms = 'nursing:care:list' and status = '0'
+        order by menu_id limit 1 for update
+    </select>
+    <!-- 保留停用或已删除的员工编号，主管仍可纠正旧排班。 -->
+    <select id="slots" resultType="com.zzyl.nursing.care.mapper.CareRotationMapper$Slot">
+        select shift_no as shiftNo, base_user_id as baseUserId, day_no as dayNo, user_id as userId
+        from care_rotation order by shift_no, base_user_id, day_no
+        <if test="lock">for update</if>
+    </select>
+    <select id="staff" resultType="com.zzyl.nursing.care.CareRotation$Staff">
+        select u.user_id as id, u.nick_name as name from sys_user u
+        where u.user_id &gt; 0 and <include refid="com.zzyl.nursing.care.mapper.CareTaskMapper.eligible"/>
+        <if test="ids != null">
+            and u.user_id in
+            <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        </if>
+        order by u.user_id
+        <if test="ids != null">for update</if>
+    </select>
+    <delete id="clear">
+        delete from care_rotation where base_user_id in
+        <foreach collection="bases" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </delete>
+    <insert id="insert">
+        insert into care_rotation(shift_no, base_user_id, day_no, user_id, operator_id) values
+        <foreach collection="slots" item="slot" separator=",">
+            (#{slot.shiftNo}, #{slot.baseUserId}, #{slot.dayNo}, #{slot.userId}, #{operator})
+        </foreach>
+    </insert>
+</mapper>

@@ -102,7 +102,9 @@ public class CarePlanner
                 if (duties == null)
                 {
                     duties = new HashMap<>();
-                    for (CareTaskMapper.Duty duty : tasks.duties(id)) duties.put(duty.getShiftNo(), duty);
+                    // 定时和手动补排都传入上海本地时间，同一轮仅生成同一任务日的时点。
+                    for (CareTaskMapper.Duty duty : tasks.duties(id, at.getDayOfWeek().getValue()))
+                        duties.put(duty.getShiftNo(), duty);
                 }
                 CareTask task = new CareTask();
                 task.setCheckInId(id);

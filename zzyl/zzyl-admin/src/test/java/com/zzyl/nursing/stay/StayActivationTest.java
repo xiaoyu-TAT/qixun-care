@@ -64,7 +64,8 @@ class StayActivationTest extends StayFixture
         LocalDateTime end = start.plusHours(11);
         db.update("update check_in set start_date=?, end_date=?", start, end);
         db.update("update contract set status=0, start_date=?, end_date=?", start, end);
-        for (String statement : migration("31-care-tasks").split(";"))
+        String careSchema = migration("31-care-tasks") + migration("44-care-rotation");
+        for (String statement : careSchema.split(";"))
             if (!statement.isBlank()) db.execute(statement);
         db.execute("create table check_in_config(check_in_id bigint, nursing_level_id bigint)");
         db.execute("create table nursing_level(id bigint, plan_id bigint, status int)");

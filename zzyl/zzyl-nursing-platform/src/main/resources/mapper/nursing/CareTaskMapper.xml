@@ -69,10 +69,20 @@
                        where c.id = #{id} and a.nursing_id = u.user_id) as recommended
         from sys_user u where <include refid="eligible"/> order by recommended desc, u.user_id
     </select>
+    <!-- 先按原岗和任务日选人，再复核实际当班人的资格。替班无效时保留待分配。 -->
     <select id="duties" resultType="com.zzyl.nursing.care.mapper.CareTaskMapper$Duty">
-        select d.shift_no as shiftNo, d.user_id as userId, d.operator_id as operatorId
-        from care_duty d join sys_user u on u.user_id = d.user_id
+        select d.shift_no as shiftNo, u.user_id as userId, coalesce(r.operator_id, d.operator_id) as operatorId
+        from care_duty d
+        left join care_rotation r on r.shift_no = d.shift_no and r.base_user_id = d.user_id and r.day_no = #{dayNo}
+        join sys_user u on u.user_id = coalesce(r.user_id, d.user_id)
         where d.check_in_id = #{id} and <include refid="eligible"/>
+          and (r.user_id is not null
+            or not exists (select 1 from care_rotation w where w.base_user_id = d.user_id or w.user_id = d.user_id)
+            <!-- 参与轮班的人被另存为固定分工时，只能沿用其当天实际班次。原岗缺日不可回退。 -->
+            or (exists (select 1 from care_rotation a
+                        where a.day_no = #{dayNo} and a.user_id = d.user_id and a.shift_no = d.shift_no)
+                and not exists (select 1 from care_rotation b
+                                where b.shift_no = d.shift_no and b.base_user_id = d.user_id)))
     </select>
     <insert id="saveDuty">
         insert into care_duty (check_in_id, shift_no, user_id, operator_id, updated_at)

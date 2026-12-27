@@ -213,6 +213,20 @@ class DeliveryTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 release.run("prepare")
 
+    def test_approval_covers_both_care_migration_files(self):
+        self.approve()
+        read = Path.read_bytes
+        for name in ("43-care-plan-times.sql", "44-care-rotation.sql"):
+            target = release.ROOT / "sql" / name
+
+            def changed(path):
+                return read(path) + (b"\n" if path == target else b"")
+
+            with self.subTest(script=name), patch.object(Path, "read_bytes", changed):
+                with self.assertRaisesRegex(ValueError, "候选清单"):
+                    release.run("activate")
+        self.assertEqual(["preflight"], [call.args[0] for call in self.deploy.call_args_list])
+
     def test_changed_config_or_image_or_approval_blocks_switch(self):
         self.approve()
         self.config.write_text("changed")

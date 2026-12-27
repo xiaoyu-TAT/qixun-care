@@ -61,7 +61,7 @@ public interface CareTaskMapper
     }
 
     List<Nurse> nurses(@Param("id") Long id);
-    List<Duty> duties(@Param("id") Long id);
+    List<Duty> duties(@Param("id") Long id, @Param("dayNo") int dayNo);
     void saveDuty(@Param("id") Long id, @Param("shift") int shift, @Param("user") Long user,
                   @Param("operator") Long operator, @Param("now") LocalDateTime now);
     void transfer(@Param("task") Long task, @Param("kind") int kind, @Param("from") Long from,
