@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zzyl.nursing.assistant.data.mapper.AssistantWorkMapper">
+    <sql id="currentStay">
+        join elder e on e.id = c.elder_id and e.bed_id = c.bed_id and e.status = 1
+        join bed b on b.id = c.bed_id and b.bed_status = 1
+        where c.status = 0 and c.create_time &lt;= #{now} and #{now} between c.start_date and c.end_date
+        <if test="elder != null">and e.id = #{elder}</if>
+    </sql>
+
+    <select id="tasks" resultType="map">
+        select t.id, e.id as elderId, e.name as elderName, t.project_name as projectName,
+               left(cast(t.scheduled_at as char(19)), 16) as scheduledAt,
+               case t.status when 0 then '待执行' when 1 then '已完成' when 2 then '异常' end as status
+        from care_task t join check_in c on c.id = t.check_in_id and c.elder_id = t.elder_id
+        <include refid="currentStay"/>
+          and t.status in (0, 1, 2) and t.scheduled_at &gt;= #{start} and t.scheduled_at &lt; #{end}
+          and exists (select 1 from contract k where k.check_in_id = c.id and k.elder_id = c.elder_id
+                      and k.status = 1 and #{now} between k.start_date and k.end_date)
+        <if test="!manager">
+          and (t.assignee_id = #{user} or t.pending_to_id = #{user})
+          and exists (select 1 from sys_user_role ur join sys_role r on r.role_id = ur.role_id
+                      where ur.user_id = #{user} and r.role_key = 'iot_nurse'
+                        and r.status = '0' and r.del_flag = '0')
+        </if>
+        order by t.scheduled_at, t.id limit #{limit}
+    </select>
+
+    <select id="alerts" resultType="map">
+        select a.id, nullif(a.elder_id, 0) as elderId, left(cast(a.create_time as char(19)), 16) as createdAt,
+               case a.type when 0 then '老人异常' else '设备异常' end as category,
+               case a.status when 0 then '待处理' when 2 then '处理中' end as status
+        from alert_recipient r join alert_data a on a.id = r.alert_id
+        where r.user_id = #{user} and a.status in (0, 2)
+        <if test="elder != null">and a.elder_id = #{elder}</if>
+        order by a.create_time desc, a.id desc limit #{limit}
+    </select>
+
+    <select id="contracts" resultType="map">
+        select k.id, e.id as elderId, e.name as elderName, cast(k.end_date as char(19)) as expiresAt
+        from contract k join check_in c on c.id = k.check_in_id and c.elder_id = k.elder_id
+        <include refid="currentStay"/>
+          and k.status = 1 and k.start_date &lt;= #{now} and k.end_date &gt;= #{now} and k.end_date &lt; #{end}
+        order by k.end_date, k.id limit #{limit}
+    </select>
+</mapper>

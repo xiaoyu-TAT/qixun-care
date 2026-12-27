@@ -82,12 +82,13 @@ public class AssistantDataService
         Map<String, Object> report = mapper.health(residentId);
         if (report == null)
         {
-            return R.ok(Map.of(), "暂无匹配的健康评估，请向护理负责人核实。");
+            return R.ok(Map.of("id", residentId), "暂无匹配的健康评估，请向护理负责人核实。");
         }
         Map<String, Object> result = AssistantPrivacy.mask(report);
         String summary = (String) report.get("summary");
         if (summary != null && report.get("name") instanceof String)
             summary = summary.replace((String) report.get("name"), (String) result.get("name"));
+        result.put("id", residentId);
         result.put("summary", brief(summary));
         return R.ok(result);
     }

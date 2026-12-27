@@ -4,6 +4,10 @@ import { readAssistantStream } from './assistantStream'
 
 const base = '/nursing/assistant'
 
+export function lookup(action, data) {
+  return request({ url: base + '/lookup/' + action, method: 'post', data, headers: { repeatSubmit: false } })
+}
+
 export function listConversations(lastId) {
   return request({ url: base + '/conversations', method: 'get', params: { lastId, limit: 20 } })
 }

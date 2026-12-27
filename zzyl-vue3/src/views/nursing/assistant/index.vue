@@ -30,6 +30,7 @@
         <header class="topic">
           <el-button class="mobile" text icon="Fold" aria-label="查看历史对话" @click="showHistory = true" />
           <span>{{ title }}</span>
+          <el-button v-if="tools.length" link type="primary" icon="Search" @click="showLookup = true">院内只读查询</el-button>
           <el-button class="mobile" text icon="Plus" aria-label="新建对话" @click="select()" />
         </header>
         <div ref="thread" class="thread" @scroll.passive="trackPosition">
@@ -68,7 +69,9 @@
                   <el-icon class="is-loading"><Loading /></el-icon>{{ item.answer ? '正在生成…' : '正在查找资料…' }}
                 </div>
                 <div v-else-if="item.stopped" class="status">已停止生成</div>
-                <div v-else-if="item.error" class="status error" role="alert">{{ item.error }}</div>
+                <div v-else-if="item.error" class="status error" role="alert">{{ item.error }}
+                  <el-button v-if="tools.length" link type="primary" @click="showLookup = true">改用院内查询</el-button>
+                </div>
                 <div v-if="item.sources?.length" class="sources">
                   <span>参考资料</span>
                   <span v-for="name in item.sources" :key="name"><el-icon><Document /></el-icon>{{ name }}</span>
@@ -101,6 +104,7 @@
         </footer>
       </section>
     </div>
+    <AssistantLookup v-if="tools.length && showLookup" v-model="showLookup" :tools="tools" />
   </main>
   <el-empty v-else description="你没有使用护理助手的权限，请联系管理员授权。" />
 </template>
@@ -113,6 +117,11 @@ import * as api from '@/api/nursing/assistant'
 import logo from '@/assets/logo/qixun.svg'
 import AnswerContent from './AnswerContent'
 import { useAssistant } from './useAssistant'
+import AssistantLookup from './AssistantLookup.vue'
+import { availableTools } from './useLookup'
+
+const tools = computed(() => availableTools(permission => checkPermi([permission])))
+const showLookup = ref(false)
 
 const canQuery = action => checkPermi([`nursing:assistant:${action}`])
 const capabilities = computed(() => {
@@ -120,6 +129,9 @@ const capabilities = computed(() => {
   if (canQuery('reservation')) topics.push('探访预约')
   if (canQuery('basic')) topics.push('在住老人档案')
   if (canQuery('health')) topics.push('最近一次健康评估')
+  if (tools.value.some(t => t.key === 'tasks')) topics.push('今日护理任务')
+  if (tools.value.some(t => t.key === 'alerts')) topics.push('未完成报警')
+  if (tools.value.some(t => t.key === 'contracts')) topics.push('即将到期合同')
   return '可以帮你查询' + topics.join('、') + '。'
 })
 const suggestions = computed(() => [
@@ -151,6 +163,7 @@ function toBottom() {
 }
 
 async function select(id) {
+  showLookup.value = false
   showHistory.value = false
   if (id && id === activeId.value && !loadFailed.value) return
   await openConversation(id)
@@ -197,6 +210,7 @@ watch([sending, () => messages.value.at(-1)?.answer], () => {
 }, { flush: 'post' })
 if (allowed.value) loadHistory()
 onDeactivated(() => {
+  showLookup.value = false
   stop()
   showHistory.value = false
 })
@@ -254,6 +268,8 @@ button:not(.el-button) { font: inherit; border: 0; background: none; color: inhe
 .hint, .send-row { font-size: 12px; color: var(--muted); line-height: 1.5; }
 .chat { flex: 1; position: relative; }
 .topic { min-height: 56px; justify-content: center; font-size: 15px; font-weight: 600; padding: 0 24px; border-bottom: 1px solid var(--line); }
+.topic span { min-width: 0; }
+.topic .el-button { margin-left: 0; }
 .thread { flex: 1; padding: 0 24px; }
 .content { width: min(100%, 800px); margin-inline: auto; }
 .placeholder, .welcome { margin: auto; text-align: center; color: var(--muted); }
