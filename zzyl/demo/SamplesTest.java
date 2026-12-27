@@ -24,11 +24,47 @@ public class SamplesTest {
     }
 
     public static void main(String[] args) throws Exception {
+        referenceChecks();
         for (int day = 0; day < 7; day++) {
             rows.clear();
             exercise(NOW.plusDays(day).withHour(day == 0 ? 0 : day == 1 ? 23 : 14));
         }
         System.out.println("合成样例离线检查通过");
+    }
+
+    // 与正式核查使用相同的依赖顺序和引用展开逻辑。外部记录不能进入删除清单。
+    static void referenceChecks() {
+        Map<String, String> ids = new HashMap<>();
+        Map<String, String> conditions = new HashMap<>();
+        Set<String> protectedTables = new HashSet<>();
+        for (var table : Demo.TABLES) {
+            String condition = table.where(ids);
+            assert !condition.contains("@") && !ids.containsKey(table.name());
+            conditions.put(table.name(), condition);
+            ids.put(table.name(), "(" + (ids.size() + 1) + ")");
+            try {
+                table.requireOwned();
+            } catch (IllegalStateException expected) {
+                protectedTables.add(table.name());
+            }
+        }
+        assert protectedTables.containsAll(List.of("stay_change", "alert_duty_event", "alert_delivery"));
+        for (String column : List.of("from_id", "to_id", "actor_id")) {
+            assert conditions.get("alert_duty_event").contains(column + " in " + ids.get("sys_user")) : column;
+        }
+        assert conditions.get("alert_duty_event").contains("alert_id in " + ids.get("alert_data"));
+        assert conditions.get("stay_change").contains("check_in_id in " + ids.get("check_in"));
+        for (String column : List.of("old_bed_id", "new_bed_id")) {
+            assert conditions.get("stay_change").contains(column + " in " + ids.get("bed")) : column;
+        }
+        for (String column : List.of("started_by", "aborted_by")) {
+            assert conditions.get("care_order").contains(column + " in " + ids.get("sys_user")) : column;
+        }
+        for (String column : List.of("owner_id", "handover_to")) {
+            assert conditions.get("alert_data").contains(column + " in " + ids.get("sys_user")) : column;
+        }
+        assert conditions.get("care_order").contains("link_id in " + ids.get("family_watch_link"));
+        assert conditions.get("care_bill").contains("order_id in " + ids.get("care_order"));
     }
 
     static void exercise(LocalDateTime now) throws Exception {
@@ -68,6 +104,15 @@ public class SamplesTest {
         }
         Set<Object> pendingTimes = new HashSet<>();
         for (var order : rows.get("care_order")) {
+            // 历史订单保留当时可核对的信息，不推测服务开始时间或会员评价。
+            for (String field : List.of("started_by", "started_at", "aborted_by", "aborted_at", "abort_reason",
+                    "rating", "review_note", "reviewed_at")) {
+                assert order.containsKey(field) && order.get(field) == null : field;
+            }
+            if (order.get("status").equals(1)) {
+                assert order.get("completed_by") != null && order.get("completed_at") != null;
+                assert order.get("service_note") != null;
+            }
             var service = (LocalDateTime) order.get("service_time");
             assert ((LocalDateTime) order.get("create_time")).isBefore(service) && service.getSecond() == 0;
             if (order.get("status").equals(0)) {
@@ -120,13 +165,20 @@ public class SamplesTest {
         assert dates.values().stream().anyMatch(days -> days.size() < 29);
         assert dates.values().stream().anyMatch(days -> days.size() >= 29);
         for (var alert : rows.get("alert_data")) {
+            assert Objects.equals(alert.get("duty_version"), 0) : "报警值班版本";
+            assert Objects.equals(alert.get("owner_id"), alert.get("claimed_by")) : "负责人和首次接单人";
+            for (String field : List.of("handover_to", "follow_due_at", "followed_at")) {
+                assert alert.containsKey(field) && alert.get(field) == null : field;
+            }
             assert uniqueReadings.contains(alert.get("device_id") + "/HeartRate/" + alert.get("alarm_time"));
             assert !((LocalDateTime) alert.get("create_time")).isAfter(now);
         }
         assert count("alert_rule", "alert_effective_period", "00:00:00~23:59:59") == 1;
         assert count("alert_data", "status", 1) == 36 && count("alert_data", "status", 0) == 3;
         assert count("alert_data", "status", 2) == 3 && rows.get("alert_response").size() == 42;
-        assert !rows.containsKey("alert_delivery");
+        for (String external : List.of("alert_delivery", "alert_duty_event", "stay_change")) {
+            assert !rows.containsKey(external) : external;
+        }
         for (var recipient : rows.get("alert_recipient")) {
             if ((long) recipient.get("user_id") == 1L) {
                 var alert = rows.get("alert_data").get((int) (long) recipient.get("alert_id") - 1);

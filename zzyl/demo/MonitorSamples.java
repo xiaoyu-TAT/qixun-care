@@ -79,15 +79,19 @@ final class MonitorSamples {
         LocalDateTime created = at.plusSeconds(3);
         LocalDateTime claimed = state == 0 ? null : created.plusSeconds(35 + seed % 450);
         boolean closed = state == 1;
+        // 历史样例不生成跟进或交班，不依赖新列的默认值。
+        Long claimant = claimed == null ? null : user;
         long event = data.add("alert_data", "alert_rule_id,revision,alert_rule_name,period_at,alarm_time,device_id,"
             + "binding_version,iot_id,device_name,product_key,product_name,function_id,function_name,access_location,"
             + "location_type,physical_location_type,device_description,elder_id,data_value,alert_reason,type,status,"
-            + "claimed_by,claimed_at,processing_result,processor_id,processor_name,processing_time,create_time",
+            + "claimed_by,claimed_at,processing_result,processor_id,processor_name,processing_time,create_time,"
+            + "owner_id,handover_to,duty_version,follow_due_at,followed_at",
             rule, 1, RULE, at.withSecond(0), at, id, 1, iot, name, PRODUCT, TYPE, "HeartRate", "心率",
             stay.name(), 0, -1, Long.toString(stay.elder()), stay.elder(), Integer.toString(pulse),
-            "演示腕带读数超过样例阈值，请复核。", 0, state, claimed == null ? null : user, claimed,
+            "演示腕带读数超过样例阈值，请复核。", 0, state, claimant, claimed,
             closed ? "已现场核对并登记演示结果。" : null, closed ? user : null,
-            closed ? Samples.STAFF[index] + "（演）" : null, closed ? claimed.plusMinutes(2 + seed % 7) : null, created);
+            closed ? Samples.STAFF[index] + "（演）" : null, closed ? claimed.plusMinutes(2 + seed % 7) : null, created,
+            claimant, null, 0, null, null);
         data.add("alert_response", "alert_id,deadline_at", event, created.plusMinutes(5));
         data.add("alert_recipient", "alert_id,user_id", event, user);
         // 仅在显式选择时让开发库管理员查询已完成历史，不入投递队列。

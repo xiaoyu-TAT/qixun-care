@@ -12,15 +12,23 @@ public final class Demo {
     private static final String PREFIX = "'" + Samples.MARK + ".%'";
     // 这些表不会由导入器写入，发现关联时一律保留并停止操作。
     private static final Set<String> EXTERNAL = Set.of("sys_user_role", "sys_user_post", "nursing_elder",
-        "care_duty", "device_command", "alert_delivery");
+        "care_duty", "device_command", "alert_delivery", "stay_change", "alert_duty_event");
     private static final Pattern PARENT = Pattern.compile("@([a-z_]+)");
 
     // 按依赖顺序定位样例，父级范围只接受此前查到的整数主键。额外的引用也会改变摘要。
-    private record Scope(String name, String keys, String condition) {
+    record Scope(String name, String keys, String condition) {
         Scope(String name, String condition) { this(name, "id", condition); }
+
+        String where(Map<String, String> ids) {
+            return PARENT.matcher(condition).replaceAll(m -> ids.get(m.group(1)));
+        }
+
+        void requireOwned() {
+            require(!EXTERNAL.contains(name));
+        }
     }
 
-    private static final List<Scope> TABLES = List.of(
+    static final List<Scope> TABLES = List.of(
         new Scope("sys_user", "user_id", CREATED + " or user_name like " + PREFIX),
         new Scope("sys_user_role", "user_id,role_id", "user_id in @sys_user"),
         new Scope("sys_user_post", "user_id,post_id", "user_id in @sys_user"),
@@ -36,6 +44,12 @@ public final class Demo {
         new Scope("check_in", CREATED + " or elder_id in @elder or bed_id in @bed"),
         new Scope("check_in_config", CREATED + " or check_in_id in @check_in or nursing_level_id in @nursing_level"),
         new Scope("contract", CREATED + " or check_in_id in @check_in or elder_id in @elder"),
+        new Scope("stay_change", "check_in_id,revision", "check_in_id in @check_in"
+            + " or old_bed_id in @bed or new_bed_id in @bed or operator_name like " + PREFIX
+            + " or old_bed_number in (select bed_number from bed where id in @bed)"
+            + " or new_bed_number in (select bed_number from bed where id in @bed)"
+            + " or old_contract_number in (select contract_number from contract where id in @contract)"
+            + " or new_contract_number in (select contract_number from contract where id in @contract)"),
         new Scope("health_assessment", CREATED + " or id_card like 'QXDEMO%'"),
         new Scope("family_member", "open_id like " + PREFIX),
         new Scope("family_watch_link", "member_id in @family_member or check_in_id in @check_in"),
@@ -50,7 +64,8 @@ public final class Demo {
             + " or elder_id in @elder or completed_by in @sys_user"),
         new Scope("care_order", "request_id like " + PREFIX + " or member_id in @family_member or elder_id in @elder"
             + " or check_in_id in @check_in or link_id in @family_watch_link or project_id in @nursing_project"
-            + " or completed_by in @sys_user or cancelled_by in @sys_user"),
+            + " or completed_by in @sys_user or cancelled_by in @sys_user"
+            + " or started_by in @sys_user or aborted_by in @sys_user"),
         new Scope("care_bill", "order_id in @care_order"),
         new Scope("device", CREATED + " or iot_id like " + PREFIX + " or bound_elder in @elder or bound_bed in @bed"
             + " or bound_room in @room or bound_floor in @floor"),
@@ -58,7 +73,10 @@ public final class Demo {
         new Scope("device_data", "device_id in @device or iot_id like " + PREFIX),
         new Scope("alert_rule", CREATED + " or iot_id like " + PREFIX + " or product_key='qx-demo-band'"),
         new Scope("alert_data", "device_id in @device or iot_id like " + PREFIX + " or alert_rule_id in @alert_rule"
-            + " or elder_id in @elder or report_check_in_id in @check_in or processor_id in @sys_user or claimed_by in @sys_user"),
+            + " or elder_id in @elder or report_check_in_id in @check_in or processor_id in @sys_user or claimed_by in @sys_user"
+            + " or owner_id in @sys_user or handover_to in @sys_user"),
+        new Scope("alert_duty_event", "alert_id in @alert_data or actor_id in @sys_user"
+            + " or from_id in @sys_user or to_id in @sys_user"),
         new Scope("alert_response", "alert_id", "alert_id in @alert_data"),
         new Scope("alert_recipient", "alert_id,user_id", "alert_id in @alert_data or user_id in @sys_user"),
         new Scope("alert_delivery", "alert_id in @alert_data or user_id in @sys_user")
@@ -97,7 +115,7 @@ public final class Demo {
         Map<String, String> filters = new LinkedHashMap<>(), ids = new HashMap<>();
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         for (Scope table : TABLES) {
-            String where = PARENT.matcher(table.condition()).replaceAll(m -> ids.get(m.group(1)));
+            String where = table.where(ids);
             String name = table.name();
             StringJoiner members = new StringJoiner(",", "(", ")").setEmptyValue("(null)");
             String fields = fingerprintFields(name);
@@ -107,7 +125,7 @@ public final class Demo {
                 digest.update(name.getBytes(StandardCharsets.UTF_8));
                 digest.update(fields.getBytes(StandardCharsets.UTF_8));
                 while (rows.next()) {
-                    require(!EXTERNAL.contains(name));
+                    table.requireOwned();
                     members.add(Long.toString(rows.getLong(1)));
                     digest.update(rows.getBytes(2));
                     counts.merge(name, 1, Integer::sum);
@@ -116,7 +134,8 @@ public final class Demo {
             ids.put(name, members.toString());
             if (counts.containsKey(name)) filters.put(name, where);
         }
-        return new Snapshot(counts, filters, "栖巡合成样例 v1 · " + HexFormat.of().formatHex(digest.digest()));
+        // 新增字段和外部引用必须一起核验。旧批次保持原样，不覆盖原有摘要。
+        return new Snapshot(counts, filters, "栖巡合成样例 v2 · " + HexFormat.of().formatHex(digest.digest()));
     }
 
     private String fingerprintFields(String name) throws SQLException {

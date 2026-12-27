@@ -73,13 +73,16 @@ final class CareSamples {
         LocalDateTime done = status == 1 ? time.plusMinutes(15 + (n * 11) % 26) : null;
         String[] feedback = {"已完成%s，家属可查看本次服务记录。", "按约定完成%s，长者反馈满意。",
             "根据长者意愿调整节奏，已完成%s。"};
+        // 模拟升级前的订单。保留完成记录及账单，不补造开始、中止或评价信息。
         long id = data.add("care_order", "member_id,elder_id,check_in_id,link_id,project_id,project_name,unit,amount,"
-            + "service_time,status,request_id,create_time,completed_at,completed_by,service_note,cancel_time,cancelled_by",
+            + "service_time,status,request_id,create_time,completed_at,completed_by,service_note,cancel_time,cancelled_by,"
+            + "started_by,started_at,aborted_by,aborted_at,abort_reason,rating,review_note,reviewed_at",
             stay.member(), stay.elder(), stay.id(), stay.link(), project.id(), project.name(), "次", project.price(),
             time, status, Samples.MARK + ".service." + n + "." + status,
             status == 0 ? now.minusMinutes(17 + n * 7L) : time.minusHours(4 + n % 12),
             done, status == 1 ? operator : null, status == 1 ? String.format(feedback[n % 3], project.name()) : null,
-            status == 2 ? time.minusHours(3) : null, status == 2 ? operator : null);
+            status == 2 ? time.minusHours(3) : null, status == 2 ? operator : null,
+            null, null, null, null, null, null, null, null);
         if (done != null) {
             data.add("care_bill", "order_id,amount,create_time,confirmed_at",
                 id, project.price(), done, n % 3 == 0 ? done.plusHours(2) : null);
