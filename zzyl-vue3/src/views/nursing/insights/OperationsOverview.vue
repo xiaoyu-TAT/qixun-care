@@ -117,10 +117,11 @@ const cards = computed(() => {
     {
       key: 'orders', title: '有效订单金额', value: format(t.orderAmount, ' 元'),
       detail: '下单 ' + t.orders + ' 笔 · 完成 ' + t.completedOrders + ' 笔',
-      extra: '已取消 ' + t.cancelledOrders + ' 笔',
+      extra: '服务中 ' + t.inServiceOrders + ' 笔 · 中止 ' + t.stoppedOrders + ' 笔 · 取消 ' + t.cancelledOrders + ' 笔',
       trend: '每日有效订单金额', count: t.orders,
-      rule: '按下单日统计，含待服务和已完成订单的金额。取消的订单只计入笔数。',
-      fields: [['orderAmount', '有效金额', ' 元'], ['orders', '下单'], ['completedOrders', '完成'], ['cancelledOrders', '取消']]
+      rule: '按下单日统计待服务、服务中和已完成订单的金额。已取消和已中止订单只计入笔数。',
+      fields: [['orderAmount', '有效金额', ' 元'], ['orders', '下单'], ['inServiceOrders', '服务中'],
+        ['completedOrders', '完成'], ['cancelledOrders', '取消'], ['stoppedOrders', '中止']]
     },
     {
       key: 'bills', title: '出账金额', value: format(t.billedAmount, ' 元'),

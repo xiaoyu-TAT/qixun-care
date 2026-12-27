@@ -79,7 +79,9 @@
         select cast(create_time as date) as day, count(*) as orders,
                count(case when status = 1 then 1 end) as completedOrders,
                count(case when status = 2 then 1 end) as cancelledOrders,
-               sum(case when status in (0, 1) then amount else 0 end) as orderAmount
+               count(case when status = 3 then 1 end) as inServiceOrders,
+               count(case when status = 4 then 1 end) as stoppedOrders,
+               sum(case when status in (0, 1, 3) then amount else 0 end) as orderAmount
         from care_order where create_time between #{start} and #{now}
         group by cast(create_time as date)
     </select>

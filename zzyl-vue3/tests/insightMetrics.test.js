@@ -122,7 +122,8 @@ function operations(size = 7) {
   const sample = {
     admissions: 1, dueTasks: 3, completedTasks: 2, abnormalTasks: 1, completionRate: 66.67,
     alerts: 3, responseCount: 1, averageResponseSeconds: 0, visits: 0, completedVisits: 0,
-    expiredVisits: 0, cancelledVisits: 0, orders: 1, completedOrders: 1, cancelledOrders: 0,
+    expiredVisits: 0, cancelledVisits: 0, orders: 4, completedOrders: 1, cancelledOrders: 0,
+    inServiceOrders: 1, stoppedOrders: 2,
     orderAmount: '12.30', bills: 1, confirmedBills: 1, billedAmount: '12.30', confirmedAmount: '12.30'
   }
   return {
@@ -145,6 +146,11 @@ test('切换运营类别不重发请求，区分无样本、零秒和账单的�
   page.selectCategory('alerts')
   assert.equal(page.bars[0].label, '0 秒')
   assert.match(page.current.rule, /全院/)
+  page.selectCategory('orders')
+  assert.match(page.current.extra, /服务中 1 笔/)
+  assert.match(page.current.extra, /中止 2 笔/)
+  assert.match(page.current.rule, /服务中/)
+  assert.equal(page.current.fields.filter(([key]) => ['inServiceOrders', 'stoppedOrders'].includes(key)).length, 2)
   page.selectCategory('bills')
   assert.equal(page.bars[0].label, '12.30 元')
   assert.equal(calls.length, 1)
