@@ -2,6 +2,8 @@ package com.zzyl.nursing.vo;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import java.time.LocalDateTime;
+import lombok.Getter;
+import lombok.Setter;
 import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 
@@ -9,6 +11,10 @@ import io.swagger.annotations.ApiModelProperty;
 @ApiModel("在住老人列表项")
 public class CheckInListVo
 {
+    @Getter @Setter
+    private String stayState;
+    @Getter @Setter
+    private Integer daysLeft;
     @ApiModelProperty("入住记录ID")
     private Long id;
     @ApiModelProperty("老人姓名")

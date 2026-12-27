@@ -3,9 +3,11 @@
 <mapper namespace="com.zzyl.nursing.iot.mapper.MemberHealthMapper">
     <!-- 重新核对授权手机号与本次有效入住合同的丙方，退住或联系方式变化后不沿用原访问权。 -->
     <sql id="stay">
-        join contract k on m.phone != '' and k.third_party_phone = m.phone and k.status = 1
+        join contract k on m.phone != '' and k.third_party_phone = m.phone and k.status in (0,1)
             and k.start_date &lt;= now() and k.end_date &gt;= now()
         join check_in c on c.id = k.check_in_id and c.status = 0
+            and c.create_time &lt;= now() and now() between c.start_date and c.end_date
+        join bed b on b.id = c.bed_id and b.bed_status = 1
         join elder e on e.id = c.elder_id and e.id = k.elder_id and e.bed_id = c.bed_id and e.status = 1
     </sql>
     <insert id="bind">
@@ -25,13 +27,13 @@
         select link.id as mid, e.id as elderId, e.name, link.remark as mremark, c.bed_number as bedNumber,
             t.name as typeName, d.iot_id as iotId, d.device_name as deviceName, d.product_key as productKey
         <include refid="authorizedStay"/>
-        join bed b on b.id = c.bed_id join room r on r.id = b.room_id join room_type t on t.id = r.room_type_id
+        join room r on r.id = b.room_id join room_type t on t.id = r.room_type_id
         left join device d on d.id = (select max(w.id) from device w where w.bound_elder = e.id and w.product_name like '%手表%')
         where m.id = #{member} order by link.id desc
     </select>
     <select id="scope" resultType="com.zzyl.nursing.iot.HealthScope">
         select d.id as deviceId, d.binding_version as bindingVersion, e.id as elderId,
-            greatest(d.binding_time, c.start_date) as since
+            greatest(d.binding_time, c.start_date, c.create_time, k.start_date) as since
         <include refid="authorizedStay"/>
         join device d on d.bound_elder = e.id
         where m.id = #{member} and d.iot_id = #{iotId}

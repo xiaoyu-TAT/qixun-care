@@ -33,6 +33,14 @@ public class BookingErrorHandler
         return error(403, "你没有执行该操作的权限，请联系管理员授权。");
     }
 
+    // 沿用原预约失败码，仅补充可供家属端识别的业务原因。
+    @ExceptionHandler(ReservationService.Conflict.class)
+    public ResponseEntity<AjaxResult> conflict(ReservationService.Conflict error)
+    {
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
+            .body(AjaxResult.error(500, error.getMessage()).put("reason", error.reason));
+    }
+
     @ExceptionHandler(ServiceException.class)
     public ResponseEntity<AjaxResult> business(ServiceException error)
     {

@@ -42,7 +42,7 @@
         order by p.sort_no, p.id
     </select>
 
-    <select id="selectNursingPlanById" resultMap="PlanDetail">
+    <sql id="planDetailSql">
         select <include refid="planColumns"/>, d.id as item_id, d.plan_id, d.project_id, j.name as project_name,
                d.execute_time, d.execute_cycle, d.execute_frequency, d.remark as item_remark
         from nursing_plan p
@@ -50,6 +50,12 @@
         left join nursing_project j on j.id = d.project_id
         where p.id = #{id}
         order by d.id
+    </sql>
+    <select id="selectNursingPlanById" resultMap="PlanDetail">
+        <include refid="planDetailSql"/>
+    </select>
+    <select id="lockPlanDetail" resultMap="PlanDetail">
+        <include refid="planDetailSql"/> for update
     </select>
 
     <select id="selectProjectOptions" resultType="NursingOption">

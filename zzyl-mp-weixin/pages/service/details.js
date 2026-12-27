@@ -126,9 +126,9 @@ const _sfc_main = {
       const { linkId, elderId } = formData.value;
       if (!linkId || !elderId) return utils_index.tostTip("请选择服务家人。");
       if (!nowDate.value) return utils_index.tostTip("请选择期望服务时间。");
-      const serviceTime = nowDate.value.replace(/\./g, "-") + ":00";
       const planned = booking.serviceStart(nowDate.value);
       if (!Number.isFinite(planned) || planned <= Date.now()) return utils_index.tostTip("请重新选择之后的服务时间。");
+      const serviceTime = booking.requestTime(planned);
       isClick.value = true;
       // 关联编号仅保存在内存中，确认页读取后立即清除。
       store.commit("user/setGoodsData", {

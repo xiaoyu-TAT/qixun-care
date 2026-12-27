@@ -5,6 +5,11 @@ from assistant_workflows import TOOLS, tool_parameters, workflow
 
 
 class AssistantWorkflowsTest(unittest.TestCase):
+    def test_six_read_only_tools(self):
+        self.assertEqual(set(TOOLS), {"basic", "health", "reservations", "tasks", "alerts", "contracts"})
+        for key in ("tasks", "alerts", "contracts"):
+            self.assertIn("全部", tool_parameters(key)[0]["description"])
+
     def test_only_business_field_is_generated_by_model(self):
         for action, (_, _, key, *_rest) in TOOLS.items():
             with self.subTest(action=action):
@@ -27,6 +32,7 @@ class AssistantWorkflowsTest(unittest.TestCase):
                 self.assertEqual((token["name"], token["value_type"], token["value"]), ("QIXUN_TOKEN", "secret", ""))
                 node = data["graph"]["nodes"][1]["data"]
                 self.assertEqual(node["url"], "https://example.org/prod-api/nursing/assistant/tools/" + action)
+                self.assertIn("Accept:application/json", node["headers"])
                 self.assertIn("X-Qixun-User:{{#sys.user_id#}}", node["headers"])
                 auth = node["authorization"]
                 self.assertEqual(auth["type"], "api-key")

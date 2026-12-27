@@ -87,6 +87,26 @@ class OperationsMetricsTest
     }
 
     @Test
+    void activeServicesCountTowardsOrderValueButStoppedServicesNeverBecomeBills()
+    {
+        db.update("insert into care_order values ('2027-01-11',3,14.28),('2027-01-12',4,60.01),"
+            + "('2027-01-12',1,2.03),('2027-01-12',2,4.44)");
+        var report = service.report(new MetricWindow(7, NOW));
+        var total = report.getTotal();
+        assertEquals(4, total.getOrders());
+        assertEquals(new BigDecimal("16.31"), total.getOrderAmount());
+        assertEquals(1, total.getInServiceOrders());
+        assertEquals(1, total.getStoppedOrders());
+        assertEquals(0, report.getDays().get(5).getStoppedOrders());
+        assertEquals(0, report.getDays().get(6).getInServiceOrders());
+        assertEquals(new BigDecimal("14.28"), report.getDays().get(5).getOrderAmount());
+        assertEquals(new BigDecimal("2.03"), report.getDays().get(6).getOrderAmount());
+        assertEquals(1, total.getCancelledOrders());
+        assertEquals(1, total.getCompletedOrders());
+        assertEquals(0, total.getBills());
+    }
+
+    @Test
     void emptyDenominatorsRemainUnknown()
     {
         db.update("delete from bed");

@@ -14,10 +14,16 @@ function heading(title) {
   };
 }
 
+const orderStates = ["待服务", "已完成", "已取消", "服务中", "已中止"];
+const orderTabs = [null, 0, 3, 1, 2, 4].map(status => ({
+  status, label: status === null ? "全部" : orderStates[status]
+}));
+
 function item(row) {
-  return { ...row, price: decimalsReplenish(row.amount), state: ["待服务", "已完成", "已取消"][row.status] };
+  return { ...row, price: decimalsReplenish(row.amount), state: orderStates[row.status] };
 }
 
+exports.orderTabs = orderTabs;
 exports.heading = heading;
 exports.item = item;
 exports.validId = id => /^[1-9]\d*$/.test(String(id)) && Number.isSafeInteger(Number(id));

@@ -19,7 +19,10 @@
     <el-tabs v-model="tab">
       <el-tab-pane label="预约名单" name="visits">
         <p class="hint">每个时段为 30 分钟。访客抵达后，请在该时段内核对身份并确认到访。</p>
-        <el-table v-loading="loading" :data="rows" row-key="id" empty-text="该日期暂无符合条件的预约">
+        <el-table v-loading="loading" :data="rows" row-key="id">
+          <template #empty>
+            <ListEmpty :loading="loading" :failed="failed" description="该日期暂无符合条件的预约" @retry="refresh" />
+          </template>
           <el-table-column label="到访时间" width="110">
             <template #default="{ row }">{{ row.time.slice(11, 16) }}</template>
           </el-table-column>
@@ -50,7 +53,9 @@
       <el-tab-pane label="时段与余量" name="slots">
         <p class="hint">仅开放的未来时段可预约。暂停后保留已有预约，名额不能调低至已约人数以下。</p>
         <div v-loading="slotLoading">
-          <el-empty v-if="!visibleSlots.length" description="该日期暂无匹配时段" :image-size="80" />
+          <div v-if="!visibleSlots.length" class="slot-empty">
+            <ListEmpty :loading="slotLoading" :failed="slotFailed" description="该日期暂无匹配时段" @retry="loadSlots" />
+          </div>
           <div v-else class="slot-grid">
             <div v-for="slot in visibleSlots" :key="slot.time + slot.type" class="slot">
               <div class="slot-head">
@@ -97,6 +102,7 @@
 </template>
 
 <script setup name="Reservation">
+import ListEmpty from '../ListEmpty.vue'
 import { computed, getCurrentInstance, onActivated, onMounted, ref } from 'vue'
 import { confirmVisit, reservations, saveVisitSlot, visitSlots } from '@/api/nursing/reservation'
 import { useMonitorList } from '../iot/useMonitorList'
@@ -105,10 +111,11 @@ const { proxy } = getCurrentInstance()
 const types = ['参观', '探访']
 const states = ['待到访', '已完成', '已取消', '已过期']
 const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(new Date())
-const { query, rows, total, loading, search, refresh } = useMonitorList(reservations, { date: today })
+const { query, rows, total, loading, failed, search, refresh } = useMonitorList(reservations, { date: today })
 const tab = ref('visits')
 const slots = ref([])
 const slotLoading = ref(false)
+const slotFailed = ref(false)
 const visibleSlots = computed(() => slots.value.filter(slot => query.type == null || query.type === '' || query.type === slot.type))
 const form = ref({})
 const open = ref(false)
@@ -120,12 +127,13 @@ let serial = 0
 async function loadSlots() {
   const request = ++serial
   slotLoading.value = true
+  slotFailed.value = false
   slots.value = []
   try {
     const response = await visitSlots(query.date)
     if (request === serial) slots.value = response.data
   } catch {
-    // 请求层已提示错误，保留当前筛选条件。
+    if (request === serial) slotFailed.value = true
   } finally {
     if (request === serial) slotLoading.value = false
   }
@@ -191,6 +199,7 @@ onActivated(() => {
 .filters .el-button { margin: 0; }
 .hint, .slot-foot, .slot p { color: var(--el-text-color-secondary); font-size: 14px; line-height: 1.6; }
 .hint { margin: 2px 0 16px; }
+.slot-empty { display: grid; min-height: 120px; place-items: center; color: var(--el-text-color-secondary); }
 .slot-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
 .slot { padding: 18px; border: 1px solid var(--el-border-color-lighter); border-radius: 8px; }
 .slot-head, .slot-foot { justify-content: space-between; }

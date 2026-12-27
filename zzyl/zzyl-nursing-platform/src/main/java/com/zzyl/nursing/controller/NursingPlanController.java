@@ -1,6 +1,13 @@
 package com.zzyl.nursing.controller;
 
 import java.util.List;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import javax.validation.constraints.Size;
+import lombok.Getter;
+import lombok.Setter;
+import com.zzyl.nursing.care.CareSchedule;
 import org.springframework.validation.annotation.Validated;
 import javax.servlet.http.HttpServletResponse;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -103,7 +110,7 @@ public class NursingPlanController extends BaseController
     @PreAuthorize("@ss.hasPermi('nursing:plan:add')")
     @Log(title = "护理计划", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@ApiParam("护理计划及项目执行明细") @Validated @RequestBody NursingPlanDto dto)
+    public AjaxResult add(@ApiParam("护理计划及项目执行明细") @Validated(NursingPlanDto.Add.class) @RequestBody NursingPlanDto dto)
     {
         NursingPlan nursingPlan = dto.toPlan();
         return toAjax(nursingPlanService.insertNursingPlan(nursingPlan));
@@ -145,6 +152,28 @@ public class NursingPlanController extends BaseController
     public R<List<NursingOption>> projectOptions()
     {
         return R.ok(nursingPlanService.selectProjectOptions());
+    }
+
+    @Getter
+    @Setter
+    public static class PreviewRequest
+    {
+        private LocalDate referenceDay;
+        private Integer executeCycle;
+        private Integer executeFrequency;
+        @Size(max = 50, message = "请将执行时间缩短到 50 个字符以内。")
+        private String executeTime;
+    }
+
+    @ApiOperation("预览护理项目三天排期和下次执行时间")
+    @PreAuthorize("@ss.hasAnyPermi('nursing:plan:add,nursing:plan:edit')")
+    @PostMapping("/preview")
+    public R<CareSchedule.Preview> preview(@Validated @RequestBody PreviewRequest request)
+    {
+        LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Shanghai"));
+        LocalDate anchor = request.getReferenceDay() == null ? now.toLocalDate() : request.getReferenceDay();
+        return R.ok(CareSchedule.preview(anchor, now, request.getExecuteCycle(),
+            request.getExecuteFrequency(), request.getExecuteTime()));
     }
 
     @ApiOperation("查询全部护理计划及关联的等级ID")

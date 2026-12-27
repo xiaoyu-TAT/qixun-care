@@ -1,5 +1,6 @@
 package com.zzyl.nursing.iot;
 
+import com.zzyl.common.utils.JobMetrics;
 import com.zzyl.nursing.iot.mapper.AlertMapper;
 import com.zzyl.nursing.iot.mapper.AlertRuleMapper;
 import java.time.Clock;
@@ -43,6 +44,7 @@ public class AlertEngine
                 }
                 catch (RuntimeException e)
                 {
+                    JobMetrics.itemFailed();
                     log.error("S 报警判断失败，规则={} 异常类型={}", rule.getId(), e.getClass().getSimpleName());
                 }
             }
@@ -61,6 +63,7 @@ public class AlertEngine
             }
             catch (RuntimeException e)
             {
+                JobMetrics.itemFailed();
                 log.error("S 设备上报检查失败，设备={} 异常类型={}", device.getDeviceId(), e.getClass().getSimpleName());
             }
         }

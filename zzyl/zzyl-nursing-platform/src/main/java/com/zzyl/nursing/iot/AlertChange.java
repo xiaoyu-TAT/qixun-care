@@ -12,6 +12,10 @@ public class AlertChange
     public static final int RESOLVED = 2;
     public static final int CLAIMED = 3;
     public static final int ESCALATED = 4;
+    public static final int FOLLOW = 5;
+    public static final int OFFER = 6;
+    public static final int REASSIGN = 7;
+    public static final int DUTY_CHANGED = 8;
 
     private final AlertRecord record;
     private final List<Long> recipients;

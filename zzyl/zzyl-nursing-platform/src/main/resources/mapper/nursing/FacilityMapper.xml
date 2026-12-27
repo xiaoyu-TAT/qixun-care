@@ -132,6 +132,13 @@
         select f.id as floor_id, f.name as floor_name, r.id as room_id, r.code, b.id as bed_id, b.bed_number
         <include refid="roomFrom"/> join bed b on b.room_id = r.id
         where b.bed_status = #{status} and (b.bed_status = 1 or t.status = 1)
+        <if test="status == 1">
+            and exists (select 1 from check_in i
+                join elder e on e.id = i.elder_id and e.bed_id = i.bed_id and e.status = 1
+                join contract k on k.check_in_id = i.id and k.elder_id = e.id and k.status in (0,1)
+                where i.status = 0 and i.bed_id = b.id and i.create_time &lt;= now()
+                  and now() between i.start_date and i.end_date and now() between k.start_date and k.end_date)
+        </if>
         order by f.code, f.id, r.sort, r.id, b.sort, b.id
     </select>
 </mapper>

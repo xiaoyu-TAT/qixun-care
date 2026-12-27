@@ -50,15 +50,25 @@
             <result property="elderId" column="elderId"/>
             <result property="ename" column="ename"/>
             <result property="checkInTime" column="checkInTime"/>
+            <result property="lastMoveTime" column="lastMoveTime"/>
         </collection>
     </resultMap>
     <select id="rooms" resultMap="room" resultOrdered="true">
         select r.id, r.floor_id as floorId, r.code, f.name as floorName, t.name as typeName, t.price,
                b.id as bedId, b.bed_number as bedNumber, b.bed_status as bedStatus,
-               c.elder_id as elderId, c.elder_name as ename, c.start_date as checkInTime
+               c.elder_id as elderId, c.elder_name as ename,
+               case when c.id is not null then greatest(c.start_date, c.create_time,
+                   (select k.start_date from contract k where k.check_in_id = c.id))
+               end as checkInTime,
+               (select max(h.changed_at) from stay_change h
+                where h.check_in_id = c.id and h.action_type = 'MOVE') as lastMoveTime
         from room r join floor f on f.id = r.floor_id join room_type t on t.id = r.room_type_id
         left join bed b on b.room_id = r.id
         left join check_in c on c.bed_id = b.id and c.status = 0 and b.bed_status = 1
+            and c.create_time &lt;= now() and now() between c.start_date and c.end_date
+            and exists (select 1 from elder e join contract k on k.elder_id = e.id and k.check_in_id = c.id
+                        where e.id = c.elder_id and e.bed_id = c.bed_id and e.status = 1
+                          and k.status in (0,1) and now() between k.start_date and k.end_date)
         where r.floor_id = #{floorId}
         order by r.sort, r.id, b.sort, b.id
     </select>

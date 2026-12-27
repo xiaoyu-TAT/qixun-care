@@ -40,6 +40,24 @@ class CareScheduleTest
     }
 
     @Test
+    void previewUsesShanghaiCalendarDaysAndFindsTheNextRealSlot()
+    {
+        var now = LocalDate.of(2026, 2, 27).atTime(9, 0);
+        var byAdmission = CareSchedule.preview(anchor, now, 2, 1, "08:00");
+        assertEquals("2026-01-31", byAdmission.getReferenceDay());
+        assertEquals(3, byAdmission.getDays().size());
+        assertEquals("2026-02-28 08:00", byAdmission.getNext());
+        assertEquals(List.of("08:00"), byAdmission.getDays().get(1).getTimes());
+        var explicit = CareSchedule.preview(anchor, now, 2, 1, "31@08:00");
+        assertEquals("2026-03-31 08:00", explicit.getNext());
+        assertTrue(explicit.getDays().stream().allMatch(day -> day.getTimes().isEmpty()));
+        assertEquals("2026-02-28 08:00", CareSchedule.preview(anchor, now, 1, 1, "08:00").getNext());
+        assertEquals("2026-02-27 18:00", CareSchedule.preview(anchor, now, 0, 2, "18:00、08:00").getNext());
+        assertEquals("2026-02-27 09:00", CareSchedule.preview(anchor, now, 0, 1, "09:00").getNext());
+        assertNotNull(CareSchedule.preview(anchor, now, 2, 2, "31/31@08:00").getError());
+    }
+
+    @Test
     void ambiguousOrInvalidInputNeverCreatesAnInventedTime()
     {
         for (String expression : List.of("下午", "24:00", "12:45:60", "08:00,08:00:00", "12:00,", "1@12:00", "8:00"))

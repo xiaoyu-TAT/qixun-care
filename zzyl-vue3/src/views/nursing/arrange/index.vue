@@ -7,16 +7,24 @@
       </div>
       <div class="buttons">
         <router-link v-if="canSeeAlerts" class="alerts" to="/iot/alertData">报警记录</router-link>
-        <el-button icon="Refresh" :loading="loading" @click="load()">刷新</el-button>
+        <el-button icon="Refresh" :loading="loading" @click="reload()">刷新</el-button>
         <el-button v-if="manager" type="primary" :loading="generating" @click="generate">补排今日任务</el-button>
       </div>
     </header>
-    <el-alert v-if="summary" class="summary" :type="summary.invalid.length || summary.failed ? 'warning' : 'success'"
-      :title="'今日新增 ' + summary.created + ' 项，作废 ' + summary.closed + ' 项，排期失败 ' + summary.failed + ' 人'"
-      @close="summary = null">
-      <p v-if="summary.failed">请稍后重新补排，若仍有失败请联系管理员。</p>
-      <p v-if="summary.invalid.length">请在护理计划中核对以下项目的日期、时间和频次，再补排。{{ summary.invalid.join('、') }}</p>
-    </el-alert>
+    <section v-if="manager" class="summary" aria-label="排期结果">
+      <p v-if="scheduleFailed" class="issue">自动排期结果加载失败，请刷新重试。</p>
+      <template v-else-if="automatic">
+        <ScheduleResult v-if="automatic.result" :label="'自动排期 · ' + automatic.scannedAt" :result="automatic.result" />
+        <p v-else class="issue">{{ automatic.scannedAt }} 自动排期未能读取入住清单，请稍后补排并联系管理员。</p>
+        <p v-if="automatic.lastFailure && automatic.lastFailure.scannedAt !== automatic.scannedAt" class="hint">
+          当日最近一次自动排期失败于 {{ automatic.lastFailure.scannedAt }}，
+          {{ automatic.lastFailure.failedStayIds.length ? '入住编号 ' + automatic.lastFailure.failedStayIds.join('、') : '未能读取入住清单' }}。
+          请核对后续补排结果。
+        </p>
+      </template>
+      <p v-else-if="automatic === null" class="hint">当前服务启动后尚无自动排期结果，请稍后刷新。</p>
+      <ScheduleResult v-if="summary" label="手动补排" :result="summary" closable @close="summary = null" />
+    </section>
 
     <nav aria-label="护理任务范围" class="tabs" :class="{ supervisor: manager }">
       <button v-for="tab in tabs" :key="tab.key" :aria-pressed="view === tab.key" @click="changeTab(tab.key)">
@@ -91,13 +99,14 @@
 
 <script setup name="Arrange">
 import { computed, getCurrentInstance, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from 'vue'
-import { generateToday, listCareTasks } from '@/api/nursing/care'
+import { automaticSchedule, generateToday, listCareTasks } from '@/api/nursing/care'
 import CareDialog from './CareDialog.vue'
+import ScheduleResult from './ScheduleResult.vue'
 import { labels, shifts, statuses, time } from './task'
 import { checkPermi } from '@/utils/permission'
 
 const { proxy } = getCurrentInstance()
-const manager = computed(() => checkPermi(['nursing:care:manage']))
+const manager = computed(() => checkPermi(['nursing:care:list']) && checkPermi(['nursing:care:manage']))
 const canSeeAlerts = computed(() => checkPermi(['nursing:alertData:list']))
 const canExecute = computed(() => checkPermi(['nursing:care:execute']))
 const statusTypes = ['primary', 'success', 'danger', 'info']
@@ -128,6 +137,9 @@ const pageNum = ref(1)
 const loading = ref(false)
 const failed = ref(false)
 const summary = ref(null)
+const automatic = ref()
+const scheduleFailed = ref(false)
+let scheduleRequest = 0
 const generating = ref(false)
 const selected = ref(null)
 let requestId = 0
@@ -227,15 +239,34 @@ async function generate() {
   }
 }
 
+async function loadSchedule() {
+  const current = ++scheduleRequest
+  try {
+    const response = await automaticSchedule()
+    if (current !== scheduleRequest || !manager.value) return
+    automatic.value = response.data ?? null
+    scheduleFailed.value = false
+  } catch {
+    if (current !== scheduleRequest) return
+    automatic.value = null
+    scheduleFailed.value = true
+  }
+}
+
+function reload(quiet = false) {
+  if (manager.value) loadSchedule()
+  return load(pageNum.value, quiet)
+}
+
 function refresh() {
-  if (!document.hidden && !selected.value && !generating.value && !inFlight && !failed.value) load(pageNum.value, true)
+  if (!document.hidden && !selected.value && !generating.value && !inFlight && !failed.value) reload(true)
 }
 
 function start() {
   if (timer != null) return
   window.addEventListener('focus', refresh)
   timer = window.setInterval(refresh, 60000)
-  load()
+  reload()
 }
 
 function stop() {
@@ -243,6 +274,9 @@ function stop() {
   window.clearInterval(timer)
   timer = null
   requestId++
+  scheduleRequest++
+  automatic.value = undefined
+  scheduleFailed.value = false
   session++
   generating.value = false
   summary.value = null
@@ -272,6 +306,7 @@ h1 { margin: 0; font-size: 23px; }
 .buttons :deep(.el-button + .el-button), .actions :deep(.el-button + .el-button) { margin-left: 0; }
 .alerts { color: var(--el-color-primary); line-height: 34px; margin-right: 8px; }
 .summary { margin-top: 16px; overflow-wrap: anywhere; }
+.issue { color: var(--el-color-danger); }
 .tabs { margin-top: 16px; gap: 0 24px; border-bottom: 1px solid var(--el-border-color-light); }
 .tabs button, .toggle { padding: 0; border: 0; background: none; cursor: pointer; line-height: 44px; color: inherit; }
 .tabs button { font-weight: 500; border-bottom: 3px solid transparent; }

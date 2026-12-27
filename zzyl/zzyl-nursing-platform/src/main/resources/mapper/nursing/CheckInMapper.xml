@@ -1,22 +1,58 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.zzyl.nursing.mapper.CheckInMapper">
-    <select id="pageQuery" resultType="com.zzyl.nursing.vo.CheckInListVo">
-        select i.id, i.elder_name as elderName, concat(left(i.id_card_no, 3), '***********', right(i.id_card_no, 4)) as elderIdCardNo,
-               i.bed_number as bedNumber, i.nursing_level_name as nursingLevelName,
-               i.start_date as checkInStartTime, i.end_date as checkInEndTime,
-               i.create_by as applicat, i.create_time as createTime
-               <if test="includeImage">, e.image</if>
+    <!-- 已登记占床和当前有效是两个条件。到点后不必等待定时任务写回状态。 -->
+    <sql id="stayFrom">
         from check_in i
-        <if test="includeImage">join elder e on e.id = i.elder_id</if>
-        where i.status = 0
-        <if test="elderName != null and elderName != ''">
-            and locate(trim(#{elderName}), i.elder_name) > 0
-        </if>
-        <if test="idNumber != null and idNumber != ''">
-            and i.id_card_no = upper(trim(#{idNumber}))
-        </if>
-        order by i.create_time desc, i.id desc
+        join elder e on e.id = i.elder_id
+        join bed b on b.id = i.bed_id
+        left join contract k on k.check_in_id = i.id and k.elder_id = i.elder_id
+    </sql>
+    <sql id="stayState">
+        case when i.status = 1 then 'CLOSED'
+             when k.check_in_id is null or e.status != 1 or e.bed_id is null or e.bed_id != i.bed_id
+               or b.bed_status != 1 then 'REVIEW'
+             when k.status = 3 then 'TERMINATED'
+             when k.status = 2 or now() > least(i.end_date, k.end_date) then 'EXPIRED'
+             when now() &lt; greatest(i.start_date, i.create_time, k.start_date) then 'RESERVED'
+             when k.status in (0,1) then 'ACTIVE' else 'REVIEW' end
+    </sql>
+    <sql id="stayList">
+        select * from (
+            select i.id, i.elder_name as elderName,
+                   concat(left(i.id_card_no, 3), '***********', right(i.id_card_no, 4)) as elderIdCardNo,
+                   i.bed_number as bedNumber, i.nursing_level_name as nursingLevelName,
+                   i.start_date as checkInStartTime, i.end_date as checkInEndTime,
+                   i.create_by as applicat, i.create_time as createTime, <include refid="stayState"/> as stayState,
+                   timestampdiff(day, current_date, cast(least(i.end_date, k.end_date) as date)) as daysLeft
+                   <if test="includeImage">, case when i.status = 0 then e.image end as image</if>
+            <include refid="stayFrom"/>
+            <where>
+                <if test="elderName != null and elderName != ''">
+                    and locate(trim(#{elderName}), i.elder_name) > 0
+                </if>
+                <if test="idNumber != null and idNumber != ''">
+                    and i.id_card_no = upper(trim(#{idNumber}))
+                </if>
+            </where>
+        ) records
+    </sql>
+    <select id="pageQuery" resultType="com.zzyl.nursing.vo.CheckInListVo">
+        <include refid="stayList"/>
+        where stayState = 'ACTIVE' order by createTime desc, id desc
+    </select>
+    <select id="search" resultType="com.zzyl.nursing.vo.CheckInListVo">
+        <include refid="stayList"/>
+        <choose>
+            <when test="scope == 'OPEN'">where stayState != 'CLOSED'</when>
+            <when test="scope == 'DUE30' or scope == 'DUE7'">
+                where stayState in ('ACTIVE','RESERVED') and daysLeft between 0 and
+                <choose><when test="scope == 'DUE7'">7</when><otherwise>30</otherwise></choose>
+                order by daysLeft, id
+            </when>
+            <otherwise>where stayState = #{scope}</otherwise>
+        </choose>
+        <if test="scope != 'DUE30' and scope != 'DUE7'">order by createTime desc, id desc</if>
     </select>
 
     <!-- 只有把空床改成在住的事务才能继续办理，失败时由外层事务释放床位。 -->
@@ -63,10 +99,12 @@
     </insert>
 
     <select id="checkIn" resultType="CheckIn">
-        select id, elder_id as elderId, remark from check_in where id = #{id}
+        select id, elder_id as elderId, elder_name as elderName, id_card_no as idCardNo, status, remark
+        from check_in where id = #{id}
     </select>
     <select id="activeByBed" resultType="long">
-        select id from check_in where bed_id = #{bedId} and status = 0
+        select i.id <include refid="stayFrom"/>
+        where i.bed_id = #{bedId} and i.status = 0 and <include refid="stayState"/> = 'ACTIVE'
     </select>
     <select id="elder" resultType="com.zzyl.nursing.vo.CheckInElderVo">
         select id, name, id_card_no as idCardNo, sex, birthday, phone, address, image,

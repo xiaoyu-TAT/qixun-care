@@ -15,10 +15,10 @@ from migrations import init_files
 
 
 def exercise(sql, env):
-    def invoke(action, *flags, ok=True):
+    def invoke(action, *flags, expected=(0,)):
         result = subprocess.run(["./run.sh", action, *flags], cwd=DEMO, env=env,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=90)
-        if (result.returncode == 0) != ok or (not ok and result.returncode not in (3, 4)):
+        if result.returncode not in expected:
             raise AssertionError(action + " 返回状态不符")
         return result.stdout
 
@@ -31,12 +31,19 @@ def exercise(sql, env):
     report = invoke("verify")
     if "在住 72" not in report or "已完成报警 36" not in report:
         raise AssertionError("缺少业务汇总")
-    invoke("apply", "--admin-history", ok=False)
+    invoke("apply", "--admin-history", expected=(3, 4))
     check("select count(*) from elder", 81)
     check("select count(*) from check_in where status=0", 72)
     check("select count(*) from sys_user where create_by='qx.demo.v1' and status='1' and password=''", 6)
     check("select count(*) from alert_recipient where user_id=1", 0)
     check("select count(*) from alert_delivery", 0)
+    check("select count(*) from alert_data where not (owner_id <=> claimed_by) or duty_version<>0 "
+          "or handover_to is not null or follow_due_at is not null or followed_at is not null", 0)
+    check("select count(*) from care_order where started_by is not null or started_at is not null "
+          "or aborted_by is not null or aborted_at is not null or abort_reason is not null "
+          "or rating is not null or review_note is not null or reviewed_at is not null", 0)
+    check("select count(*) from care_order where status=1 and "
+          "(completed_by is null or completed_at is null or service_note is null)", 0)
     check("select count(*) from reservation_slot s where s.booked <> "
           "(select count(*) from reservation r where r.slot_id=s.id and r.status<>2)", 0)
     check("select count(*) from care_bill b join care_order o on o.id=b.order_id "
@@ -53,37 +60,87 @@ def exercise(sql, env):
     check("select count(*) from device where product_name='模拟智能手表' and managed=0 "
           "and product_key='qx-demo-band' and iot_id like 'qx.demo.v1.band%'", 18)
     marker = sql("select remark from floor limit 1")
+    if not marker.startswith("栖巡合成样例 v2 · "):
+        raise AssertionError("新批次未使用升级后的核验范围")
     invoke("apply")
     check("select remark from floor limit 1", marker)
     check("select count(*) from elder", 81)
     print("空库、关联一致性及重复导入通过", flush=True)
 
+    # 必须由批次保护主动阻止，不能靠执行删除时的外键报错。
+    def protected():
+        invoke("verify", expected=(3,))
+        invoke("cleanup", expected=(3,))
+        check("select remark from floor limit 1", marker)
+        check("select count(*) from elder", 81)
+
+    sql("insert into stay_change(check_in_id,revision,action_type,operator_name,old_bed_number,old_bed_fee) "
+        "select id,1,'MOVE','fixture',bed_number,100 from check_in limit 1")
+    protected()
+    check("select count(*) from stay_change", 1)
+    sql("delete from stay_change where operator_name='fixture'")
+    sql("insert into alert_duty_event(alert_id,action_type) select id,'FOLLOW' from alert_data limit 1")
+    protected()
+    check("select count(*) from alert_duty_event", 1)
+    sql("delete from alert_duty_event where action_type='FOLLOW'")
+
+    # 非演示报警仅通过新负责人或交班事件关联样例员工。
+    sql("insert into alert_data(alert_rule_id,revision,alert_rule_name,period_at,alarm_time,device_id,"
+        "binding_version,iot_id,device_name,product_key,product_name,function_id,function_name,access_location,"
+        "location_type,physical_location_type,device_description,data_value,alert_reason,type,status,owner_id) "
+        "select 0,1,'外部合成报警',now(),now(),0,1,'fixture','模拟设备','fixture','模拟产品','test','指标',"
+        "'演示位置',0,1,'模拟设备','0','合成记录',1,2,user_id from sys_user where create_by='qx.demo.v1' limit 1")
+    protected()
+    sql("update alert_data set owner_id=null where iot_id='fixture'")
+    invoke("verify")
+    sql("insert into alert_duty_event(alert_id,action_type,to_id) "
+        "select a.id,'OFFER',u.user_id from alert_data a cross join sys_user u "
+        "where a.iot_id='fixture' and u.create_by='qx.demo.v1' limit 1")
+    protected()
+    sql("delete from alert_duty_event where action_type='OFFER'")
+
+    # 订单评价和外部家属的新关联都要保留，恢复合成测试现场后才可继续。
+    sql("update care_order set rating=4,reviewed_at=now() where status=1 limit 1")
+    protected()
+    check("select count(*) from care_order where rating=4", 1)
+    sql("update care_order set rating=null,reviewed_at=null where rating=4")
+    sql("insert into family_member(open_id,name) values('fixture-family','外部合成家属');"
+        "insert into family_watch_link(member_id,check_in_id,remark) "
+        "select last_insert_id(),id,'合成关系' from check_in limit 1")
+    protected()
+    check("select count(*) from family_watch_link where remark='合成关系'", 1)
+    sql("delete from family_watch_link where remark='合成关系'")
+    invoke("verify")
+    print("入住变更、值班记录、员工引用、订单评价和家属关联保护通过", flush=True)
+
     # 通过更新非标记字段、增加没有外键约束的引用，验证两种情况都不能自动清理。
     sql("update floor set code=72, update_time=update_time where code=71")
-    invoke("apply", ok=False)
-    invoke("cleanup", ok=False)
+    invoke("apply", expected=(3, 4))
+    invoke("cleanup", expected=(3, 4))
     check("select count(*) from floor where code=72", 2)
     sql("update floor set code=71, update_time=update_time where name='桂园一层（演）'")
     sql("insert into care_task (check_in_id,elder_id,plan_id,plan_name,project_id,project_name,"
         "scheduled_at,due_at,shift_no) select check_in_id,elder_id,plan_id,plan_name,project_id,project_name,"
         "'2100-01-01','2100-01-01',0 from care_task limit 1")
-    invoke("cleanup", ok=False)
+    invoke("cleanup", expected=(3, 4))
     check("select count(*) from care_task where scheduled_at='2100-01-01'", 1)
     sql("delete from care_task where scheduled_at='2100-01-01'")
     sql("insert into care_duty (check_in_id,shift_no,user_id,operator_id) "
         "select id,1,1,1 from check_in limit 1")
-    invoke("cleanup", ok=False)
+    invoke("cleanup", expected=(3, 4))
     check("select count(*) from care_duty", 1)
     sql("delete from care_duty where operator_id=1")
     invoke("cleanup")
     check("select count(*) from elder", 0)
+    check("select count(*) from alert_data where iot_id='fixture'", 1)
+    check("select count(*) from family_member where open_id='fixture-family'", 1)
     print("改动与新引用保护、完整清理通过", flush=True)
 
     # 模拟已有数据和后段唯一键冲突。失败时前段新写入也必须回滚。
     sql("insert into floor(name,code,create_by) values('既有样例',55,'fixture');"
         "insert into reservation_slot(visit_type,visit_time,capacity,update_by) "
         "values(1,timestamp(current_date,'15:30:00'),5,1)")
-    invoke("apply", "--admin-history", ok=False)
+    invoke("apply", "--admin-history", expected=(3, 4))
     check("select count(*) from elder", 0)
     check("select count(*) from sys_user where create_by='qx.demo.v1'", 0)
     check("select count(*) from reservation_slot", 1)

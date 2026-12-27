@@ -3,7 +3,6 @@ package com.zzyl.nursing.assistant;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.Map;
-import java.util.Set;
 import java.util.regex.Pattern;
 import javax.servlet.http.HttpServletResponse;
 import org.springframework.http.MediaType;
@@ -23,13 +22,11 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.zzyl.common.annotation.Log;
-import com.zzyl.common.constant.Constants;
 import com.zzyl.common.core.controller.BaseController;
 import com.zzyl.common.core.domain.R;
 import com.zzyl.common.core.domain.model.LoginUser;
 import com.zzyl.common.enums.BusinessType;
 import com.zzyl.common.exception.ServiceException;
-import com.zzyl.common.utils.SecurityUtils;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 
@@ -107,20 +104,7 @@ public class AssistantController extends BaseController
     // 权限变化时切换会话身份，避免从旧消息读取已无权查看的数据。
     static String employee(LoginUser login)
     {
-        Long userId = login.getUserId();
-        Set<String> permissions = login.getPermissions();
-        int mask = 0;
-        if (SecurityUtils.isAdmin(userId) || permissions.contains(Constants.ALL_PERMISSION))
-        {
-            mask = 7;
-        }
-        else
-        {
-            if (permissions.contains("nursing:assistant:reservation")) mask |= 1;
-            if (permissions.contains("nursing:assistant:basic")) mask |= 2;
-            if (permissions.contains("nursing:assistant:health")) mask |= 4;
-        }
-        return "qx-" + userId + "-" + mask;
+        return "qx-" + login.getUserId() + "-" + AssistantToolGuard.mask(login);
     }
 
     private static int pageSize(int limit)

@@ -11,7 +11,7 @@
         </el-select>
       </el-form-item>
       <el-form-item label="处理状态">
-        <el-select v-model="query.status" clearable placeholder="全部状态" style="width: 130px">
+        <el-select v-model="query.status" :disabled="!!dutyFilter" clearable placeholder="全部状态" style="width: 130px">
           <el-option label="未处理" :value="0" />
           <el-option label="处理中" :value="2" />
           <el-option label="已完成" :value="1" />
@@ -28,8 +28,16 @@
       </el-form-item>
     </el-form>
     <div class="actions mb8">
+      <el-radio-group :model-value="dutyFilter" @change="filterDuty">
+        <el-radio-button label="">全部报警</el-radio-button>
+        <el-radio-button label="mine">我的处理中</el-radio-button>
+        <el-radio-button label="awaitingMe">待我接班</el-radio-button>
+        <el-radio-button label="overdue">处理超时</el-radio-button>
+      </el-radio-group>
+      <el-tag v-if="query.seriesOf" closable @close="clear">同设备连续异常 · 相邻上报间隔不超过 30 分钟</el-tag>
       <el-tag v-if="query.id" type="warning" closable @close="clear">仅查看报警 #{{ query.id }}</el-tag>
       <span class="live" :class="{ connected: alertsConnected }">{{ alertsConnected ? '实时通知已连接' : '实时通知连接中，可手动刷新' }}</span>
+      <span v-if="lastSuccess">上次查询成功 {{ parseTime(lastSuccess) }}</span>
       <el-switch v-if="voiceSupported" v-model="voiceEnabled" active-text="语音提醒" @change="saveVoice" />
       <el-button link type="primary" icon="DataAnalysis" @click="stats = true">响应统计</el-button>
       <el-button v-hasPermi="['nursing:alertData:retry']" link type="primary" icon="Message"
@@ -38,7 +46,12 @@
     </div>
     <ResponseStats v-if="stats" @closed="stats = false" />
     <DeliveryFailures v-if="failures" @closed="failures = false" />
-    <el-table v-loading="loading" :data="rows" row-key="id" empty-text="没有符合条件的报警记录">
+    <el-alert v-if="loadFailed" class="mb8" type="error" show-icon :closable="false"
+      :title="lastSuccess ? '报警刷新失败，当前显示上次查询结果。' : '报警查询失败，暂时无法确认是否有报警。'">
+      <el-button type="primary" link :loading="loading" @click="refresh">重新查询</el-button>
+    </el-alert>
+    <el-table v-loading="loading" :data="rows" row-key="id"
+      :empty-text="loadFailed ? '查询失败，请重试' : loading ? '正在查询' : lastSuccess ? '没有符合条件的报警记录' : '请点击搜索查询报警'">
       <el-table-column label="报警时间" width="170">
         <template #default="{ row }">{{ parseTime(row.createTime) }}</template>
       </el-table-column>
@@ -67,16 +80,28 @@
           <el-tag :type="states[row.status].type">{{ states[row.status].label }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="135" fixed="right">
+      <el-table-column label="负责人 / 处理时长" min-width="150">
         <template #default="{ row }">
-          <el-button link type="primary" @click="show(row, false)">查看</el-button>
+          <div v-if="row.status === 2">
+            {{ row.ownedByMe ? '本人' : '其他员工' }}
+            <el-tag v-if="row.handoverPending" size="small" type="warning">{{ row.awaitingMe ? '待我接班' : '交班中' }}</el-tag>
+          </div>
+          <div v-if="row.status === 1">{{ row.processorName }}</div>
+          <small>{{ elapsed(row) }}</small>
+          <el-tag v-if="row.overdue" size="small" type="danger">处理超时</el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="操作" align="center" width="205" fixed="right">
+        <template #default="{ row }">
+          <el-button link type="primary" @click="show(row, false)">{{ row.status === 2 ? '值班详情' : '查看' }}</el-button>
+          <el-button v-if="!query.seriesOf" link type="primary" @click="series(row.id)">同组</el-button>
           <el-button v-if="canAct(row)" v-hasPermi="['nursing:alertData:handle']" link type="primary" @click="show(row, true)">
             {{ row.status === 0 ? '接单' : '处理' }}
           </el-button>
         </template>
       </el-table-column>
     </el-table>
-    <pagination v-show="total > 0" v-model:page="query.pageNum" v-model:limit="query.pageSize" :total="total" @pagination="refresh" />
+    <pagination v-if="total > 0" v-model:page="query.pageNum" v-model:limit="query.pageSize" :total="total" @pagination="refresh" />
     <el-dialog v-if="selected" :model-value="true" :title="claiming ? '确认接单' : handling ? '处理报警' : '报警详情'" append-to-body
       width="min(620px, 94vw)" :close-on-click-modal="false" @close="closeDialog">
       <el-descriptions :column="2" border>
@@ -87,10 +112,14 @@
         <el-descriptions-item :label="selected.alertRuleId === 0 ? '上报状态' : '上报值'">{{ valueOf(selected) }}</el-descriptions-item>
         <el-descriptions-item label="报警原因" :span="2">{{ selected.alertReason }}</el-descriptions-item>
         <el-descriptions-item label="处理状态">{{ states[selected.status].label }}</el-descriptions-item>
-        <el-descriptions-item v-if="selected.status === 2" label="接单人">
+        <el-descriptions-item v-if="selected.claimedAt" label="首次接单人">
           {{ selected.claimedByMe ? '本人' : '其他员工' }}
         </el-descriptions-item>
         <el-descriptions-item v-if="selected.claimedAt" label="接单时间" :span="2">{{ parseTime(selected.claimedAt) }}</el-descriptions-item>
+        <el-descriptions-item v-if="selected.claimedAt" label="处理时长">{{ elapsed(selected) }}</el-descriptions-item>
+        <el-descriptions-item v-if="selected.status === 2 && selected.followDueAt" label="跟进时限">
+          {{ parseTime(selected.followDueAt) }}
+        </el-descriptions-item>
         <template v-if="selected.status === 1">
           <el-descriptions-item label="处理人">{{ selected.processorName }}</el-descriptions-item>
           <el-descriptions-item label="处理时间">{{ parseTime(selected.processingTime) }}</el-descriptions-item>
@@ -104,6 +133,7 @@
             placeholder="请记录核实情况和已采取的措施" />
         </el-form-item>
       </el-form>
+      <DutyPanel v-else :key="dialogSerial" :record="selected" @changed="dutyChanged" />
       <template #footer>
         <el-button v-if="handling" type="primary" :loading="saving" @click="submit">{{ claiming ? '确认接单' : '确认处理' }}</el-button>
         <el-button :disabled="saving" @click="closeDialog">{{ handling ? '取消' : '关闭' }}</el-button>
@@ -115,10 +145,12 @@
 <script setup name="AlertData">
 import { computed, getCurrentInstance, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { claimAlert, listAlerts, resolveAlert } from '@/api/nursing/alert'
+import { claimAlert, resolveAlert } from '@/api/nursing/alert'
 import { alertsConnected, voiceEnabled } from '@/composables/useAlertSocket'
-import { useMonitorList } from '../iot/useMonitorList'
+import { useAlertList } from './useAlertList'
 import { displayValue } from '../iot/readings'
+import { duration } from './response'
+import DutyPanel from './DutyPanel.vue'
 import ResponseStats from './ResponseStats.vue'
 import DeliveryFailures from './DeliveryFailures.vue'
 
@@ -130,6 +162,7 @@ const stats = ref(false)
 const failures = ref(false)
 const selected = ref(null)
 const range = ref([])
+const dialogSerial = ref(0)
 const handling = ref(false)
 const claiming = computed(() => handling.value && selected.value?.status === 0)
 const states = {
@@ -141,9 +174,13 @@ const saving = ref(false)
 const editor = ref()
 const form = reactive({ processingResult: '' })
 const voiceSupported = 'speechSynthesis' in window
-const { query, loading, rows, total, refresh, search, reset } = useMonitorList(params => listAlerts({
-  ...params, startTime: range.value?.[0], endTime: range.value?.[1]
-}), { id: undefined, deviceName: '', status: undefined, type: undefined })
+const { query, loading, rows, total, loadFailed, lastSuccess, refresh, search, reset, pushed, invalidate } = useAlertList(range)
+
+const dutyFilter = computed(() => ['mine', 'awaitingMe', 'overdue'].find(key => query[key]) || '')
+
+function elapsed(record) {
+  return duration(record.handlingSeconds, record.handlingSeconds == null ? 0 : 1)
+}
 
 function valueOf(item) {
   return displayValue({ functionId: item.functionId, value: item.dataValue })
@@ -154,13 +191,14 @@ function saveVoice(enabled) {
 }
 
 function canAct(record) {
-  return record.status === 0 || (record.status === 2 && record.claimedByMe === true)
+  return record.status === 0 || (record.status === 2 && (record.ownedByMe ?? record.claimedByMe) === true)
 }
 
 function show(record, edit) {
   if (query.id && String(record.id) !== String(query.id)) return
   if (edit && !canAct(record)) return
   // 同一条报警重新打开也属于新弹窗，旧校验和回包不能沿用。
+  dialogSerial.value++
   selected.value = { ...record }
   handling.value = edit
   form.processingResult = ''
@@ -174,9 +212,28 @@ function closeDialog() {
 }
 
 function clear() {
-  range.value = []
+  filterDuty('')
+}
+
+function filterDuty(key) {
+  changeView(key ? { [key]: true, status: 2 } : {})
+}
+
+function series(id) {
+  changeView({ seriesOf: id })
+}
+
+function changeView(filters) {
+  closeDialog()
   if (route.query.id || route.query.pending) router.replace({ path: route.path })
-  reset()
+  reset(filters)
+}
+
+function dutyChanged(record, message) {
+  if (selected.value !== record) return
+  proxy.$modal.msgSuccess(message)
+  closeDialog()
+  refresh()
 }
 
 async function submit() {
@@ -209,15 +266,9 @@ function focusAlert() {
   if (route.path !== '/iot/alertData') return
   const id = route.query.id
   if (selected.value && String(selected.value.id) !== String(id)) closeDialog()
-  if (query.id !== id) {
-    rows.value = []
-    total.value = 0
-  }
-  if (id || route.query.pending === '1') {
-    range.value = []
-    Object.assign(query, { deviceName: '', status: id ? undefined : 0, type: undefined })
-  }
-  query.id = id
+  if (id) return reset({ id })
+  if (route.query.pending) return reset({ status: route.query.pending === '1' ? 0 : undefined })
+  if (query.id) return reset()
   search()
 }
 
@@ -225,15 +276,17 @@ let active = false
 function start() {
   if (active) return
   active = true
-  window.addEventListener('zzyl:alert-change', refresh)
+  window.addEventListener('zzyl:alert-change', pushed)
   focusAlert()
 }
 
 function stop() {
   active = false
+  invalidate()
   stats.value = false
+  failures.value = false
   closeDialog()
-  window.removeEventListener('zzyl:alert-change', refresh)
+  window.removeEventListener('zzyl:alert-change', pushed)
 }
 
 watch([() => route.query.id, () => route.query.pending], () => { if (active) focusAlert() }, { flush: 'sync' })

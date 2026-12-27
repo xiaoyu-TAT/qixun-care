@@ -36,6 +36,7 @@ public class NursingLookupCache
     }
 
     private static final Logger log = LoggerFactory.getLogger(NursingLookupCache.class);
+    private static final Logger METRICS = LoggerFactory.getLogger("qixun.metrics");
     private static final String TTL_SECONDS = "300";
 
     // 一个哈希保存一组同时失效的数据。仅首次创建时设置期限，避免热点数据永不过期。
@@ -75,10 +76,12 @@ public class NursingLookupCache
     {
         if (TransactionSynchronizationManager.isActualTransactionActive())
         {
+            METRICS.info("QX_METRIC CACHE {} BYPASS", region.name());
             return query.get();
         }
         List<String> keys = List.of(region.key);
         String version;
+        String outcome = "MISS";
         try
         {
             String value = redis.<String, String>opsForHash().get(region.key, field);
@@ -87,21 +90,29 @@ public class NursingLookupCache
                 try
                 {
                     T hit = json.readValue(value, type);
-                    if (hit != null) return hit;
+                    if (hit != null)
+                    {
+                        METRICS.info("QX_METRIC CACHE {} HIT", region.name());
+                        return hit;
+                    }
                 }
                 catch (JsonProcessingException e)
                 {
                     log.warn("缓存内容无法读取，将从数据库重新加载 {}", region);
                 }
+                outcome = "INVALID";
             }
             version = redis.execute(VERSION, keys, UUID.randomUUID().toString(), TTL_SECONDS);
         }
         catch (DataAccessException e)
         {
+            METRICS.info("QX_METRIC CACHE {} READ_ERROR", region.name());
             log.warn("缓存读取失败，改为查库 {}", region);
             return query.get();
         }
 
+        // 每次读取只计一次，回填失败作为独立事件，不重复计入命中率分母。
+        METRICS.info("QX_METRIC CACHE {} {}", region.name(), outcome);
         T result = query.get();
         if (result != null && version != null)
         {
@@ -111,6 +122,7 @@ public class NursingLookupCache
             }
             catch (DataAccessException | JsonProcessingException e)
             {
+                METRICS.info("QX_METRIC CACHE {} WRITE_ERROR", region.name());
                 log.warn("缓存写入失败，保留查询结果 {}", region);
             }
         }
@@ -142,9 +154,11 @@ public class NursingLookupCache
         try
         {
             redis.delete(keys);
+            METRICS.info("QX_METRIC CACHE {} CLEAR", changed.name());
         }
         catch (DataAccessException e)
         {
+            METRICS.info("QX_METRIC CACHE {} CLEAR_ERROR", changed.name());
             log.warn("缓存清理失败，等待自动过期 {}", changed);
         }
     }

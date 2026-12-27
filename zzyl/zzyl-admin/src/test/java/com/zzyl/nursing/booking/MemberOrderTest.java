@@ -26,7 +26,7 @@ class MemberOrderTest extends OrderTestBase
             .andExpect(jsonPath("$.data.rows[0].linkId").doesNotExist())
             .andExpect(jsonPath("$.data.rows[0].requestId").doesNotExist())
             .andExpect(jsonPath("$.data.rows[0].bedNumber").doesNotExist());
-        mvc.perform(get(page).param("status", "3")).andExpect(jsonPath("$.code").value(400));
+        mvc.perform(get(page).param("status", "5")).andExpect(jsonPath("$.code").value(400));
         mvc.perform(get(detail)).andExpect(jsonPath("$.data.amount").value(12.50));
         mvc.perform(post(detail + "/cancel")).andExpect(jsonPath("$.code").value(200));
         mvc.perform(post(detail + "/cancel")).andExpect(jsonPath("$.code").value(409));

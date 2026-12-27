@@ -19,6 +19,6 @@ public class ContractTask
     public void updateContractStatusTask()
     {
         int count = service.updateContractStatus();
-        log.info("合同状态更新完成，本次生效 {} 份", count);
+        if (count > 0) log.info("合同状态更新完成，本次生效 {} 份", count);
     }
 }

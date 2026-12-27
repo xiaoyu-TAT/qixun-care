@@ -1,64 +1,56 @@
 "use strict";
-const common_vendor = require("../common/vendor.js");
-const utils_env = require("./env.js");
-function request({
-  url = "",
-  params = {},
-  method = "GET"
-}) {
-  const token = common_vendor.index.getStorageSync("token");
-  let header = {
-    // 'Accept': 'application/json',
-    "Access-Control-Allow-Origin": "*",
-    "Content-Type": "application/json;charset=UTF-8",
-    "authorization": token
-  };
-  const requestRes = new Promise((resolve, reject) => {
-    common_vendor.index.request({
-      url: utils_env.baseUrl + url,
+const { index } = require("../common/vendor.js");
+const { baseUrl, notToLoginApiUrl = [] } = require("./env.js");
+const session = () => index.getStorageSync("token") || "";
+let redirecting = false;
+
+function loginOnce(url) {
+  if (redirecting || url === "/user/login" || notToLoginApiUrl.includes(url)) return;
+  redirecting = true;
+  setTimeout(() => {
+    const pages = getCurrentPages();
+    const page = pages[pages.length - 1];
+    // 等待期间可能已手动登录，或已经打开了登录页。
+    if (session() || (page && page.route === "pages/login/index")) {
+      redirecting = false;
+      return;
+    }
+    index.navigateTo({
+      url: "/pages/login/index",
+      complete() { redirecting = false; }
+    });
+  }, 1000);
+}
+
+function request({ url = "", params = {}, method = "GET" }) {
+  const token = session();
+  return new Promise((resolve, reject) => {
+    index.request({
+      url: baseUrl + url,
       data: params,
-      header,
+      header: { "Content-Type": "application/json;charset=UTF-8", authorization: token },
       method,
-      success: (res) => {
-        const {
-          data
-        } = res;
-        if (data.code == 0 || data.code == 200) {
-          resolve(res.data);
-        } else {
-          resolve(res.data);
-          handleError(res, resolve, url);
+      success({ data, statusCode }) {
+        // 迟到的响应不能清除新登录，也不能把前一位会员的数据交给当前页面。
+        if (session() !== token) return resolve({ code: 401, msg: "登录状态已变化，请刷新页面。" });
+        if (statusCode === 401 || (data && Number(data.code) === 401)) {
+          index.removeStorageSync("token");
+          index.removeStorageSync("nickName");
+          loginOnce(url);
+          return resolve({ code: 401, msg: "请重新登录。" });
         }
+        if (statusCode === 403 && (!data || data.code !== 403)) {
+          return resolve({ code: 403, msg: "权限不足，请核对家属关联或联系管理员。" });
+        }
+        if (!data || typeof data.code !== "number") {
+          return resolve({ code: 500, msg: "服务暂时不可用，请稍后重试。" });
+        }
+        resolve(data);
       },
-      fail: (err) => {
-        const error = {
-          data: {
-            msg: err.data
-          }
-        };
-        reject(error);
+      fail() {
+        reject({ data: { msg: "请求失败，请检查网络后重试。" } });
       }
     });
   });
-  const handleError = (error, resolve, url2) => {
-    var errorCode = error.data.code;
-    if (errorCode == 401) {
-      common_vendor.index.removeStorageSync("token");
-      common_vendor.index.removeStorageSync("nickName");
-      if (!utils_env.notToLoginApiUrl.includes(url2)) {
-        setTimeout(() => {
-          common_vendor.index.navigateTo({
-            url: "/pages/login/index"
-          });
-        }, 1e3);
-      }
-    } else if (errorCode == 500) {
-      if (common_vendor.index.getStorageSync("token") == "")
-        ;
-    } else {
-      resolve(error);
-    }
-  };
-  return requestRes;
 }
 exports.request = request;

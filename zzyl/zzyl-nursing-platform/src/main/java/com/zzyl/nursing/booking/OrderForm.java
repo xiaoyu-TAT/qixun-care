@@ -21,6 +21,19 @@ public class OrderForm
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime serviceTime;
 
+    @Getter
+    @Setter
+    public static class Review
+    {
+        @NotNull(message = "请为本次服务评分。")
+        @Digits(integer = 1, fraction = 0, message = "请选择 1 至 5 分的整数评分。")
+        @Min(value = 1, message = "请选择 1 至 5 分的整数评分。")
+        @Max(value = 5, message = "请选择 1 至 5 分的整数评分。")
+        private BigDecimal rating;
+        @Size(max = 200, message = "评价不能超过 200 个字符。")
+        private String reviewNote;
+    }
+
     /** 以服务端复查结果计价，客户确认值只用于发现变价。 */
     @Getter
     @Setter

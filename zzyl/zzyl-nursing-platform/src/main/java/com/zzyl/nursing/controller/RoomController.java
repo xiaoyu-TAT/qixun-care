@@ -51,7 +51,7 @@ public class RoomController extends BaseController
     }
 
     @ApiOperation("查询入住计费用的房间信息和床位费")
-    @PreAuthorize("@ss.hasAnyPermi('nursing:checkIn:add,elder:floor:list')")
+    @PreAuthorize("@ss.hasAnyPermi('nursing:checkIn:add,nursing:checkIn:move,elder:floor:list')")
     @GetMapping("/one/{id}")
     public R<Room> getRoomById(@ApiParam("房间ID") @PathVariable("id") Long id)
     {

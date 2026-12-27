@@ -35,6 +35,7 @@ class ReportTimeoutPersistenceTest
             + "bound_bed bigint, bound_elder bigint, binding_time timestamp, product_key varchar, iot_id varchar, managed int)");
         db.execute("create table elder(id bigint, bed_id bigint, status int)");
         db.execute("create table bed(id bigint, bed_status int)");
+        db.execute("create table stay_change(check_in_id bigint, action_type varchar, changed_at timestamp)");
         db.execute("create table check_in(bed_id bigint, elder_id bigint, status int, start_date timestamp, "
             + "create_time timestamp, end_date timestamp, id bigint)");
         db.execute("create table device_data(device_id bigint, binding_version int, service_id varchar, "
@@ -171,6 +172,36 @@ class ReportTimeoutPersistenceTest
         assertTrue(due(midnight.plusMinutes(17)).isEmpty());
         db.update("update check_in set status=1");
         assertTrue(due(midnight.plusHours(1)).isEmpty());
+    }
+
+    @Test
+    void bedBoundMeasurementsAndTimeoutsStartAtTheLatestMove()
+    {
+        LocalDateTime moved = midnight.plusMinutes(1);
+        db.update("insert into stay_change values(11,'MOVE',?),(11,'MOVE',?),(11,'RENEW',?),(12,'MOVE',?)",
+            midnight.minusHours(1), moved, moved.plusSeconds(5), moved.plusMinutes(2));
+        // 上一位长者的读数晚到，依旧能进入五分钟补判的候选列表。
+        report("HeartRate", "120", midnight.plusSeconds(40), moved.plusSeconds(10));
+        AlertRecord candidate = alerts.sources(midnight, moved.plusMinutes(1)).get(0);
+        assertEquals(moved, alerts.lockSource(candidate, 0).getSince());
+        assertTrue(due(moved.plusMinutes(15).minusSeconds(1)).isEmpty());
+        assertEquals(1, due(moved.plusMinutes(15)).size());
+    }
+
+    @Test
+    void movingBedsDoesNotRestartTheWearableOrInheritAnOldBedTimeout()
+    {
+        notified();
+        db.update("insert into stay_change values(11,'MOVE',?)", midnight.plusMinutes(1));
+        assertEquals(1, due(midnight.plusMinutes(16)).size());
+        db.update("update device set product_name='智能手表', physical_location_type=-1, bound_bed=null, bound_elder=7");
+        db.update("delete from alert_data");
+        assertEquals(1, due(midnight.plusMinutes(1)).size());
+        AlertRecord watch = new AlertRecord();
+        watch.setDeviceId(1L);
+        watch.setBindingVersion(2);
+        watch.setPhysicalLocationType(-1);
+        assertEquals(midnight.minusMinutes(15), alerts.lockSource(watch, 0).getSince());
     }
 
     @Test

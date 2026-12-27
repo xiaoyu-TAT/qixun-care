@@ -44,7 +44,7 @@ public class FloorController extends BaseController
     }
 
     @ApiOperation("按床位状态查询楼层、房间和床位树")
-    @PreAuthorize("@ss.hasAnyPermi('nursing:checkIn:add,elder:floor:list')")
+    @PreAuthorize("@ss.hasAnyPermi('nursing:checkIn:add,nursing:checkIn:move,elder:floor:list')")
     @GetMapping("/getRoomAndBedByBedStatus/{status}")
     public R<List<TreeVo>> getRoomAndBedByBedStatus(@ApiParam("床位状态（0空闲，1已入住）") @PathVariable("status") int status)
     {

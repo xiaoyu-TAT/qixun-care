@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import com.zzyl.common.constant.Constants;
 import com.zzyl.common.constant.ScheduleConstants;
 import com.zzyl.common.utils.ExceptionUtil;
+import com.zzyl.common.utils.JobMetrics;
 import com.zzyl.common.utils.StringUtils;
 import com.zzyl.common.utils.bean.BeanUtils;
 import com.zzyl.common.utils.spring.SpringUtils;
@@ -40,7 +41,7 @@ public abstract class AbstractQuartzJob implements Job
             before(context, sysJob);
             if (sysJob != null)
             {
-                doExecute(context, sysJob);
+                JobMetrics.measure(sysJob.getInvokeTarget(), () -> doExecute(context, sysJob));
             }
             after(context, sysJob, null);
         }

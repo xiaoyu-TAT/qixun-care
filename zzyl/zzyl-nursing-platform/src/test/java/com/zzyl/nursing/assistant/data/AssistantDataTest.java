@@ -41,7 +41,7 @@ class AssistantDataTest
     private final AssistantToolGuard guard = mock(AssistantToolGuard.class);
     private final AssistantDataMapper mapper = mock(AssistantDataMapper.class);
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(
-        new AssistantDataController(guard, new AssistantDataService(mapper))).build();
+        new AssistantDataController(guard, new AssistantDataService(mapper), mock(AssistantWorkService.class))).build();
 
     private ResultActions query(String path, String payload) throws Exception
     {

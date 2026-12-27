@@ -29,3 +29,5 @@
 .appoBox.itemListBox.data-v-e98dc5bd .timeList .item {
   padding: 40rpx;
 }
+
+.check-booking { padding: 24rpx; font-size: 28rpx; text-align: center; color: #b4401e; font-weight: 600; }

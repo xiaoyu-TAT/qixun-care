@@ -24,6 +24,8 @@ abstract class OrderTestBase extends FamilyBookingTestBase
             + "elder_id bigint, check_in_id bigint, link_id bigint, project_id bigint, project_name varchar, "
             + "unit varchar, amount decimal(10,2), service_time timestamp, status int default 0, request_id varchar, "
             + "create_time timestamp default current_timestamp, completed_at timestamp, completed_by bigint, "
+            + "started_at timestamp, started_by bigint, aborted_at timestamp, aborted_by bigint, abort_reason varchar, "
+            + "rating int, review_note varchar, reviewed_at timestamp, "
             + "service_note varchar, cancel_time timestamp, cancelled_by bigint, unique(member_id,request_id))");
         db.execute("create table if not exists care_bill(id bigint auto_increment primary key, order_id bigint unique, "
             + "amount decimal(10,2), create_time timestamp default current_timestamp, confirmed_at timestamp)");

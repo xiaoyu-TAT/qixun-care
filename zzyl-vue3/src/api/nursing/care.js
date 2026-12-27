@@ -10,6 +10,10 @@ export function generateToday() {
   return request({ url: path + '/generate', method: 'post' })
 }
 
+export function automaticSchedule() {
+  return request({ url: path + '/schedule', method: 'get' })
+}
+
 export function careNurses(id) {
   return request({ url: path + '/' + id + '/nurses', method: 'get' })
 }

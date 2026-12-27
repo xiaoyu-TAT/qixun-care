@@ -115,7 +115,8 @@ public class AlertSocket extends TextWebSocketHandler implements HandshakeInterc
     @TransactionalEventListener
     public void notifyUsers(AlertChange change)
     {
-        sendChange(change, true);
+        // 值班变化只通知原收件人，床位看板无须重复刷新。
+        sendChange(change, change.getNotifyType() <= AlertChange.CLAIMED);
     }
 
     public void retry(AlertNotice notice)

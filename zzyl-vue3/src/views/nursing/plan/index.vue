@@ -43,6 +43,9 @@
     </el-row>
 
     <el-table v-loading="loading" :data="rows">
+      <template #empty>
+        <ListEmpty :loading="loading" :failed="failed" description="暂无符合条件的护理计划" @retry="getList" />
+      </template>
       <el-table-column label="序号" align="center" type="index" :index="rowNumber" width="68" />
       <el-table-column label="排序号" align="center" prop="sortNo" />
       <el-table-column label="名称" align="center" prop="planName" min-width="160" show-overflow-tooltip />
@@ -124,8 +127,15 @@
         <p class="schedule-empty" v-if="!form.projectPlans.length">
           {{ projects.length ? '可添加护理项目，并设置执行时间、周期和频次。' : '暂无可选项目，请先在护理项目中新增服务。' }}
         </p>
+        <template v-else>
+          <p class="schedule-help">预览按上海时间展示今天起三天的完整时点。实际排期还受入住、合同和项目生效时间限制。</p>
+          <el-form-item v-if="form.projectPlans.some(item => item.executeCycle !== 0)" label="参考日">
+            <el-date-picker v-model="referenceDay" type="date" value-format="YYYY-MM-DD" placeholder="默认今天" />
+            <span class="reference-hint">模拟入住开始日，仅用于周、月单次未指定日期的预览。</span>
+          </el-form-item>
+        </template>
         <div v-for="(item, i) in form.projectPlans" :key="item.id ?? item.rowKey" class="schedule-item">
-          <el-form-item label="护理项目" :prop="'projectPlans.' + i + '.projectId'"
+          <el-form-item :label="'第' + (i + 1) + '项 · 护理项目'" :prop="'projectPlans.' + i + '.projectId'"
             :rules="{ required: true, message: '请选择护理项目', trigger: 'change' }">
             <el-select v-model="item.projectId" filterable placeholder="请选择项目">
               <el-option v-for="project in projects" :key="project.value" :value="project.value"
@@ -137,7 +147,7 @@
             :rules="{ required: true, whitespace: true, message: '请填写执行时间', trigger: 'blur' }">
             <el-time-picker v-if="useTimePicker(item)" v-model="item.executeTime" format="HH:mm:ss"
               value-format="HH:mm:ss" placeholder="请选择时间" style="width: 100%" />
-            <el-input v-else v-model.trim="item.executeTime" maxlength="50" placeholder="按下方示例填写" />
+            <el-input v-else v-model="item.executeTime" maxlength="50" placeholder="按下方示例填写" />
           </el-form-item>
           <el-form-item label="执行周期">
             <el-select v-model="item.executeCycle">
@@ -149,8 +159,9 @@
             <el-input-number v-model="item.executeFrequency" :min="1" :max="Math.max(7, item.originalFrequency || 0)" :precision="0" controls-position="right" />
           </el-form-item>
           <p v-if="!useTimePicker(item)" class="schedule-help">
-            {{ timeHint(item) }} 时点总数需与频次一致，否则不会自动排期。
+            {{ timeHint(item) }} 启用前请确保时点总数与频次一致。
           </p>
+          <SchedulePreview v-if="open" class="schedule-preview" :item="item" :reference-day="referenceDay" />
           <el-form-item label="项目备注" class="schedule-note">
             <el-input v-model.trim="item.remark" maxlength="255" placeholder="补充执行要求（选填）" />
           </el-form-item>
@@ -169,15 +180,19 @@
 </template>
 
 <script setup name="Plan">
+import ListEmpty from '../ListEmpty.vue'
+import { ref } from 'vue'
 import { listPlan, getPlan, delPlan, addPlan, updatePlan } from '@/api/nursing/plan'
 import { listAllProjects } from '@/api/nursing/project'
 import { useTimePicker, timeHint } from './careSchedule'
+import SchedulePreview from './SchedulePreview.vue'
 import { useNursingCrud } from '../useNursingCrud'
 
 const cycles = ['每天', '每周', '每月']
 const detail = ref()
 const detailOpen = ref(false)
 const projects = ref([])
+const referenceDay = ref()
 
 async function showDetail(id) {
   const response = await getPlan(id)
@@ -191,7 +206,7 @@ const rules = {
 }
 
 const {
-  statusOptions, queryRef, editRef, queryParams, showSearch, rows, total, changing, loading, saving, form, open, title,
+  statusOptions, queryRef, editRef, queryParams, showSearch, rows, total, changing, loading, failed, saving, form, open, title,
   getList, handleQuery, resetQuery, rowNumber, toggleStatus, showEditor, submitForm, handleDelete
 } = useNursingCrud({
   name: '护理计划',
@@ -199,6 +214,7 @@ const {
   empty: () => ({ sortNo: 0, status: 0, projectPlans: [] }),
   prepare: async item => {
     projects.value = (await listAllProjects()).data
+    referenceDay.value = undefined
     delete item.nursingProjectPlanList
     item.projectPlans = (item.projectPlans || []).map(row => ({
       ...row,
@@ -210,7 +226,8 @@ const {
   list: listPlan,
   detail: getPlan,
   add: addPlan,
-  update: updatePlan,
+  // 列表切换状态时不回写可能已经过期的名称、排序和备注。
+  update: data => updatePlan(data.projectPlans ? data : { id: data.id, status: data.status }),
   remove: delPlan
 })
 
@@ -254,6 +271,15 @@ function addProjectRow() {
 .schedule-item .schedule-note {
   grid-column: 1 / -1;
   display: flex;
+}
+.schedule-preview {
+  grid-column: 1 / -1;
+  margin-bottom: 14px;
+}
+.reference-hint {
+  color: var(--el-text-color-regular);
+  margin-inline-start: 8px;
+  font-size: 13px;
 }
 .schedule-item .remove-item {
   grid-column: 5;

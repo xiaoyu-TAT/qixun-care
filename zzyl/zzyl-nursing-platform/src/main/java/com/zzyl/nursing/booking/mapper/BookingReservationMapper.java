@@ -3,13 +3,14 @@ package com.zzyl.nursing.booking.mapper;
 import com.zzyl.nursing.booking.ReservationForm;
 import com.zzyl.nursing.booking.ReservationQuery;
 import com.zzyl.nursing.booking.ReservationView;
+import com.zzyl.nursing.booking.VisitSlot;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.apache.ibatis.annotations.Param;
 
 public interface BookingReservationMapper
 {
-    Long lockSlot(@Param("type") Integer type, @Param("time") LocalDateTime time);
+    VisitSlot lockSlot(@Param("type") Integer type, @Param("time") LocalDateTime time);
     int cancellations(@Param("member") Long member, @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
     boolean occupied(@Param("member") Long member, @Param("slot") Long slot);
     int take(@Param("slot") Long slot, @Param("now") LocalDateTime now);

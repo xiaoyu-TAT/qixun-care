@@ -23,6 +23,8 @@ public interface NursingPlanMapper extends BaseMapper<NursingPlan>
      */
     public NursingPlan selectNursingPlanById(Long id);
 
+    NursingPlan lockPlanDetail(Long id);
+
     /**
      * 查询护理计划列表
      *

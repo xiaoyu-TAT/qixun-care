@@ -21,6 +21,23 @@ const serviceStart = text => {
   return dayStart(match[1]) + (Number(match[2]) * 60 + Number(match[3])) * 60000;
 };
 
+// 同一时刻统一转换成接口要求的北京时间，避免手机时区影响提交日期。
+const requestTime = ms => localTime(ms).slice(0, 16).replace("T", " ") + ":00";
+
+function reservationFailure({ code, reason }) {
+  if (code === 403) return { tip: "请核对家人绑定和入住有效期。" };
+  if (code === 400) return { tip: "请核对预约人、家人和预约时间后重试。" };
+  switch (reason) {
+    case "FULL": return { tip: "该时段已约满，请选择其他时段。", refresh: true };
+    case "UNAVAILABLE": return { tip: "该时段已不可用，请选择其他时段。", refresh: true };
+    case "DUPLICATE": return { tip: "已预约该时段，请到我的预约查看。", viewList: true };
+    case "CANCEL_LIMIT": return { tip: "今天已取消 3 次，请明天再约。", viewList: true };
+    default: return { tip: "未能预约，请核对我的预约与时段余量。", refresh: true, viewList: true };
+  }
+}
+
+exports.requestTime = requestTime;
+exports.reservationFailure = reservationFailure;
 exports.serviceStart = serviceStart;
 exports.day = day;
 exports.dayStart = dayStart;

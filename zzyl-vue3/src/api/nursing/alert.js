@@ -28,3 +28,8 @@ export const resolveAlert = (id, processingResult) => request({
   url: alerts + '/handleAlertData/' + id, method: 'put', data: { processingResult }, headers: { repeatSubmit: false }
 })
 export const alertTicket = () => request({ url: alerts + '/ticket', method: 'post', headers: { repeatSubmit: false } })
+
+export const alertDuty = id => request({ url: alerts + '/duty/' + id })
+export const updateDuty = (id, action, data) => request({
+  url: alerts + '/duty/' + id + '/' + action, method: 'put', data, headers: { repeatSubmit: false }
+})

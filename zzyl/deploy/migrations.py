@@ -44,6 +44,8 @@ values(1,1,'模拟已完成报警',now(),now(),1,1,'ci-device','模拟设备','c
 
 def exercise_migrations(run):
     """仅对 CI 当次创建的两个空库执行，旧库阶段只重放 26 起的增量。"""
+    from test_order_upgrade import seed_legacy, verify_upgrade
+
     fresh, legacy = "zzyl", "zzyl_upgrade"
     for database in (fresh, legacy):
         if run(database, "select count(*) from information_schema.tables where table_schema=database()") != "0":
@@ -57,10 +59,13 @@ def exercise_migrations(run):
     run(legacy, HISTORY)
     verify_schema(run(fresh, SCHEMA_QUERY))
     expected = run(fresh, STRUCTURE)
-    for _ in range(2):
+    for attempt in range(2):
         for path in files[boundary:]:
+            if attempt == 0 and path.name.startswith("39-"):
+                seed_legacy(run)
             run(legacy, path.read_text())
         verify_schema(run(legacy, SCHEMA_QUERY))
+        verify_upgrade(run)
         if not expected or run(legacy, STRUCTURE) != expected:
             raise ValueError("旧库升级后的列或索引与新库不一致。")
         if run(legacy, """
@@ -99,8 +104,14 @@ from information_schema.columns where table_schema=database() and table_name='de
 select 'phone:optional' from information_schema.columns where table_schema=database() and
     table_name='family_member' and column_name='phone' and is_nullable='YES';
 select concat('permission:',perms) from sys_menu where perms like 'nursing:%';
+select concat('check:', lower(table_name), '.', lower(constraint_name))
+from information_schema.table_constraints
+where table_schema=database() and constraint_type='CHECK' and enforced='YES';
 select concat('job:',replace(trim(invoke_target),'()','')) from sys_job;
 """
+
+
+OLD_DELIVERY_KEY = "unique:alert_delivery.uk_delivery_notice(alert_id,user_id,notify_type)"
 
 
 def required_objects(files):
@@ -143,11 +154,35 @@ def required_objects(files):
         "34": {"permission:nursing:insights:list", "permission:nursing:insights:summarize",
                "permission:nursing:insights:operations"},
         "36": {"permission:nursing:checkIn:sensitive"},
-        "35": {"unique:alert_delivery.uk_delivery_notice(alert_id,user_id,notify_type)",
+        "35": {OLD_DELIVERY_KEY,
                "index:alert_delivery.ix_delivery_due(status,next_retry_at,id)",
                "column:alert_delivery.attempts", "column:alert_delivery.acknowledged_at",
                "job:alertDeliveryTask.dispatch", "permission:nursing:alertData:retry"},
+        "37": {"unique:stay_change.primary(check_in_id,revision)", "job:contractTask.updateContractStatusTask",
+               "index:contract.ix_contract_activation(status,start_date,end_date)",
+               "index:contract.ix_contract_expiry(status,end_date)",
+               "index:alert_data.ix_stay_elder_pending(elder_id,status,alarm_time)",
+               "index:alert_data.ix_stay_report_pending(report_check_in_id,status)",
+               "permission:nursing:checkIn:renew", "permission:nursing:checkIn:move",
+               "permission:nursing:checkIn:checkout"},
+        "39": {"column:alert_data.owner_id", "column:alert_data.handover_to", "column:alert_data.duty_version",
+               "column:alert_data.follow_due_at", "column:alert_data.followed_at", "column:alert_delivery.duty_version",
+               "index:alert_data.ix_alert_duty_due(status,followed_at,follow_due_at,id)",
+               "index:alert_duty_event.ix_duty_timeline(alert_id,event_time,id)",
+               "unique:alert_delivery.uk_delivery_version(alert_id,user_id,notify_type,duty_version)",
+               "permission:nursing:alertData:reassign"},
+        "40": {"column:care_order." + name for name in ("started_by", "started_at", "aborted_by", "aborted_at",
+               "abort_reason", "rating", "review_note", "reviewed_at")} | {"check:care_order.ck_care_order_service",
+               "index:care_order.idx_care_order_status_time(status,service_time,id)",
+               "permission:nursing:order:start", "permission:nursing:order:abort"},
+        "41": {"permission:nursing:archive:list", "index:check_in.ix_archive_stays(elder_id,create_time,id)",
+               "index:health_assessment.ix_archive_assessments(id_card,assessment_time,id)",
+               "index:alert_data.ix_archive_alerts(report_check_in_id,elder_id,id)"},
+        "42": {"permission:nursing:assistant:tasks", "permission:nursing:assistant:alerts",
+               "permission:nursing:assistant:contracts"},
     }
+    if any(path.name.startswith("39-") for path in files):
+        upgrades["35"].remove(OLD_DELIVERY_KEY)
     table = re.compile(r"^\s*create\s+table\s+(?:if not exists )?[`]?([\w]+)", re.I | re.M)
     return {path.name: {"table:" + name.lower() for name in table.findall(path.read_text())}
             | upgrades.get(path.name[:2], set()) for path in files}
@@ -155,7 +190,9 @@ def required_objects(files):
 
 def verify_schema(output):
     present = set(output.splitlines())
-    missing = [name for name, required in required_objects(init_files()).items() if required - present]
+    # 只新增四列唯一键而未移除旧键时，撤回后再次向同一人交班仍会被旧键拦住。
+    missing = [name for name, required in required_objects(init_files()).items()
+               if required - present or (name.startswith("39-") and OLD_DELIVERY_KEY in present)]
     if missing:
         raise ValueError("部署库与候选版本不兼容，请核对迁移和恢复预案：" + "、".join(missing))
 

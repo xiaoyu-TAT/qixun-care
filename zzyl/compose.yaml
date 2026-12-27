@@ -46,6 +46,11 @@ services:
       - ./sql/34-assistant-insights.sql:/docker-entrypoint-initdb.d/34-assistant-insights.sql:ro
       - ./sql/35-alert-delivery.sql:/docker-entrypoint-initdb.d/35-alert-delivery.sql:ro
       - ./sql/36-check-in-privacy.sql:/docker-entrypoint-initdb.d/36-check-in-privacy.sql:ro
+      - ./sql/37-stay-lifecycle.sql:/docker-entrypoint-initdb.d/37-stay-lifecycle.sql:ro
+      - ./sql/39-alert-duty.sql:/docker-entrypoint-initdb.d/39-alert-duty.sql:ro
+      - ./sql/40-order-service.sql:/docker-entrypoint-initdb.d/40-order-service.sql:ro
+      - ./sql/41-resident-archive.sql:/docker-entrypoint-initdb.d/41-resident-archive.sql:ro
+      - ./sql/42-assistant-tools.sql:/docker-entrypoint-initdb.d/42-assistant-tools.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql --protocol=tcp -h127.0.0.1 -u$$MYSQL_USER zzyl -e 'SELECT 1 FROM sys_config, QRTZ_LOCKS LIMIT 1'"]
       interval: 5s

@@ -64,6 +64,20 @@ class CareGenerationTest
     }
 
     @Test
+    void warmScanDoesNotReadDutiesButStillFindsNewProjectsAndYesterdayOverdue() throws Exception
+    {
+        fixture.db.execute("set query_statistics true");
+        assertEquals(2, generate(NOW).getCreated());
+        assertEquals(0, generate(NOW.plusMinutes(1)).getCreated());
+        assertEquals(1, fixture.db.queryForObject("select sum(execution_count) from information_schema.query_statistics "
+            + "where sql_statement like '%from care_duty d%'", Integer.class));
+        fixture.db.update("update nursing_project_plan set execute_frequency=1 where project_id=23");
+        assertEquals(1, generate(NOW.plusHours(1)).getCreated());
+        assertEquals(3, generate(NOW.plusDays(1).withHour(0)).getCreated());
+        assertEquals(3, fixture.db.queryForObject("select count(*) from care_reminder", Integer.class));
+    }
+
+    @Test
     void concurrentScansProduceExactlyOneSet() throws Exception
     {
         int total = CareFixture.concurrent(8, () -> generate(NOW).getCreated()).stream().mapToInt(i -> i).sum();

@@ -14,7 +14,7 @@ public final class AssistantPrivacy
 
     private AssistantPrivacy() {}
 
-    static boolean hasContact(String question)
+    public static boolean hasContact(String question)
     {
         return CONTACT.matcher(question).find();
     }

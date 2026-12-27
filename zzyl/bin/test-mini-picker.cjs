@@ -212,3 +212,26 @@ test("护理时间打开后已过期时不提交，详情拒绝无效日期和�
     assert.equal(page.render().k, null);
   }
 });
+
+test("不同手机时区的跨年、闰日与夏令时日期均按北京时段构造请求", () => {
+  const booking = require("../../zzyl-mp-weixin/utils/booking.js");
+  const original = process.env.TZ;
+  try {
+    for (const zone of ["Asia/Shanghai", "America/Los_Angeles", "Pacific/Kiritimati", "UTC"]) {
+      process.env.TZ = zone;
+      for (const [instant, expected] of [
+        ["2027-12-31T16:00:00Z", "2028-01-01 00:00:00"],
+        ["2028-02-28T16:03:00Z", "2028-02-29 00:03:00"],
+        ["2028-03-12T10:30:00Z", "2028-03-12 18:30:00"]
+      ]) {
+        const ms = Date.parse(instant);
+        assert.equal(booking.requestTime(ms), expected, zone);
+        assert.equal(booking.serviceStart(booking.day(ms) + " " + booking.clock(ms)), ms, zone);
+        assert.equal(booking.dayStart(booking.day(ms)), Date.parse(expected.slice(0, 10) + "T00:00:00+08:00"), zone);
+      }
+    }
+  } finally {
+    if (original === undefined) delete process.env.TZ;
+    else process.env.TZ = original;
+  }
+});

@@ -25,7 +25,11 @@ class AlertDeliveryTaskTest
         when(response.due(any())).thenReturn(List.of(8L, 9L));
         when(response.escalate(eq(8L), any())).thenThrow(new IllegalStateException());
         when(response.escalate(eq(9L), any())).thenReturn(escalated);
-        new AlertDeliveryTask(mapper, service, socket, response).dispatch();
+        var duty = mock(AlertDutyService.class);
+        when(duty.due(any())).thenReturn(List.of(10L, 11L));
+        doThrow(new IllegalStateException()).when(duty).follow(eq(10L), any());
+        new AlertDeliveryTask(mapper, service, socket, response, duty).dispatch();
+        verify(duty).follow(eq(11L), any());
         verify(socket).retry(escalated);
         verify(socket).retry(due);
         verifyNoMoreInteractions(socket);

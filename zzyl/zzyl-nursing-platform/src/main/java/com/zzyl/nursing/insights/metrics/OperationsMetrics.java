@@ -55,6 +55,8 @@ public class OperationsMetrics
         private long orders;
         private long completedOrders;
         private long cancelledOrders;
+        private long inServiceOrders;
+        private long stoppedOrders;
         private long bills;
         private long confirmedBills;
         @JsonFormat(shape = JsonFormat.Shape.STRING)
@@ -90,6 +92,8 @@ public class OperationsMetrics
             orders += row.orders;
             completedOrders += row.completedOrders;
             cancelledOrders += row.cancelledOrders;
+            inServiceOrders += row.inServiceOrders;
+            stoppedOrders += row.stoppedOrders;
             bills += row.bills;
             confirmedBills += row.confirmedBills;
             orderAmount = orderAmount.add(row.orderAmount);

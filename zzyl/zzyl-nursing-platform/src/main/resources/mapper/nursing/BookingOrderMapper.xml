@@ -15,7 +15,7 @@
     </select>
     <select id="pending" resultType="long">
         select id from care_order
-        where check_in_id = #{stay} and project_id = #{project} and service_time = #{time} and status = 0
+        where check_in_id = #{stay} and project_id = #{project} and service_time = #{time} and status in (0, 3)
         limit 1 for update
     </select>
     <insert id="insert" useGeneratedKeys="true" keyProperty="record.id">
@@ -31,7 +31,12 @@
         o.service_time as serviceTime, o.create_time as createTime, o.completed_at as completedAt,
         o.cancel_time as cancelTime, b.id as billId, b.confirmed_at as confirmedAt,
         coalesce(e.name, '关联已失效') as elderName,
-        case when e.id is not null then o.service_note end as serviceNote
+        o.started_at as startedAt, o.aborted_at as abortedAt,
+        case when e.id is not null then o.service_note end as serviceNote,
+        case when e.id is not null then o.abort_reason end as abortReason,
+        case when e.id is not null then o.rating end as rating,
+        case when e.id is not null then o.review_note end as reviewNote,
+        case when e.id is not null then o.reviewed_at end as reviewedAt
     </sql>
     <!-- 订单归本人保留，重新绑定或变更入住后不恢复历史服务记录和长者姓名。 -->
     <sql id="authorized">
@@ -60,7 +65,8 @@
         order by o.id desc
     </select>
     <select id="memberOrder" resultType="com.zzyl.nursing.booking.OrderView">
-        select <include refid="summary"/>
+        select <include refid="summary"/>,
+               (o.status = 1 and o.rating is null and e.id is not null) as canReview
         <include refid="currentFamily"/>
         where o.member_id = #{member} and o.id = #{id}
     </select>
@@ -69,9 +75,17 @@
         where member_id = #{member} and id = #{id} and status = 0
     </update>
 
+    <update id="review">
+        update care_order o set rating = #{rating}, review_note = #{note}, reviewed_at = #{now}
+        where o.id = #{id} and o.member_id = #{member} and o.status = 1
+          and o.rating is null and <include refid="authorized"/>
+    </update>
+
     <select id="staffList" resultType="com.zzyl.nursing.booking.OrderView">
         select <include refid="summary"/>, c.bed_number as bedNumber, o.completed_by as completedBy,
-               (o.status = 0 and o.service_time &lt;= #{now} and e.id is not null) as canComplete
+               o.started_by as startedBy, o.aborted_by as abortedBy,
+               (o.status = 0 and o.service_time &lt;= #{now} and e.id is not null) as canStart,
+               (o.status = 3 and o.started_by = #{user} and e.id is not null) as canComplete
         <include refid="currentFamily"/>
         <where>
             <if test="query.status != null">and o.status = #{query.status}</if>
@@ -79,9 +93,18 @@
         </where>
         order by o.service_time, o.id
     </select>
+    <!-- 开始和取消都只更新待服务行。中止和完成都只更新服务中行。 -->
+    <update id="start">
+        update care_order o set status = 3, started_by = #{user}, started_at = #{now}
+        where o.id = #{id} and o.status = 0 and o.service_time &lt;= #{now} and <include refid="authorized"/>
+    </update>
+    <update id="abort">
+        update care_order set status = 4, aborted_by = #{user}, aborted_at = #{now}, abort_reason = #{reason}
+        where id = #{id} and status = 3
+    </update>
     <update id="complete">
         update care_order o set status = 1, completed_by = #{user}, completed_at = #{now}, service_note = #{note}
-        where o.id = #{id} and o.status = 0 and o.service_time &lt;= #{now} and <include refid="authorized"/>
+        where o.id = #{id} and o.status = 3 and o.started_by = #{user} and <include refid="authorized"/>
     </update>
     <insert id="createBill">
         insert into care_bill(order_id, amount, create_time)

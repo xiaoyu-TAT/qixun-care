@@ -20,6 +20,16 @@ public class OrderView
     private String elderName;
     private String serviceNote;
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime startedAt;
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime abortedAt;
+    private String abortReason;
+    private Integer rating;
+    private String reviewNote;
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime reviewedAt;
+    private Boolean canReview;
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createTime;
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime serviceTime;
@@ -28,7 +38,10 @@ public class OrderView
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime cancelTime;
     private String bedNumber;
+    private Boolean canStart;
     private Boolean canComplete;
+    private Long startedBy;
+    private Long abortedBy;
     private Long completedBy;
     private Long billId;
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")

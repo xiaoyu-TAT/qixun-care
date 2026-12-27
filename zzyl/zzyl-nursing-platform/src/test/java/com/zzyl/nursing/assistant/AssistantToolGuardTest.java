@@ -6,7 +6,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.zzyl.common.core.domain.model.LoginUser;
 import com.zzyl.common.exception.ServiceException;
+import java.util.Set;
 import com.zzyl.nursing.assistant.mapper.AssistantAccessMapper;
 import org.junit.jupiter.api.Test;
 
@@ -40,6 +42,35 @@ class AssistantToolGuardTest
         denied("unit-test", "qx-27-4", 4);
         denied("unit-test", "qx-27-7", 2);
         denied("unit-test", "qx-1-7", 4);
+    }
+
+    @Test
+    void newToolsRequireTheirOwnScopeAndLiveBusinessPermission()
+    {
+        properties.setWorkflowToken("unit-test");
+        denied("unit-test", "qx-27-7", 8);
+        denied("unit-test", "qx-27-128", 16);
+        denied("unit-test", "qx-27-032", 32);
+        verifyNoInteractions(access);
+        when(access.allowed(27L, "nursing:assistant:alerts")).thenReturn(true);
+        when(access.allowed(27L, "nursing:alertData:list")).thenReturn(true, false);
+        guard.check("unit-test", "qx-27-16", 16);
+        denied("unit-test", "qx-27-16", 16);
+        denied("unit-test", "qx-27-16", 32);
+        denied("unit-test", "qx-27-24", 8);
+    }
+
+    @Test
+    void directLookupCannotSkipChatPermissionOrUseAnUnknownAction()
+    {
+        var staff = new LoginUser();
+        staff.setUserId(27L);
+        staff.setPermissions(Set.of("nursing:assistant:basic"));
+        when(access.allowed(27L, "nursing:assistant:basic")).thenReturn(true);
+        assertThrows(ServiceException.class, () -> guard.signedIn(staff, "basic"));
+        staff.setPermissions(Set.of("nursing:assistant:chat", "nursing:assistant:basic"));
+        assertThrows(ServiceException.class, () -> guard.signedIn(staff, "remove"));
+        verifyNoInteractions(access);
     }
 
     private void denied(String token, String subject, int permission)

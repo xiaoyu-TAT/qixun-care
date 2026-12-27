@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Period;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.beans.BeanUtils;
@@ -60,6 +61,12 @@ public class CheckInServiceImpl implements ICheckInService
     {
         // 头像和入住详情使用同一项查看权限，列表权限只允许查看脱敏信息。
         return mapper.pageQuery(elderName, idNumber, SecurityUtils.hasPermi("nursing:checkIn:query"));
+    }
+
+    @Override
+    public List<CheckInListVo> search(String elderName, String idNumber, String scope)
+    {
+        return mapper.search(elderName, idNumber, SecurityUtils.hasPermi("nursing:checkIn:query"), scope);
     }
 
     @Override
@@ -187,7 +194,7 @@ public class CheckInServiceImpl implements ICheckInService
 
     private void saveContract(CheckInContractDto input, CheckIn stay, String operator)
     {
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Shanghai")).withNano(0);
         Contract contract = new Contract();
         BeanUtils.copyProperties(input, contract);
         contract.setCheckInId(stay.getId());
@@ -221,7 +228,7 @@ public class CheckInServiceImpl implements ICheckInService
         Long id = mapper.activeByBed(bedId);
         if (id == null)
         {
-            throw new ServiceException("该床位当前没有入住记录");
+            throw new ServiceException("该床位当前没有有效入住，请到入住办理核对预留或到期记录。");
         }
         return detail(id);
     }
@@ -235,8 +242,20 @@ public class CheckInServiceImpl implements ICheckInService
         {
             throw new ServiceException("入住记录不存在");
         }
-        CheckInElderVo elder = mapper.elder(stay.getElderId());
-        elder.setAge(Period.between(elder.getBirthday(), LocalDate.now()).getYears());
+        CheckInElderVo elder;
+        if (Integer.valueOf(1).equals(stay.getStatus()))
+        {
+            // 再次入住会更新老人主档。历史详情只呈现该次留存的基本信息。
+            elder = new CheckInElderVo();
+            elder.setId(stay.getElderId());
+            elder.setName(stay.getElderName());
+            elder.setIdCardNo(stay.getIdCardNo());
+        }
+        else
+        {
+            elder = mapper.elder(stay.getElderId());
+            elder.setAge(Period.between(elder.getBirthday(), LocalDate.now()).getYears());
+        }
         CheckInDetailVo detail = new CheckInDetailVo();
         detail.setCheckInElderVo(elder);
         detail.setElderFamilyVoList(readFamily(stay.getRemark()));

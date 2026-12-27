@@ -37,8 +37,7 @@ public interface CareTaskMapper
     List<Long> stays(@Param("now") LocalDateTime now);
     Long lockStay(@Param("id") Long id);
     Stay activeStay(@Param("id") Long id, @Param("now") LocalDateTime now);
-    List<Item> plans(@Param("id") Long id);
-    List<Long> scheduled(@Param("id") Long id, @Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+    List<Item> unscheduled(@Param("id") Long id, @Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
     int insert(CareTask task);
     int stopTransfers(@Param("id") Long id, @Param("now") LocalDateTime now);
     int voidOpen(@Param("id") Long id);

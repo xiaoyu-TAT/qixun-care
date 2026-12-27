@@ -1,8 +1,8 @@
 import test, { after } from 'node:test'
 import assert from 'node:assert/strict'
-import { setImmediate } from 'node:timers/promises'
+import { setImmediate, setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
-import { createRenderer, ssrContextKey } from 'vue'
+import { createRenderer, reactive, ssrContextKey } from 'vue'
 import { createServer } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
@@ -39,6 +39,7 @@ function mount(t, component, role, request, props) {
   globalThis.document = { hidden: false }
   const app = createApp({ ...component, render: () => null }, props)
   app.provide(ssrContextKey, {})
+  app.config.globalProperties.useDict = () => ({ nursing_plan_status: [] })
   app.config.globalProperties.$modal = { confirm: async () => true, msgSuccess: text => messages.push(text) }
   const page = app.mount({}).$.setupState
   t.after(() => {
@@ -48,6 +49,39 @@ function mount(t, component, role, request, props) {
   })
   return { page, calls, messages }
 }
+
+test('列表启用仅提交编号和状态，禁用草稿编辑保留原自由文本', async t => {
+  const Plan = (await vite.ssrLoadModule('/src/views/nursing/plan/index.vue')).default
+  const row = { id: 12, planName: '合成计划', status: 0, remark: '列表旧备注' }
+  const detail = { ...row, projectPlans: [{ executeCycle: '0', executeFrequency: 2, executeTime: '  餐后  ' }] }
+  const { page, calls } = mount(t, Plan, 'manage', async ({ url }) => {
+    if (url.endsWith('/12')) return { data: detail }
+    if (url.endsWith('/all')) return { data: [] }
+    return { rows: [row], total: 1 }
+  })
+  await page.toggleStatus(row)
+  assert.deepEqual(calls.find(call => call.method === 'put').data, { id: 12, status: 1 })
+  await page.showEditor(12)
+  assert.equal(page.form.projectPlans[0].executeTime, '  餐后  ')
+  assert.equal(page.form.projectPlans[0].legacyTime, true)
+})
+
+test('预览合并连续输入，只发排期字段，清空时间后撤下旧结果', async t => {
+  const Preview = (await vite.ssrLoadModule('/src/views/nursing/plan/SchedulePreview.vue')).default
+  const item = reactive({ projectId: 12, remark: '不参与预览', executeCycle: 2, executeFrequency: 1, executeTime: '08:00' })
+  const { page, calls } = mount(t, Preview, 'manage', async () => ({ data: { next: '2027-02-28 10:00' } }),
+    { item, referenceDay: '2027-01-31' })
+  item.executeTime = '09:00'
+  item.executeTime = '10:00'
+  await wait(350)
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].url, '/nursing/plan/preview')
+  assert.equal(calls[0].headers.repeatSubmit, false)
+  assert.deepEqual(calls[0].data, { referenceDay: '2027-01-31', executeCycle: 2, executeFrequency: 1, executeTime: '10:00' })
+  assert.equal(page.state.data.next, '2027-02-28 10:00')
+  item.executeTime = ''
+  assert.deepEqual(page.state, {})
+})
 
 test('跨班待办清除日期，筛选回第一页，护理员不能补排或查看未分配入口', async t => {
   const { page, calls } = mount(t, Board, 'execute', async () => ({ rows: [{ id: 42 }], total: 11 }))
@@ -72,18 +106,42 @@ test('跨班待办清除日期，筛选回第一页，护理员不能补排或�
   assert.ok(!calls[4].params.elderName)
 })
 
+test('自动排期只供主管查看，失败清空旧结果，再次刷新可恢复', async t => {
+  const result = { scannedAt: '2027-01-12 10:00:00', result: { failedStayIds: [45], skipped: [{ projectId: 17 }] } }
+  let fail = false
+  const { page, calls } = mount(t, Board, 'manage', async ({ url }) => {
+    if (url !== '/nursing/care/schedule') return { rows: [], total: 0 }
+    if (fail) throw Error('合成错误')
+    return { data: result }
+  })
+  await setImmediate()
+  assert.deepEqual(page.automatic, result)
+  assert.equal(calls.filter(call => call.method === 'post').length, 0)
+  fail = true
+  window.tick()
+  await setImmediate()
+  assert.equal(page.automatic, null)
+  assert.equal(page.scheduleFailed, true)
+  fail = false
+  window.tick()
+  await setImmediate()
+  assert.deepEqual(page.automatic, result)
+  assert.equal(page.scheduleFailed, false)
+})
+
 test('当天没有排期时能查看全部日期并保留其他筛选', async t => {
   const { page, calls } = mount(t, Board, 'manage', async () => ({ rows: [], total: 0 }))
   await setImmediate()
   Object.assign(page.filters, { shift: 1, elderName: '甲' })
   await page.search()
   await page.allDays()
-  assert.ok(!calls[2].params.day)
-  assert.equal(calls[2].params.shift, 1)
-  assert.equal(calls[2].params.elderName, '甲')
-  assert.equal(calls[2].params.pageNum, 1)
+  const lists = calls.filter(call => call.url === '/nursing/care/list')
+  assert.ok(!lists[2].params.day)
+  assert.equal(lists[2].params.shift, 1)
+  assert.equal(lists[2].params.elderName, '甲')
+  assert.equal(lists[2].params.pageNum, 1)
   await page.changeTab('all')
-  assert.match(calls[3].params.day, /^\d{4}-\d{2}-\d{2}$/)
+  assert.match(calls.filter(call => call.url === '/nursing/care/list')[3].params.day, /^\d{4}-\d{2}-\d{2}$/)
 })
 
 test('主管补排防连点并展示未排期项目，刷新保留筛选', async t => {

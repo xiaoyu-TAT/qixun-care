@@ -86,8 +86,15 @@ class AssistantControllerTest
         assertEquals("qx-27-5", AssistantController.employee(staff));
         staff.setPermissions(Set.of("nursing:assistant:basic"));
         assertEquals("qx-27-2", AssistantController.employee(staff));
+        staff.setPermissions(Set.of("nursing:assistant:tasks", "nursing:care:list", "nursing:care:execute",
+            "nursing:assistant:alerts", "nursing:alertData:list", "nursing:assistant:contracts", "nursing:checkIn:query"));
+        assertEquals("qx-27-56", AssistantController.employee(staff));
+        staff.setPermissions(Set.of("nursing:assistant:tasks", "nursing:care:list", "nursing:care:manage"));
+        assertEquals("qx-27-72", AssistantController.employee(staff));
+        staff.setPermissions(Set.of("nursing:assistant:alerts"));
+        assertEquals("qx-27-0", AssistantController.employee(staff));
         staff.setUserId(1L);
-        assertEquals("qx-1-7", AssistantController.employee(staff));
+        assertEquals("qx-1-127", AssistantController.employee(staff));
     }
 
     @Test

@@ -7,6 +7,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 class CareOrderTest extends OrderTestBase
@@ -88,6 +89,19 @@ class CareOrderTest extends OrderTestBase
         mismatch.put("serviceTime", day + " 11:00:00");
         send(ORDERS, mismatch).andExpect(jsonPath("$.code").value(409));
         assertEquals(1, db.queryForObject("select count(*) from care_order", Integer.class));
+    }
+
+    @Test
+    void retryAfterUnbindingAndCancellationReturnsOriginalIdWithoutReopeningOrRebilling() throws Exception
+    {
+        long id = create();
+        db.update("delete from family_watch_link");
+        assertEquals(id, create());
+        mvc.perform(post(ORDERS + "/" + id + "/cancel"))
+            .andExpect(jsonPath("$.code").value(200));
+        assertEquals(id, create());
+        assertEquals(2, db.queryForObject("select status from care_order", Integer.class));
+        assertEquals(0, db.queryForObject("select count(*) from care_bill", Integer.class));
     }
 
     @Test

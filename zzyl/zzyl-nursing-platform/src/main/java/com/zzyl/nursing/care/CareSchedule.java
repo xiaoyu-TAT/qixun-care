@@ -1,66 +1,137 @@
 package com.zzyl.nursing.care;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 
-/** 仅展开可确定的时点，不按频次推测间隔。 */
-final class CareSchedule
+/** 保存、预览和调度共用同一组规则。只展开确定的时点，不按频次推测间隔。 */
+public final class CareSchedule
 {
-    private CareSchedule() {}
+    private static final Pattern TIME = Pattern.compile("(?:[01]?[0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9])?");
+    private final int cycle;
+    private final Map<Integer, TreeSet<LocalTime>> slots = new HashMap<>();
 
-    static List<LocalTime> times(LocalDate anchor, LocalDate day, int cycle, int frequency, String expression)
+    private CareSchedule(int cycle)
     {
-        if (cycle < 0 || cycle > 2 || frequency < 1 || expression == null) throw invalid();
-        Map<Integer, TreeSet<LocalTime>> schedule = new HashMap<>();
+        this.cycle = cycle;
+    }
+
+    public static CareSchedule parse(Integer cycle, Integer frequency, String expression)
+    {
+        if (cycle == null || cycle < 0 || cycle > 2 || frequency == null || frequency < 1)
+            throw new IllegalArgumentException("请核对执行周期并填写正整数频次。");
+        if (expression == null || expression.isBlank()) throw new IllegalArgumentException("请填写执行时间。");
+        CareSchedule schedule = new CareSchedule(cycle);
         int count = 0;
         for (String part : expression.split("[,，、;；]", -1))
         {
             String[] fields = part.strip().split("@", -1);
-            if (fields.length > 2 || (cycle == 0 && fields.length == 2)) throw invalid();
+            if (fields.length > 2 || (cycle == 0 && fields.length == 2))
+                throw new IllegalArgumentException("请核对周期和日期格式，每日计划只需填写时点。");
             String time = fields[fields.length - 1].strip();
-            if (!time.matches("(?:[01]?[0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9])?")) throw invalid();
+            if (!TIME.matcher(time).matches())
+                throw new IllegalArgumentException("请用 08:00 或 08:00:00 格式填写时点，多次用顿号分隔。");
             LocalTime value = LocalTime.parse(time.indexOf(':') == 1 ? "0" + time : time);
             if (fields.length == 1)
             {
-                // 原有单时点周/月计划以入住日为基准。月末入住时，短月取当月最后一天。
-                if (cycle != 0 && frequency != 1) throw invalid();
-                int date = cycle == 2 ? Math.min(anchor.getDayOfMonth(), day.lengthOfMonth()) : index(cycle, anchor);
-                add(schedule, date, value);
+                if (cycle != 0 && frequency != 1)
+                    throw new IllegalArgumentException("每周或每月多次时，请为每个时点指定日期，例如 1/3@08:30。");
+                // 0 代表不指定日号，周/月单次在展开时再按原入住日计算。
+                schedule.add(0, value);
                 count++;
                 continue;
             }
             for (String token : fields[0].split("/", -1))
             {
-                if (!token.matches("[0-9]{1,2}")) throw invalid();
-                int date = Integer.parseInt(token);
-                if (date < 1 || date > (cycle == 1 ? 7 : 31)) throw invalid();
-                add(schedule, date, value);
+                int date = token.matches("[0-9]{1,2}") ? Integer.parseInt(token) : 0;
+                if (date < 1 || date > (cycle == 1 ? 7 : 31))
+                    throw new IllegalArgumentException(cycle == 1 ? "请用 1 至 7 指定星期。" : "请用 1 至 31 指定日号。");
+                schedule.add(date, value);
                 count++;
             }
         }
-        if (count != frequency) throw invalid();
-        TreeSet<LocalTime> result = schedule.get(index(cycle, day));
+        if (count != frequency)
+            throw new IllegalArgumentException("已填 " + count + " 个时点，频次为 " + frequency + " 次，请补齐时点或调整频次。");
+        return schedule;
+    }
+
+    private void add(int date, LocalTime time)
+    {
+        if (!slots.computeIfAbsent(date, unused -> new TreeSet<>()).add(time))
+            throw new IllegalArgumentException("同一天的时点重复，请删除重复项并核对频次。");
+    }
+
+    static List<LocalTime> times(LocalDate anchor, LocalDate day, int cycle, int frequency, String expression)
+    {
+        return parse(cycle, frequency, expression).on(anchor, day);
+    }
+
+    private List<LocalTime> on(LocalDate anchor, LocalDate day)
+    {
+        int index = 0;
+        if (cycle == 1) index = day.getDayOfWeek().getValue();
+        if (cycle == 2) index = day.getDayOfMonth();
+        if (cycle != 0 && slots.containsKey(0))
+        {
+            int reference = cycle == 1 ? anchor.getDayOfWeek().getValue()
+                : Math.min(anchor.getDayOfMonth(), day.lengthOfMonth());
+            if (reference != index) return List.of();
+            index = 0;
+        }
+        TreeSet<LocalTime> result = slots.get(index);
         return result == null ? List.of() : List.copyOf(result);
     }
 
-    private static void add(Map<Integer, TreeSet<LocalTime>> slots, int date, LocalTime time)
+    @Getter
+    @RequiredArgsConstructor
+    public static class Day
     {
-        if (!slots.computeIfAbsent(date, unused -> new TreeSet<>()).add(time)) throw invalid();
+        private final String date;
+        private final List<String> times;
     }
 
-    private static int index(int cycle, LocalDate date)
+    @Getter
+    @RequiredArgsConstructor
+    public static class Preview
     {
-        if (cycle == 1) return date.getDayOfWeek().getValue();
-        if (cycle == 2) return date.getDayOfMonth();
-        return 0;
+        private final String referenceDay;
+        private final List<Day> days = new ArrayList<>();
+        private String next;
+        private String error;
     }
 
-    private static IllegalArgumentException invalid()
+    public static Preview preview(LocalDate anchor, LocalDateTime now, Integer cycle, Integer frequency, String expression)
     {
-        return new IllegalArgumentException("请在护理计划中逐项核对执行日期、时间和频次。");
+        Preview result = new Preview(anchor.toString());
+        CareSchedule schedule;
+        try
+        {
+            schedule = parse(cycle, frequency, expression);
+        }
+        catch (IllegalArgumentException invalid)
+        {
+            result.error = invalid.getMessage();
+            return result;
+        }
+        // 明确指定 31 日时，可能需要跨过一个短月。三天展示整日，下次执行只取当前及以后。
+        for (int offset = 0; offset <= 62 && (offset < 3 || result.next == null); offset++)
+        {
+            LocalDate day = now.toLocalDate().plusDays(offset);
+            List<LocalTime> times = schedule.on(anchor, day);
+            if (offset < 3)
+                result.days.add(new Day(day.toString(), times.stream().map(LocalTime::toString).collect(Collectors.toList())));
+            for (LocalTime time : times)
+                if (result.next == null && !day.atTime(time).isBefore(now)) result.next = day + " " + time;
+        }
+        return result;
     }
 }

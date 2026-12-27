@@ -69,7 +69,12 @@ class AlertClaimTest
         @Bean
         DataSource dataSource()
         {
-            return new DriverManagerDataSource("jdbc:h2:mem:alertClaim;MODE=MySQL;DB_CLOSE_DELAY=-1");
+            var source = new DriverManagerDataSource("jdbc:h2:mem:alertClaim;MODE=MySQL;DB_CLOSE_DELAY=-1");
+            var db = new JdbcTemplate(source);
+            AlertTestAccounts.create(db);
+            db.update("insert into sys_user(user_id,nick_name) values(11,'合成甲'),(12,'合成乙'),(13,'合成丙'),(14,'合成丁')");
+            db.update("insert into sys_user_role values (10,2),(11,2),(12,2),(13,2),(14,2)");
+            return source;
         }
 
         @Bean
@@ -122,6 +127,7 @@ class AlertClaimTest
             .defaultRequest(get("/").accept("application/json")).build();
         db = new JdbcTemplate(transactions.getDataSource());
         db.execute("create table if not exists alert_data(id bigint primary key, status int, claimed_by bigint, "
+            + "owner_id bigint, handover_to bigint, duty_version bigint default 0, follow_due_at timestamp, followed_at timestamp, "
             + "claimed_at timestamp, processor_id bigint, processor_name varchar, processing_time timestamp, "
             + "processing_result varchar, device_id bigint, binding_version int, iot_id varchar, device_name varchar, "
             + "product_key varchar, product_name varchar, function_id varchar, access_location varchar, location_type int, "
