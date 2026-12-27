@@ -213,11 +213,11 @@ class DeliveryTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 release.run("prepare")
 
-    def test_approval_covers_both_care_migration_files(self):
+    def test_approval_covers_deploy_compose_and_both_care_migration_files(self):
         self.approve()
         read = Path.read_bytes
-        for name in ("43-care-plan-times.sql", "44-care-rotation.sql"):
-            target = release.ROOT / "sql" / name
+        for name in ("deploy/compose.yaml", "sql/43-care-plan-times.sql", "sql/44-care-rotation.sql"):
+            target = release.ROOT / name
 
             def changed(path):
                 return read(path) + (b"\n" if path == target else b"")

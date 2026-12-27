@@ -1,6 +1,11 @@
 # 容器部署与 Jenkins 流水线
 
-在受信任的单机环境中使用 Docker Compose 部署后端和管理端，由 Nginx 提供统一入口。准备 JDK 17、Maven、Node.js、npm、Python 3.9+、Bash、tar、curl、OpenSSL 和 Docker Compose 2.24.4 或更新版本。启动 Docker，进入仓库的 `zzyl/` 目录。以下命令均从这里运行。
+在受信任的单机环境中使用 Docker Compose 部署后端和管理端，由 Nginx 提供统一入口。微信小程序需要单独[导入和联调](../../zzyl-mp-weixin/README.md)。
+
+- **本机演示**直接运行下方脚本。脚本会构建和切换应用，不会查询 GitHub Actions、执行 P3C、请求审批或写入 Jenkins 发布台账。请与 Jenkins 管理的环境分开使用。
+- **受控交付**先核对 [GitHub Actions 的五项检查](#github-actions-验收)，再按 [Jenkins 交付](#jenkins-交付)配置专用节点。默认只构建，部署与回退均需人工审批。
+
+准备 JDK 17、Maven、Node.js（CI 使用 22）、npm、Python 3.9+、Bash、tar、curl、OpenSSL 和 Docker Compose 2.24.4 或更新版本。启动 Docker，进入仓库的 `zzyl/` 目录。以下命令均从这里运行。
 
 ## 本机独立演示环境
 
@@ -9,9 +14,28 @@
 ./deploy/deploy.sh
 ```
 
-[初始化脚本](../bin/init-env.sh)带 `--deploy` 时只为新环境生成缺失的 `.local/deploy.env`。已有独立部署配置时，跳过初始化，先执行 `export ZZYL_ENV_FILE=/绝对路径/部署配置文件`。配置文件应仅允许部署用户读取，放在仓库外。需要提供 `ZZYL_DB_ROOT_PASSWORD`、`ZZYL_DB_PASSWORD`、`ZZYL_REDIS_PASSWORD`、`ZZYL_DRUID_PASSWORD` 和 `ZZYL_TOKEN_SECRET`。MySQL 首次建库后应保留对应密码。可按需配置千帆、OSS、`ZZYL_WECHAT_APP_ID` 和 `ZZYL_WECHAT_APP_SECRET`。避免在日志中输出环境变量或展开后的 Compose 配置。
+[初始化脚本](../bin/init-env.sh)带 `--deploy` 时只为新环境生成缺失的 `.local/deploy.env`。已有独立部署配置时，跳过初始化，先执行 `export ZZYL_ENV_FILE=/绝对路径/部署配置文件`。外部配置文件应仅允许部署用户读取，放在仓库外。需要提供 `ZZYL_DB_ROOT_PASSWORD`、`ZZYL_DB_PASSWORD`、`ZZYL_REDIS_PASSWORD`、`ZZYL_DRUID_PASSWORD` 和 `ZZYL_TOKEN_SECRET`。MySQL 首次建库后应保留对应密码。避免在日志中输出环境变量或展开后的 Compose 配置。
+
+[部署配置](compose.yaml)支持按需接入[护理助手](../../docs/护理助手.md#后端私有配置)、千帆、OSS 和微信登录（`ZZYL_WECHAT_APP_ID`、`ZZYL_WECHAT_APP_SECRET`）。接入 Dify 时，`QIXUN_DIFY_BASEURL` 应使用 API 容器能访问的地址并保留 `/v1`。容器内的 `127.0.0.1` 指向容器自身。Dify 和 RAGFlow 需另行部署。
 
 部署只读取 `ZZYL_ENV_FILE` 指定的独立绝对路径或 `.local/deploy.env`。脚本拒绝开发 `.env` 及其文件别名，也不继承终端导出的开发数据库配置。开发服务仍使用原来的 `.env`。
+
+### 设备接入与超时设置
+
+在独立部署配置中填写[设备接入参数](../iot.md#本机接入配置)和下表中需要调整的项。Jenkins 使用文件凭据 `zzyl-deploy-env`。只有 `api` 容器接收这些业务变量。首次升级前请核对配置文件中是否已有会启用云端订阅的值。需要关闭消费时显式设置 `ZZYL_IOT_AMQP_ENABLED=false`。含 `$` 或 `#` 的值建议用单引号包裹，避免被展开或截断。
+
+| 变量 | 默认分钟数 | 生效范围 |
+| --- | ---: | --- |
+| `ZZYL_IOT_REPORT_TIMEOUT_MINUTES` | 15 | [设备长时间未上报](../iot.md#长时间未上报提醒)，非正值关闭检查 |
+| `ZZYL_ALERT_CLAIM_MINUTES` | 10 | 新报警的接单时限，非正值关闭计时 |
+| `ZZYL_ALERT_HANDLE_MINUTES` | 30 | 后续接单的处理时限，非正值关闭计时 |
+| `ZZYL_CARE_GRACE_MINUTES` | 60 | [新护理任务的超时提醒](../../docs/护理执行.md)，须填正整数 |
+
+未填写或留空时沿用默认值。先运行 `./deploy/deploy.sh config` 核对配置能否解析。基础服务就绪后，`./deploy/deploy.sh preflight` 在切换前检查四项时限是否符合 Java 整数范围和上表规则，并校验 AMQP 开关。配置有误时按提示修改对应变量，重新预检和部署。单纯重启旧容器不会加载变更。既有报警和护理任务的截止时间保持不变。预检不验证云端可用性，启用后还要核对订阅和实际入库。
+
+本次参数映射改变了 Compose 摘要，无需数据库增量。旧摘要的发布记录不能作为当前脚本的回退目标。按[受控回退演练](#受控回退演练)建立两份兼容的成功记录后再验证回退。
+
+### 核对部署环境
 
 **已有部署卷**请先确认原来使用的部署配置与数据库匹配。曾复用开发配置的环境应先由维护者核对原有口令和目标卷，把必要值单独保存为部署配置，再安排凭据轮换。不要直接用随机新密码启动旧卷。
 
@@ -34,7 +58,7 @@
 | `verify`、`status`、`stop` | 分别执行访问检查、查看容器状态、停止并保留数据 |
 | `all` 或省略 | 依次检查配置、构建、制作镜像、启动和验证 |
 
-镜像构建使用当前专用节点的本地 Docker，带版本的标签已存在时拒绝覆盖。仅本机的默认标签 `local` 支持重复构建。发布时先核对两个标签对应的镜像 ID，再核对实际运行的容器使用的镜像 ID。
+镜像构建使用本地 Docker，带版本的标签已存在时拒绝覆盖。仅默认标签 `local` 支持重复构建。Jenkins 切换应用前核对两个标签对应的镜像 ID，切换后核对实际运行的容器使用的镜像 ID。
 
 审批前和切换前，[连接检查](preflight.py)都先核对 MySQL 和 Redis 两个容器的项目、服务、数据卷及挂载位置。两者只能连接目标项目的默认网络，且不得向宿主机发布端口。任何一项不符合要求都会在发起数据库或缓存连接前停止。请先核对卷与网络归属，保留现有数据。
 
@@ -42,7 +66,9 @@
 
 健康检查通过回环端口核对登录页、验证码、公开房型列表、预约接口的 HTTP 与业务双重未登录状态，以及报警 WebSocket 无票据握手被拒绝（403）。该检查不使用真实账号。已登录的告警推送还需在隔离环境中用测试账号联调。
 
-项目名固定为 `zzyl-deploy`，与本机开发项目 `zzyl` 的网络和数据卷分离。MySQL 仅在空卷执行基础配置中的初始化 SQL。升级已有部署库时按[数据库升级说明](../README.md#数据库升级)应用缺少的增量 SQL，勿重放初始化。Redis、附件和日志也使用命名卷。可选的 [ELK 日志排障](logging/README.md)仅读取日志卷。
+## 部署库升级
+
+默认项目 `zzyl-deploy` 和[回退演练项目](#在同一台机器隔离回退演练) `zzyl-deploy-verify` 各有独立网络和数据卷，与开发项目 `zzyl` 分离。MySQL 仅在空卷执行基础配置中的初始化 SQL。升级已有部署库时按[数据库升级说明](../README.md#数据库升级)应用缺少的增量 SQL，勿重放初始化。Redis、附件和日志也使用命名卷。可选的 [ELK 日志排障](logging/README.md)只读取默认部署项目的日志卷。
 
 对旧部署库，先核对备份、缺失增量、维护时间和恢复路径。只读检查会列出缺失或不兼容对象对应的脚本名，请人工核对并按需升级，切勿把该列表直接当成执行清单。脚本不会重放初始化、修改旧库或清空数据。新增结构变更时同步维护 [结构检查](migrations.py) 里的列、索引等要求。CI 会对比新库和升级后数据库，并对 26 至 37、39 至 44 号共 18 份增量做两轮验证。
 
@@ -55,17 +81,34 @@
 
 ## Java 编码规约检查
 
-运行 `./bin/check-java.sh`，使用阿里 P3C 检查各模块源码。首次执行时脚本从 Maven Central 下载工具并校验摘要，随后将报告写入 `target/p3c.xml`。也可以在 IDEA 中使用 Alibaba Java Coding Guidelines 插件。
+在 `zzyl/` 中依次运行以下命令。第一条[扫描生产源码](../bin/check-java.sh)，第二条[用临时样例验证检查脚本](../bin/test-check-java.sh)，覆盖合规、违规和解析失败三种情况。
 
-使用 JDK 17 和 Python 3。脚本对所有 `zzyl-*/src/main/java` 全量检查，不设历史豁免。任意一条违规、工具执行失败、源码解析失败或报告损坏都会返回非零状态。日志按文件、行号和规则列出违规位置。修复后重新运行同一命令。
+```bash
+./bin/check-java.sh
+./bin/test-check-java.sh
+```
 
-GitHub Actions 在 `Backend Tests & Build` 打包前执行检查，并用 `./bin/test-check-java.sh` 验证合规、违规和解析失败三种情况。Jenkins 在构建镜像前独立复扫并归档 `target/p3c.xml`，失败时停止交付。回退沿用原有历史镜像核验和审批流程。
+脚本首次从 Maven Central 下载阿里 P3C PMD 2.1.1，后续复用本机缓存，每次校验 SHA-256。用 JDK 17 按 Java 11 语法扫描全部 `zzyl-*/src/main/java`，不含测试源码和 `demo/`。报告写入 `target/p3c.xml`，日志按文件、行号和规则列出违规位置。要求零违规，不设历史豁免。工具或解析失败、报告缺失或损坏也会返回非零状态。
+
+GitHub Actions 在后端打包前执行两条命令。Jenkins 的 `BUILD` 和 `DEPLOY` 在打包后、制作镜像前重新扫描生产源码，并归档生成的报告。`ROLLBACK` 核验原发布和原 CI 记录，不重新扫描或打包。
+
+本地可用 Codex 辅助审查变更、核对业务规则和测试覆盖，按[协作规范](../AGENTS.md)记录实际验证范围。GitHub Actions 和 Jenkins 均未配置 Codex 自动审查，部署和回退由授权人员在 Jenkins 中批准。
 
 ## GitHub Actions 验收
 
-[CI](../../.github/workflows/ci.yml) 继续检查 dev、main 的推送和合并请求，也支持手动触发。五个必要任务为 `Backend Tests & Build`、`Database Integration`、`Frontend Tests & Build`、`WeChat Mini Program`、`AI & IoT Tests`。任务名称变动时同步维护[发布核验](ci_gate.py)。
+[CI](../../.github/workflows/ci.yml) 在推送到 `dev`、`main` 或向这两个分支提交合并请求时运行，也支持手动触发。Jenkins 仅接受 `main` 推送产生的检查结果。[发布核验脚本](ci_gate.py)要求同一轮运行恰好包含以下五个任务且全部成功。增删或重命名任务时，请同步更新脚本。
 
-数据库任务在 [GitHub 托管运行器](https://docs.github.com/en/actions/reference/workflows-and-actions/variables)中创建本次专用的 MySQL 8.4 和 Redis 6，使用随机口令、临时回环端口与空库。验证全新初始化、旧数据增量重放、自定义计划时点保留、轮班唯一性与范围限制、Redis、会员持久化、智能手表接口、报警接单与升级、护理排期及跨班交接、预约取消返额、订单履约与账单核对。任一集成测试缺失、跳过或失败都会阻止发布。该任务不接入部署网络和凭据。请勿在本机模拟托管运行器变量或对现有数据库执行初始化。
+| 任务 | 自动检查 |
+| --- | --- |
+| `Backend Tests & Build` | P3C 全量扫描与脚本自测，Maven 测试和打包 |
+| `Database Integration` | 模拟 Jenkins 流程，检查交付脚本、日志过滤与看板、[合成样例](../demo/README.md)，再运行临时数据库和缓存集成测试 |
+| `Frontend Tests & Build` | 安装锁定依赖，执行管理端 Node.js 测试和生产构建 |
+| `WeChat Mini Program` | 检查 JavaScript 语法、页面和组件注册，模拟业务流程，并在三个额外时区复测预约选择器 |
+| `AI & IoT Tests` | 运行 Python 测试，核对工作流模板、模拟设备上报、护理助手合成题与离线评测 |
+
+微信真机、云服务和实际 Jenkins 审批仍需单独联调。
+
+[数据库集成脚本](ci_integration.py)在 GitHub 托管运行器中创建本次专用的 MySQL 8.4 和 Redis 6，使用随机口令、临时回环端口与空库。验证全新初始化、旧数据增量重放、自定义计划时点保留、轮班唯一性与范围限制、Redis、会员持久化、智能手表接口、报警接单与升级、护理排期及跨班交接、预约取消返额、订单履约与账单核对。八组指定测试均须有唯一报告、实际执行且无跳过或失败。该任务不接入部署网络和凭据。请勿在本机模拟托管运行器变量或对现有数据库执行初始化。
 
 以下检查完全使用临时目录与模拟外部调用，适合在开发机离线验证。第二条命令需事先准备 CI 中同版本、同校验值的 Groovy 3.0.25 JAR，使用 JDK 17。模拟检查覆盖流水线分支、阻断和通知调用。插件加载、脚本审批、浏览器操作与真实邮件收发需在专用 Jenkins 上验收。
 
@@ -94,9 +137,11 @@ java -cp /绝对路径/groovy-3.0.25.jar groovy.ui.GroovyMain deploy/test_jenkin
 
 | ACTION | 运行条件与结果 |
 | --- | --- |
-| `BUILD`（默认） | 在新建子目录核验当前 main 完整提交号及 CI，按该提交号再次检出，打包、执行 P3C、复核 CI 并制作两个版本镜像。不会绑定部署凭据 |
-| `DEPLOY` | 同上，再核对部署库、缓存与版本清单。限时 15 分钟人工审批。审批后复核 CI、镜像、部署配置和最近成功版本，再切换服务、等待健康并检查业务入口 |
-| `ROLLBACK` | 仅使用 `ROLLBACK_VERSION` 指定的成功历史发布和本机镜像。复核原 CI、数据库兼容性并重新审批，跳过打包、制镜和历史提交与当前 main 的相等检查 |
+| `BUILD`（默认） | 核验当前 main 完整提交号及 CI，按该提交号再次检出，打包、执行 P3C、复核 CI 并制作两个版本镜像。记录候选清单，不绑定部署凭据 |
+| `DEPLOY` | 使用本次构建号重新执行上述流程，再核对部署库、缓存与版本清单。审批后复核 CI、镜像、部署配置和最近成功版本，再切换服务、等待健康并检查业务入口 |
+| `ROLLBACK` | 使用当前 main 的交付脚本和 `ROLLBACK_VERSION` 指定的成功部署记录及本机镜像。按原运行号和轮次复核 CI，核对数据库兼容性并重新审批。历史提交无需等于当前 main |
+
+部署和回退的人工审批窗口均为 15 分钟。仅执行过 `BUILD` 的候选版本没有成功部署记录，不能作为回退目标。
 
 构建或部署可提供预期 `TARGET_SHA`，必须与当前 main 的完整小写提交号一致。核验只接受指定仓库及其 `.github/workflows/ci.yml` 的 main 推送。按完整提交号选择[最近运行](https://docs.github.com/en/rest/actions/workflow-runs)，检查[同轮全部必要任务](https://docs.github.com/en/rest/actions/workflow-jobs)。遇到失败、跳过、取消、分支前进、重试轮次变化、无权读取或无法确认时终止。部分任务重跑可能缺少其他结果，请重跑完整工作流并重新构建。
 

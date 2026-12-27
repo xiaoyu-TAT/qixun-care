@@ -1,6 +1,8 @@
 # 使用 ELK 排查应用日志
 
-先按[部署说明](../README.md)启动应用。在 `zzyl/` 执行下面的命令。日志栈使用独立的 Compose 项目，仅读取部署卷 `zzyl-deploy_app-logs`，不挂载附件或数据库。仅适用于受信任的单机环境。Elasticsearch 未启用认证，只接入内部网络。Kibana 只绑定回环地址。
+先按[部署说明](../README.md)启动默认项目 `zzyl-deploy`，再在 `zzyl/` 执行以下命令。[日志栈](compose.yaml)使用独立的 Compose 项目 `zzyl-logging`，只读挂载固定卷 `zzyl-deploy_app-logs`，不挂载附件或数据库。即使设置了 `ZZYL_DEPLOY_PROJECT=zzyl-deploy-verify`，本页命令仍读取默认部署项目的日志。请勿据此判断回退演练或本地开发服务的状态。
+
+仅适用于受信任的单机环境。Elasticsearch 未启用认证，只接入内部网络。Kibana 只绑定回环地址。
 
 ```bash
 docker compose -f deploy/logging/compose.yaml config --quiet
@@ -44,7 +46,7 @@ python3 -B deploy/logging/monitor.py --html > /tmp/qixun-monitor.html
 
 ### 离线复现
 
-以下测试只用合成数据。在 `zzyl/` 按顺序执行，Maven 需要本机已缓存依赖和 JDK 17。Ruby 测试用简化事件对象调用真实过滤器。完整 Logstash 校验仍需执行本页开头的 `-t` 命令。
+以下测试只用合成数据。在 `zzyl/` 按顺序执行，Maven 需要本机已缓存依赖和 JDK 17。[GitHub Actions](../../../.github/workflows/ci.yml) 的 `Database Integration` 执行下方 Ruby 和 Python 测试，分别用简化事件对象检查过滤器、用模拟聚合结果检查巡检规则。CI 不启动 ELK。完整 Logstash 配置校验和索引采集验证见本页开头。
 
 ```bash
 mvn -o -pl zzyl-admin -am -Dtest=OperationMetricsTest,NursingLookupCacheTest -Dsurefire.failIfNoSpecifiedTests=false test
