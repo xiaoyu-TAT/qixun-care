@@ -81,7 +81,7 @@ const showSettings = ref(false)
 const theme = ref(settingsStore.theme)
 const sideTheme = ref(settingsStore.sideTheme)
 const storeSettings = computed(() => settingsStore)
-const predefineColors = ref(["#409EFF", "#ff4500", "#ff8c00", "#ffd700", "#90ee90", "#00ced1", "#1e90ff", "#c71585"])
+const predefineColors = ref(['#914b30', '#b4683e', '#905441', '#a03f32', '#756033', '#567057', '#42656a', '#655775'])
 
 /** 是否需要topnav */
 function topNavChange(val) {

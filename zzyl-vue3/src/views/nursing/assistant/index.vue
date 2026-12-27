@@ -29,8 +29,9 @@
       <section class="chat" aria-label="栖巡护理助手">
         <header class="topic">
           <el-button class="mobile" text icon="Fold" aria-label="查看历史对话" @click="showHistory = true" />
-          <span class="topic-title" :title="title">{{ title }}</span>
-          <el-button v-if="tools.length" plain type="primary" icon="Search" @click="showLookup = true">院内只读查询</el-button>
+          <h1 v-if="messages.length || loading || loadFailed" class="topic-title" :title="title">{{ title }}</h1>
+          <span v-else class="topic-title" :title="title">{{ title }}</span>
+          <el-button v-if="tools.length" link type="primary" icon="Search" @click="showLookup = true">院内只读查询</el-button>
           <el-button class="mobile" text icon="Plus" aria-label="新建对话" @click="select()" />
         </header>
         <div ref="thread" class="thread" @scroll.passive="trackPosition">
@@ -40,7 +41,6 @@
           </div>
           <div v-else-if="loading && !messages.length" class="placeholder" role="status">正在加载对话…</div>
           <div v-else-if="!messages.length" class="welcome content">
-            <img :src="logo" width="52" height="52" alt="" />
             <h1>栖巡护理助手</h1>
             <div class="suggestions" aria-label="常用问题">
               <button v-for="suggestion in suggestions" :key="suggestion.title" @click="ask(suggestion.query)">
@@ -110,7 +110,7 @@ import { computed, nextTick, onBeforeUnmount, onDeactivated, ref, watch } from '
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { checkPermi } from '@/utils/permission'
 import * as api from '@/api/nursing/assistant'
-import logo from '@/assets/logo/qixun.svg'
+import logo from '@/assets/logo/horizon.svg'
 import AnswerContent from './AnswerContent'
 import { useAssistant } from './useAssistant'
 import AssistantLookup from './AssistantLookup.vue'
@@ -204,13 +204,14 @@ onBeforeUnmount(stop)
 </script>
 
 <style scoped>
-.assistant {
-  --ink: var(--qx-ink);
+.app-container.assistant {
+  container-type: inline-size;
+  padding-block: 12px 16px;
   --muted: var(--qx-muted);
   --accent: var(--qx-accent);
-  --wash: var(--qx-canvas);
+  --wash: var(--soft);
   --tint: var(--qx-tint);
-  --line: var(--qx-border);
+  --line: var(--rule);
   height: calc(100vh - var(--qx-header-height, 96px));
   height: calc(100dvh - var(--qx-header-height, 96px));
   min-height: 420px;
@@ -221,17 +222,17 @@ onBeforeUnmount(stop)
 .status, .sources, .sources span, .send-row, .thread, .placeholder { display: flex; }
 .history-tools, .record, .record-name, .topic, .author, .status, .sources, .sources span,
 .send-row, .placeholder { align-items: center; gap: 8px; }
-.workspace { height: 100%; position: relative; overflow: hidden; background: var(--qx-surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--qx-shadow); }
+.workspace { height: 100%; position: relative; overflow: hidden; background: var(--paper); }
 .history, .chat, .thread { flex-direction: column; min-width: 0; min-height: 0; }
-.history { width: clamp(210px, 21%, 280px); padding: 20px 12px; border-right: 1px solid var(--line); background: var(--wash); }
+.history { width: clamp(210px, 21%, 280px); padding: 12px 16px 12px 0; border-right: 1px solid var(--line); }
 .history-tools { margin: 0 5px; }
-.history-tools .el-button:first-child { flex: 1; height: 38px; border-radius: 8px; }
-.history h2 { font-size: 13px; font-weight: 500; margin: 25px 10px 12px; color: var(--muted); }
+.history-tools .el-button:first-child { flex: 1; height: 38px; }
+.history h2 { font: 600 17px/1.4 var(--serif); margin: 26px 8px 12px; }
 .history-list, .thread { overflow-y: auto; overscroll-behavior: contain; overflow-anchor: none; }
 button:not(.el-button) { font: inherit; border: 0; background: none; color: inherit; padding: 0; cursor: pointer; }
-.record { gap: 0; margin-bottom: 4px; border-radius: 8px; }
-.record:hover, .record:focus-within { background: var(--el-bg-color); }
-.record.selected { color: var(--accent); background: var(--tint); }
+.record { gap: 0; border-bottom: 1px solid var(--line); }
+.record:hover, .record:focus-within { background: var(--wash); }
+.record.selected { color: var(--accent); background: var(--tint); box-shadow: inset 2px 0 var(--accent); }
 .record .record-name { padding: 12px 2px 12px 10px; flex: 1; min-width: 0; }
 .record-name span, .topic-title { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .record .delete { display: grid; place-items: center; width: 32px; height: 36px; color: var(--muted); }
@@ -243,13 +244,32 @@ button:not(.el-button) { font: inherit; border: 0; background: none; color: inhe
 .hint, .send-row { font-size: 12px; color: var(--muted); line-height: 1.5; }
 .chat { flex: 1; position: relative; }
 .topic { min-height: 62px; justify-content: space-between; font-size: 15px; font-weight: 600; padding: 0 24px; border-bottom: 1px solid var(--line); }
-.topic-title { min-width: 0; text-align: left; }
+.topic .topic-title { min-width: 0; text-align: left; margin: 0; font: 600 18px/1.5 var(--serif); }
 .topic .el-button { margin-left: 0; }
 .thread { flex: 1; padding: 0 24px; }
 .content { width: min(100%, 800px); margin-inline: auto; }
 .placeholder, .welcome { margin: auto; text-align: center; color: var(--muted); }
-.welcome { padding: 24px 0; color: var(--ink); width: min(100%, 540px); }
-.welcome h1 { font-size: clamp(22px, 2vw, 26px); line-height: 1.4; margin: 14px 0 26px; font-weight: 650; }
+.welcome { padding: 20px 0; color: var(--ink); width: min(100%, 580px); }
+.welcome h1 {
+  display: flex;
+  position: relative;
+  isolation: isolate;
+  align-items: center;
+  min-height: 96px;
+  margin: 0;
+  font: 400 clamp(32px, 3.4cqi, 43px)/1.3 "Qixun Headings", var(--serif);
+  letter-spacing: .05em;
+}
+.welcome h1::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: url('@/assets/images/dusk-scenes.webp') right center / 600px auto no-repeat;
+  mask-image: linear-gradient(90deg, transparent 36%, black 68%), linear-gradient(transparent, black 36%, black 72%, transparent);
+  mask-composite: intersect;
+}
+html.dark .welcome h1::before { filter: brightness(.66) saturate(.8); }
 .suggestions { display: grid; border-top: 1px solid var(--line); }
 .suggestions button {
   display: flex;
@@ -262,11 +282,10 @@ button:not(.el-button) { font: inherit; border: 0; background: none; color: inhe
   line-height: 1.6;
 }
 .suggestions button:hover, .suggestions button:focus-visible { color: var(--accent); background: var(--wash); }
-.suggestions .el-icon:first-child { width: 32px; height: 32px; flex: none; border-radius: 10px; color: var(--accent); background: var(--tint); font-size: 17px; }
-.suggestions button:nth-child(2) .el-icon:first-child { background: var(--el-color-warning-light-9); color: var(--el-color-warning-dark-2); }
+.suggestions .el-icon:first-child { width: 24px; height: 28px; flex: none; color: var(--accent); font-size: 17px; }
 .arrow { margin-left: auto; color: var(--muted); flex: none; }
 .messages { padding: 6px 0 24px; overflow-wrap: anywhere; }
-.query { width: fit-content; max-width: 82%; padding: 11px 16px; margin: 22px 0 22px auto; border-radius: 14px 14px 3px 14px; background: var(--tint); white-space: pre-wrap; line-height: 1.75; }
+.query { width: fit-content; max-width: 82%; padding: 11px 16px; margin: 22px 0 22px auto; border-radius: 10px 10px 2px 10px; background: var(--tint); white-space: pre-wrap; line-height: 1.75; }
 .author { font-weight: 600; }
 .reply { padding: 6px 0 0 34px; color: var(--el-text-color-primary); }
 .reply .el-button, .status, .sources { color: var(--muted); font-size: 13px; margin-top: 10px; }
@@ -286,29 +305,29 @@ button:not(.el-button) { font: inherit; border: 0; background: none; color: inhe
 .answer :deep(th) { background: var(--wash); }
 .footer { position: relative; width: min(calc(100% - 48px), 800px); padding: 10px 0 16px; }
 .latest { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); box-shadow: var(--el-box-shadow-lighter); }
-.composer { padding: 14px; border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--qx-shadow); }
+.composer { padding: 14px; border: 1px solid var(--el-border-color); border-radius: 9px; background: var(--paper); }
 .composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--tint); }
-.composer :deep(.el-textarea__inner) { padding: 0; box-shadow: none; font-size: 15px; line-height: 1.65; }
+.composer :deep(.el-textarea__inner) { padding: 0; background: transparent; box-shadow: none; font-size: 15px; line-height: 1.65; }
 .send-row { margin-top: 8px; }
 .counter { margin-left: auto; }
 .mobile { display: none; }
-@media (max-width: 820px) {
-  .assistant { padding: 8px; }
+@container (max-width: 740px) {
   .mobile { display: inline-flex; }
-  .history { display: none; position: absolute; inset: 0 auto 0 0; width: min(86%, 300px); z-index: 3; }
+  .history { display: none; position: absolute; inset: 0 auto 0 0; width: min(86%, 300px); padding-inline: 10px; background: var(--paper); z-index: 3; }
   .expanded .history { display: flex; }
-  .expanded .mask { position: absolute; inset: 0; z-index: 2; background: #102e2d55; }
+  .expanded .mask { position: absolute; inset: 0; z-index: 2; background: rgb(47 32 24 / 36%); }
   .topic { min-height: 54px; padding: 0 6px; gap: 6px; }
   .topic .mobile { padding-inline: 8px; }
   .thread { padding: 0 14px; }
   .footer { width: calc(100% - 28px); padding-bottom: 8px; }
   .hint { margin-top: 7px; }
 }
-@media (max-width: 620px) {
+@container (max-width: 560px) {
   .shortcut { display: none; }
   .welcome { padding: 18px 0; }
-  .welcome img { width: 44px; height: 44px; }
-  .welcome h1 { font-size: 20px; margin: 10px 0 16px; }
+  .welcome h1 { font-size: 26px; min-height: 76px; }
+  .welcome h1::before { background-size: 440px auto; mask-image: linear-gradient(90deg, transparent 50%, black 85%), linear-gradient(transparent, black 36%, black 72%, transparent); }
+  .topic .topic-title { font-size: 15px; }
   .suggestions button { padding: 10px 3px; gap: 9px; }
   .suggestions .el-icon:first-child { width: 26px; height: 26px; font-size: 15px; }
   .reply { padding-left: 0; }

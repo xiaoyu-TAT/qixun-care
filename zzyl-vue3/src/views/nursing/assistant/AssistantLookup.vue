@@ -90,7 +90,7 @@ watch(() => props.tools, () => {
 .notice { margin: 0 0 20px; line-height: 1.7; color: var(--qx-muted); }
 .results { margin-top: 20px; border-top: 1px solid var(--qx-border); }
 .results .el-button { margin: 0 8px 8px 0; }
-dl { display: grid; grid-template-columns: 6em 1fr; gap: 8px; background: var(--qx-canvas); padding: 14px; border-radius: 12px; }
+dl { display: grid; grid-template-columns: 6em minmax(0, 1fr); gap: 10px 16px; padding: 16px 0; border-block: 1px solid var(--rule); line-height: 1.65; }
 dt { color: var(--qx-muted); }
 dd { margin: 0; overflow-wrap: anywhere; }
 </style>

@@ -58,12 +58,12 @@ function plot(days) {
 
 <style scoped>
 .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-article { border: 1px solid var(--el-border-color-light); border-radius: 10px; padding: 14px; }
-strong { display: block; margin-top: 6px; font-size: 23px; overflow-wrap: anywhere; }
+article { min-width: 0; border-top: 1px solid var(--rule); padding: 14px 4px; }
+strong { display: block; margin-top: 6px; font: 400 27px/1.25 var(--numerals); overflow-wrap: anywhere; }
 svg, .empty { display: block; width: 100%; height: 58px; margin: 6px 0; color: var(--el-color-primary); }
 .empty { line-height: 58px; }
 span, p, small { font-size: 13px; font-weight: normal; color: var(--el-text-color-regular); line-height: 1.6; }
-@media (max-width: 720px) {
+@container (max-width: 700px) {
   .metrics { grid-template-columns: 1fr; }
   article { display: grid; grid-template-columns: 1fr 1fr; align-items: center; }
   svg, .empty { grid-area: 1 / 2 / span 3; }

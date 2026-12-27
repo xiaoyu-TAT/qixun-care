@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 76" fill="none">
+  <defs>
+    <linearGradient id="haze" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#d89b76" stop-opacity="0"/>
+      <stop offset=".48" stop-color="#cf8458" stop-opacity=".24"/>
+      <stop offset="1" stop-color="#b46744" stop-opacity=".1"/>
+    </linearGradient>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#b87857" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#b87857" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <circle cx="214" cy="33" r="10" fill="#eaa06a" opacity=".56"/>
+  <path d="M0 52c35-2 44-5 64-8 14-2 13-7 34-4 19 2 28-12 42-10 10 2 19 8 34 11 27 1 40 8 67 0 18-5 29-13 46-11 5 0 25-9 35-8 13 1 28 8 38 9v26H0z" fill="url(#haze)"/>
+  <path d="M39 56c63-6 66-16 88-15 18 1 40 8 58 8 34 1 55-6 69-5 29 2 35-12 55-10 10 1 42 9 51 5v19H39z" fill="url(#haze)"/>
+  <path d="M94 56c38-4 62-3 89-2 29 0 45-1 70-4 23-3 32-3 57-2 19 0 32-4 50-6v34H94z" fill="url(#water)"/>
+  <path d="M200 54h25m-18 4h13m-17 4h19m-13 4h8" stroke="#fff8e8" stroke-linecap="round" opacity=".7"/>
+</svg>

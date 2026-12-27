@@ -42,13 +42,14 @@
         <ListEmpty :loading="loading" :failed="failed" description="暂无符合条件的房型" @retry="getList" />
       </template>
       <el-table-column label="序号" align="center" type="index" :index="rowNumber" width="54" />
-      <el-table-column label="房型图片" align="center" prop="photo" width="140" class-name="small-padding">
+      <el-table-column label="房型名称" prop="name" min-width="212" show-overflow-tooltip>
         <template #default="{ row }">
-          <image-preview v-if="row.photo" :src="row.photo" :alt="row.name" :width="125" :height="50" />
-          <span v-else>—</span>
+          <div class="catalog-name">
+            <image-preview v-if="row.photo" :src="row.photo" :alt="row.name" :width="86" :height="48" />
+            <span>{{ row.name }}</span>
+          </div>
         </template>
       </el-table-column>
-      <el-table-column label="房型名称" prop="name" min-width="104" show-overflow-tooltip />
       <el-table-column label="床位数" align="center" prop="bedCount" width="78" />
       <el-table-column label="床位费（元/月）" align="right" prop="price" width="140">
         <template #default="{ row }">{{ row.price == null ? '—' : row.price.toFixed(2) }}</template>
@@ -61,7 +62,7 @@
           <dict-tag :options="statusOptions" :value="scope.row.status"/>
         </template>
       </el-table-column>
-      <el-table-column label="创建时间" align="center" prop="createTime" width="108">
+      <el-table-column label="创建时间" align="center" prop="createTime" width="116" class-name="record-time">
         <template #default="{ row }">
           <div>{{ parseTime(row.createTime, '{y}-{m}-{d}') }}</div>
           <span>{{ parseTime(row.createTime, '{h}:{i}:{s}') }}</span>
@@ -88,7 +89,7 @@
 
     <!-- 添加或修改房型对话框 -->
     <el-dialog :title="title" v-model="open" width="min(540px, 94vw)" top="6vh" append-to-body destroy-on-close :close-on-click-modal="false" :show-close="!saving" :close-on-press-escape="!saving">
-      <el-form ref="editRef" :model="form" :rules="rules" label-width="80px">
+      <el-form class="catalog-form" ref="editRef" :model="form" :rules="rules" label-width="80px">
         <el-form-item label="房型名称" prop="name">
           <el-input v-model.trim="form.name" maxlength="50" placeholder="请输入房型名称" />
         </el-form-item>

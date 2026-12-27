@@ -1,0 +1,40 @@
+// 监控概览共用标题、指标行和宽屏分栏。
+.monitor-sheet {
+  container: monitor / inline-size;
+
+  .sections {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 32px clamp(28px, 4cqi, 72px);
+    padding-top: 26px;
+  }
+  .wide { grid-column: 1 / -1; }
+  section { min-width: 0; }
+  h2 {
+    margin: 0 0 14px;
+    font: 700 21px/1.5 var(--serif);
+    letter-spacing: .05em;
+    color: var(--ink);
+  }
+  dl {
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: clamp(28px, 4cqi, 72px);
+  }
+  dl > div {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding: 13px 0;
+    border-bottom: 1px solid var(--rule);
+    line-height: 1.6;
+  }
+  dt { min-width: 6em; color: var(--secondary); font-weight: 400; }
+  dd { min-width: 0; margin: 0; overflow-wrap: anywhere; color: var(--ink); }
+}
+
+@container monitor (max-width: 720px) {
+  .monitor-sheet .sections, .monitor-sheet dl { grid-template-columns: minmax(0, 1fr); }
+  .monitor-sheet .sections { gap: 24px; padding-top: 20px; }
+}

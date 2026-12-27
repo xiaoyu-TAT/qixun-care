@@ -80,7 +80,8 @@ const points = computed(() => series.value.map(item => {
   return [new Date(item.eventTime).getTime(), value]
 }).filter(([, value]) => Number.isFinite(value)))
 const option = computed(() => ({
-  color: ['#008777'],
+  color: ['#bb724a'],
+  textStyle: { color: '#998575' },
   grid: { top: 34, left: 54, right: 48, bottom: 34 },
   tooltip: { trigger: 'axis', renderMode: 'richText' },
   xAxis: { type: 'time', splitNumber: 5, axisLabel: { hideOverlap: true } },

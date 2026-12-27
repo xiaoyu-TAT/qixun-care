@@ -1,0 +1,218 @@
+#app .app-wrapper {
+  --qx-navbar-height: 62px;
+  --shell-bg: #fffcf7;
+  --shell-surface: #f9f4ec;
+  --sky: linear-gradient(90deg, var(--shell-bg), #fdf4e9 27%, #fae1d1 75%, #f9e4d8);
+  --shell-line: #ece3d7;
+  --shell-ink: #332a25;
+  --shell-text: #534b42;
+  --shell-muted: #796d60;
+  --shell-accent: var(--brand);
+  --shell-hover: #f4ebdf;
+  --shell-sand: #f3e1cd;
+  --shell-gold: #b58243;
+  background: var(--shell-bg);
+
+  html.dark &, .sidebar-container.theme-dark {
+    --shell-bg: #2b2824;
+    --sky: linear-gradient(90deg, var(--shell-bg), #3c302c 40%, #4b3931 80%, #43342f);
+    --shell-surface: #2b2824;
+    --shell-line: #474137;
+    --shell-ink: #f4eee5;
+    --shell-text: #e0d8cc;
+    --shell-muted: #c1b5a5;
+    --shell-accent: #f1b18f;
+    --shell-hover: #37322d;
+    --shell-sand: #44352c;
+    --shell-gold: #cf9d65;
+  }
+
+  // 长页面滚动到底部时，侧栏下方仍延续与导航相同的底色。
+  &:not(.mobile) {
+    height: auto;
+    min-height: 100%;
+    background: var(--shell-surface);
+    &:has(> .sidebar-container.theme-dark) { background: #2b2824; }
+  }
+  > .main-container { background: var(--shell-bg); }
+  @media (min-width: 761px) {
+    .navbar, .tags-view-container { --qx-gutter: clamp(24px, 3.15vw, 72px); }
+  }
+  .sidebar-container, .navbar, .tags-view-container {
+    --qx-accent: var(--shell-accent);
+    --qx-muted: var(--shell-muted);
+    --qx-ink: var(--shell-ink);
+    --qx-border: var(--shell-line);
+    --qx-soft: var(--shell-hover);
+    --qx-tint: var(--shell-hover);
+  }
+
+  .sidebar-container {
+    --nav-line: var(--shell-line);
+    --nav-selected: var(--shell-sand);
+    --nav-hover: var(--shell-hover);
+    --nav-active: var(--shell-accent);
+    background: var(--shell-surface);
+
+    .sidebar-logo-container, .el-menu { background: transparent; }
+    .sidebar-logo-link { color: var(--shell-ink); gap: 9px; }
+    .sidebar-logo { width: 36px; height: 36px; }
+    .sidebar-title {
+      font: 700 16px/1.5 "Songti SC", "STSong", "Noto Serif CJK SC", SimSun, serif;
+      letter-spacing: .055em;
+    }
+    .el-scrollbar__view > .el-menu:not(.el-menu--collapse) {
+      padding: 22px 16px;
+    }
+    .el-menu-item, .el-sub-menu__title {
+      color: var(--shell-text);
+      font-size: 15px;
+      font-weight: 450;
+      letter-spacing: .055em;
+      border-radius: 4px;
+      height: 44px;
+      gap: 15px;
+      margin-bottom: 6px;
+    }
+    .svg-icon { font-size: 19px; color: var(--shell-muted); }
+    .el-sub-menu__title .el-sub-menu__icon-arrow { font-size: 13px; color: var(--shell-muted); }
+    .el-sub-menu.is-active > .el-sub-menu__title {
+      color: var(--shell-accent);
+      .svg-icon { color: inherit; }
+    }
+    .nest-menu .el-menu-item, .nest-menu .el-sub-menu__title {
+      height: 40px;
+      font-size: 14px;
+      margin-bottom: 4px;
+      .svg-icon { font-size: 16px; }
+    }
+    // 顶部导航下的二级菜单可能没有图标，侧栏收起时仍需能辨认入口。
+    .svg-icon:has(> use:is([*|href="#icon-undefined"], [*|href="#icon-#"], [*|href="#icon-"])) {
+      background: linear-gradient(currentColor 0 0) center / 7px 1px no-repeat;
+    }
+    .el-menu--collapse .el-menu-item:has(use:is([*|href="#icon-undefined"], [*|href="#icon-#"], [*|href="#icon-"])) {
+      .svg-icon { display: none; }
+      &::after {
+        content: attr(data-short-title);
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        pointer-events: none;
+        font-size: 13px;
+      }
+    }
+    .el-menu-item.is-active, .el-menu--collapse .el-sub-menu.is-active > .el-sub-menu__title {
+      background: linear-gradient(95deg, var(--nav-selected), transparent);
+      font-weight: 600;
+      color: var(--nav-active);
+      .svg-icon { color: inherit; opacity: 1; }
+    }
+  }
+
+  // 保留菜单下发的图标语义，只给常用图标换上同一笔宽的线条。
+  @supports (mask: none) {
+    @each $name, $path in (
+      dashboard: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+      list: 'M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1',
+      cascader: 'M4 4h16v6H4zM7 10v8h5M12 15h8v6h-8z',
+      enter: 'M3 12h12m-5-5 5 5-5 5M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5',
+      example: 'M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4',
+      peoples: 'M15 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M3 21a8 7 0 0 1 16 0M18 5a4 4 0 0 1 0 7m2 3q2 1 2 5',
+      nested: 'M3 10 12 3l9 7v10H3zM10 20v-7h4v7',
+      monitor: 'M3 4h18v13H3zM8 21h8m-4-4v4M6 11h3l2-4 3 7 2-3h2',
+      chart: 'M4 20v-7h3v7zM11 20V4h3v16zM18 20V9h3v11z',
+      date: 'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M7 3v4m10-4v4M3 10h18M8 15h1m5 0h1',
+      system: 'M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M10 3h4l1 2 2 1 2-.2 2 3.4-1.5 2v1.6l1.5 2-2 3.4-2-.2-2 1-1 2h-4l-1-2-2-1-2 .2-2-3.4 1.5-2v-1.6L3 9.2l2-3.4L7 6l2-1z',
+      tool: 'M3 7h18v13H3zM8 7V4h8v3M3 12h18m-9-1v3',
+      fullscreen: 'M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5',
+      exit-fullscreen: 'M8 4v5H3m13-5v5h5M8 20v-5H3m13 5v-5h5',
+      size: 'M3 7V5h12v2M9 5v15m-3 0h6m2-8h7m-3.5 0v8'
+    ) {
+      :is(.sidebar-container, .navbar) .svg-icon:has(> use[*|href="#icon-#{$name}"]) {
+        background: currentColor;
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='#{$path}'/%3E%3C/svg%3E") center / contain no-repeat;
+      }
+    }
+  }
+
+  .navbar {
+    background: var(--sky);
+    border-bottom: none;
+    .right-menu { gap: 6px; --qx-muted: var(--shell-text); }
+    .right-menu-item, .hamburger-container { height: 38px; min-width: 38px; border-radius: 4px; }
+    .right-menu .svg-icon { font-size: 19px; }
+    .app-breadcrumb { letter-spacing: .035em; }
+    .el-breadcrumb__inner a { color: var(--shell-muted); }
+    .el-breadcrumb__inner a:hover { color: var(--shell-accent); }
+    .el-breadcrumb__separator { color: color-mix(in srgb, var(--shell-muted) 55%, transparent); font-weight: 400; }
+    .topmenu-container { --el-menu-bg-color: transparent; --el-menu-hover-bg-color: var(--shell-hover); }
+    .user-avatar { width: 32px; height: 32px; }
+    .avatar-container { margin-left: 10px; }
+    .avatar-wrapper { gap: 9px; letter-spacing: .035em; }
+    .open-search { height: 36px; border-radius: 4px; letter-spacing: .04em; }
+    @media (min-width: 1121px) {
+      .open-search {
+        min-width: 98px;
+        margin-right: 14px;
+        background: transparent;
+        border: 0;
+        &:hover { color: var(--shell-accent); }
+      }
+    }
+  }
+
+  .tags-view-container {
+    background: var(--sky);
+    border-color: transparent;
+    .tags-view-item {
+      letter-spacing: .045em;
+      padding: 0 10px;
+      margin-left: 9px;
+      &:first-of-type { margin-left: calc(var(--qx-gutter) - 8px); }
+      &.active { color: var(--shell-accent); border-bottom-color: var(--shell-gold); }
+    }
+  }
+  // 宽屏保留上级路径，把当前页面交给同一行的页签表示。
+  @media (min-width: 1160px) {
+    .main-container.hasTagsView:has(.navbar > .breadcrumb-container) {
+      --qx-header-height: var(--qx-navbar-height);
+      > :has(> .navbar) {
+        display: grid;
+        grid-template-columns: auto auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 12px;
+        height: var(--qx-header-height);
+        padding-inline: calc(clamp(24px, 3.15vw, 72px) - 6px);
+        background: var(--sky);
+      }
+      .navbar { display: contents; }
+      &:has(.tags-view-item[data-path="/index"]) .el-breadcrumb__item:first-child { display: none; }
+      .breadcrumb-container {
+        .el-breadcrumb__item:last-child, .el-breadcrumb__item:nth-last-child(2) .el-breadcrumb__separator { display: none; }
+      }
+      .breadcrumb-container:has(.el-breadcrumb__item:nth-child(3)) {
+        padding-right: 20px;
+        border-right: 1px solid var(--shell-line);
+      }
+      .right-menu { grid-column: 4; grid-row: 1; }
+      .tags-view-container {
+        position: relative;
+        background: none;
+        min-width: 0;
+        height: 100%;
+        padding-top: calc((var(--qx-navbar-height) - var(--qx-tabs-height)) / 2);
+        border: 0;
+        .tags-view-item:first-of-type { margin-left: 0; }
+        .tags-view-item:last-of-type { margin-right: 0; }
+        .tags-view-item { font-size: 14px; border-width: 1px; }
+        .tags-view-item.active { font-weight: 500; }
+      }
+    }
+  }
+  @media (max-width: 750px) {
+    --qx-navbar-height: 58px;
+    .navbar .right-menu { gap: 2px; }
+    .navbar .right-menu-item, .navbar .hamburger-container { min-width: 34px; }
+  }
+}

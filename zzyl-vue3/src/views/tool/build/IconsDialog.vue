@@ -4,7 +4,7 @@
       @close="onClose">
       <template #header="{ close, titleId, titleClass }">
         选择图标
-        <el-input v-model="key" size="small" :style="{ width: '260px' }" placeholder="请输入图标名称" prefix-icon="Search"
+        <el-input v-model="key" size="small" style="width: min(260px, 100%)" placeholder="请输入图标名称" prefix-icon="Search"
           clearable />
       </template>
       <ul class="icon-ul">
@@ -55,29 +55,34 @@ watch(key, (val) => {
 .icon-ul {
   margin: 0;
   padding: 0;
-  font-size: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(120px, 100%), 1fr));
+  gap: 4px;
 
   li {
     list-style-type: none;
     text-align: center;
-    font-size: 14px;
-    display: inline-flex;
-    width: 16.66%;
+    font-size: 13px;
+    color: var(--secondary);
+    border-radius: 5px;
+    display: flex;
     box-sizing: border-box;
     height: 108px;
-    padding: 6px 6px 6px 6px;
+    padding: 6px;
+    overflow-wrap: anywhere;
     cursor: pointer;
     overflow: hidden;
     align-items: center;
     justify-content: center;
 
     &:hover {
-      background: #f2f2f2;
+      background: var(--soft);
+      color: var(--ink);
     }
 
     &.active-item {
-      background: #e1f3fb;
-      color: #7a6df0
+      background: var(--qx-tint);
+      color: var(--brand);
     }
 
     i {

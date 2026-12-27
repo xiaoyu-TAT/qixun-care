@@ -1,30 +1,30 @@
 <template>
   <div class="app-container">
-    <el-row :gutter="20">
+    <div class="directory">
       <splitpanes :horizontal="appStore.device === 'mobile'" class="default-theme">
         <!--部门数据-->
-        <pane size="16">
-          <el-col>
-            <div class="head-container">
-              <el-input v-model="deptName" placeholder="请输入部门名称" clearable prefix-icon="Search" style="margin-bottom: 20px" />
-            </div>
-            <div class="head-container">
+        <pane size="19">
+          <aside class="departments">
+            <h2>部门</h2>
+            <el-input v-model="deptName" placeholder="请输入部门名称" clearable prefix-icon="Search" aria-label="搜索部门" />
+            <div class="tree-scroll">
               <el-tree :data="deptOptions" :props="{ label: 'label', children: 'children' }" :expand-on-click-node="false" :filter-node-method="filterNode" ref="deptTreeRef" node-key="id" highlight-current default-expand-all @node-click="handleNodeClick" />
             </div>
-          </el-col>
+          </aside>
         </pane>
         <!--用户数据-->
-        <pane size="84">
-          <el-col>
+        <pane size="81">
+          <section class="members">
+            <h2>用户列表</h2>
             <el-form :model="queryParams" ref="queryRef" :inline="true" v-show="showSearch" label-width="68px">
               <el-form-item label="用户名称" prop="userName">
-                <el-input v-model="queryParams.userName" placeholder="请输入用户名称" clearable style="width: 240px" @keyup.enter="handleQuery" />
+                <el-input v-model="queryParams.userName" placeholder="请输入用户名称" clearable @keyup.enter="handleQuery" />
               </el-form-item>
               <el-form-item label="手机号码" prop="phonenumber">
-                <el-input v-model="queryParams.phonenumber" placeholder="请输入手机号码" clearable style="width: 240px" @keyup.enter="handleQuery" />
+                <el-input v-model="queryParams.phonenumber" placeholder="请输入手机号码" clearable @keyup.enter="handleQuery" />
               </el-form-item>
               <el-form-item label="状态" prop="status">
-                <el-select v-model="queryParams.status" placeholder="用户状态" clearable style="width: 240px">
+                <el-select v-model="queryParams.status" placeholder="用户状态" clearable>
                   <el-option v-for="dict in sys_normal_disable" :key="dict.value" :label="dict.label" :value="dict.value" />
                 </el-select>
               </el-form-item>
@@ -57,15 +57,16 @@
             </el-row>
 
             <el-table v-loading="loading" :data="userList" @selection-change="handleSelectionChange">
-              <el-table-column type="selection" width="50" align="center" />
-              <el-table-column label="用户编号" align="center" key="userId" prop="userId" v-if="columns[0].visible" />
-              <el-table-column label="用户名称" align="center" key="userName" prop="userName" v-if="columns[1].visible" :show-overflow-tooltip="true" />
-              <el-table-column label="用户昵称" align="center" key="nickName" prop="nickName" v-if="columns[2].visible" :show-overflow-tooltip="true" />
-              <el-table-column label="部门" align="center" key="deptName" prop="dept.deptName" v-if="columns[3].visible" :show-overflow-tooltip="true" />
-              <el-table-column label="手机号码" align="center" key="phonenumber" prop="phonenumber" v-if="columns[4].visible" width="120" />
-              <el-table-column label="状态" align="center" key="status" v-if="columns[5].visible">
+              <el-table-column type="selection" width="38" align="center" />
+              <el-table-column label="用户编号" min-width="74" align="center" key="userId" prop="userId" v-if="columns[0].visible" />
+              <el-table-column label="用户名称" min-width="90" align="center" key="userName" prop="userName" v-if="columns[1].visible" :show-overflow-tooltip="true" />
+              <el-table-column label="用户昵称" min-width="86" align="center" key="nickName" prop="nickName" v-if="columns[2].visible" :show-overflow-tooltip="true" />
+              <el-table-column label="部门" min-width="86" align="center" key="deptName" prop="dept.deptName" v-if="columns[3].visible" :show-overflow-tooltip="true" />
+              <el-table-column label="手机号码" align="center" key="phonenumber" prop="phonenumber" v-if="columns[4].visible" width="110" />
+              <el-table-column label="状态" width="58" align="center" key="status" v-if="columns[5].visible">
                 <template #default="scope">
                   <el-switch
+                    aria-label="用户状态"
                     v-model="scope.row.status"
                     active-value="0"
                     inactive-value="1"
@@ -73,33 +74,33 @@
                   ></el-switch>
                 </template>
               </el-table-column>
-              <el-table-column label="创建时间" align="center" prop="createTime" v-if="columns[6].visible" width="160">
+              <el-table-column label="创建时间" align="center" prop="createTime" v-if="columns[6].visible" width="156">
                 <template #default="scope">
                   <span>{{ parseTime(scope.row.createTime) }}</span>
                 </template>
               </el-table-column>
-              <el-table-column label="操作" align="center" width="150" class-name="small-padding fixed-width">
+              <el-table-column label="操作" fixed="right" align="center" width="134" class-name="small-padding fixed-width">
                 <template #default="scope">
                   <el-tooltip content="修改" placement="top" v-if="scope.row.userId !== 1">
-                    <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:user:edit']"></el-button>
+                    <el-button link type="primary" icon="Edit" aria-label="修改" @click="handleUpdate(scope.row)" v-hasPermi="['system:user:edit']"></el-button>
                   </el-tooltip>
                   <el-tooltip content="删除" placement="top" v-if="scope.row.userId !== 1">
-                    <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:user:remove']"></el-button>
+                    <el-button link type="danger" icon="Delete" aria-label="删除" @click="handleDelete(scope.row)" v-hasPermi="['system:user:remove']"></el-button>
                   </el-tooltip>
                   <el-tooltip content="重置密码" placement="top" v-if="scope.row.userId !== 1">
-                    <el-button link type="primary" icon="Key" @click="handleResetPwd(scope.row)" v-hasPermi="['system:user:resetPwd']"></el-button>
+                    <el-button link type="primary" icon="Key" aria-label="重置密码" @click="handleResetPwd(scope.row)" v-hasPermi="['system:user:resetPwd']"></el-button>
                   </el-tooltip>
                   <el-tooltip content="分配角色" placement="top" v-if="scope.row.userId !== 1">
-                    <el-button link type="primary" icon="CircleCheck" @click="handleAuthRole(scope.row)" v-hasPermi="['system:user:edit']"></el-button>
+                    <el-button link type="primary" icon="CircleCheck" aria-label="分配角色" @click="handleAuthRole(scope.row)" v-hasPermi="['system:user:edit']"></el-button>
                   </el-tooltip>
                 </template>
               </el-table-column>
             </el-table>
             <pagination v-show="total > 0" :total="total" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" @pagination="getList" />
-          </el-col>
+          </section>
         </pane>
       </splitpanes>
-    </el-row>
+    </div>
 
     <!-- 添加或修改用户配置对话框 -->
     <el-dialog :title="title" v-model="open" width="600px" append-to-body>
@@ -536,3 +537,64 @@ function submitForm() {
 getDeptTree()
 getList()
 </script>
+
+<style scoped lang="scss">
+.directory {
+  padding-top: 20px;
+  h2 {
+    margin: 0 0 12px;
+    color: var(--ink);
+    font: 700 20px/1.55 var(--serif);
+    letter-spacing: .05em;
+  }
+  :deep(.splitpanes.default-theme .splitpanes__pane) { background: var(--paper); }
+  :deep(.splitpanes.default-theme .splitpanes__splitter) {
+    background: var(--paper);
+    border-color: var(--rule);
+    &::before, &::after { background: var(--line); }
+    &:hover { background: var(--soft); }
+    &:hover::before, &:hover::after { background: var(--brand); }
+  }
+  :deep(.splitpanes--vertical > .splitpanes__pane) { height: auto; min-width: 0; }
+  .splitpanes--vertical .departments { padding-right: clamp(12px, 1.6vw, 28px); }
+  .splitpanes--vertical .members { padding-left: clamp(12px, 1.6vw, 28px); }
+  .splitpanes--horizontal {
+    height: max(920px, 100dvh);
+    :deep(.splitpanes__pane) { overflow: auto; }
+    .members { padding-top: 14px; }
+  }
+}
+.departments {
+  :deep(.el-input__wrapper) {
+    min-height: 38px;
+    padding-inline: 4px;
+    background: transparent;
+    border-radius: 0;
+    box-shadow: 0 1px var(--line);
+    &:hover, &.is-focus { box-shadow: 0 1.5px var(--brand); }
+  }
+}
+.tree-scroll {
+  overflow: auto;
+  max-height: max(340px, calc(100vh - var(--qx-header-height) - 260px));
+  margin-block: 14px;
+  .el-tree {
+    min-width: max-content;
+    --el-tree-node-content-height: 38px;
+    --el-tree-node-hover-bg-color: var(--soft);
+  }
+  :deep(.el-tree-node__content) { padding-right: 8px; border-radius: 5px; }
+  :deep(.is-current > .el-tree-node__content) { font-weight: 600; }
+}
+.members {
+  .el-table { border-top: 1px solid var(--line); }
+  :deep(.el-table .cell) { padding-inline: 6px; }
+  :deep(.el-table .cell .el-button.is-link) {
+    width: 28px;
+    min-height: 30px;
+    margin: 0 1px;
+    font-size: 16px;
+    &:hover { background: var(--soft); }
+  }
+}
+</style>

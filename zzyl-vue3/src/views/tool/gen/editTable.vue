@@ -1,14 +1,15 @@
 <template>
-  <el-card>
+  <div class="app-container gen-editor">
     <el-tabs v-model="activeName">
       <el-tab-pane label="基本信息" name="basic">
         <basic-info-form ref="basicInfo" :info="info" />
       </el-tab-pane>
       <el-tab-pane label="字段信息" name="columnInfo">
+        <p class="field-hint">拖动序号或字段列名可调整顺序</p>
         <el-table ref="dragTable" :data="columns" row-key="columnId" :max-height="tableHeight">
-          <el-table-column label="序号" type="index" min-width="5%" class-name="allowDrag"/>
-          <el-table-column label="字段列名" prop="columnName" min-width="10%" :show-overflow-tooltip="true" class-name="allowDrag"/>
-          <el-table-column label="字段描述" min-width="10%">
+          <el-table-column label="序号" type="index" min-width="56" class-name="allowDrag" fixed="left" />
+          <el-table-column label="字段列名" prop="columnName" min-width="140" :show-overflow-tooltip="true" class-name="allowDrag" fixed="left" />
+          <el-table-column label="字段描述" min-width="132">
             <template #default="scope">
               <el-input v-model="scope.row.columnComment"></el-input>
             </template>
@@ -16,10 +17,10 @@
           <el-table-column
             label="物理类型"
             prop="columnType"
-            min-width="10%"
+            min-width="108"
             :show-overflow-tooltip="true"
           />
-          <el-table-column label="Java类型" min-width="11%">
+          <el-table-column label="Java 类型" min-width="148">
             <template #default="scope">
               <el-select v-model="scope.row.javaType">
                 <el-option label="Long" value="Long" />
@@ -35,33 +36,33 @@
               </el-select>
             </template>
           </el-table-column>
-          <el-table-column label="java属性" min-width="10%">
+          <el-table-column label="Java 属性" min-width="136">
             <template #default="scope">
               <el-input v-model="scope.row.javaField"></el-input>
             </template>
           </el-table-column>
 
-          <el-table-column label="插入" min-width="5%">
+          <el-table-column label="插入" min-width="58">
             <template #default="scope">
               <el-checkbox true-label="1" false-label="0" v-model="scope.row.isInsert"></el-checkbox>
             </template>
           </el-table-column>
-          <el-table-column label="编辑" min-width="5%">
+          <el-table-column label="编辑" min-width="58">
             <template #default="scope">
               <el-checkbox true-label="1" false-label="0" v-model="scope.row.isEdit"></el-checkbox>
             </template>
           </el-table-column>
-          <el-table-column label="列表" min-width="5%">
+          <el-table-column label="列表" min-width="58">
             <template #default="scope">
               <el-checkbox true-label="1" false-label="0" v-model="scope.row.isList"></el-checkbox>
             </template>
           </el-table-column>
-          <el-table-column label="查询" min-width="5%">
+          <el-table-column label="查询" min-width="58">
             <template #default="scope">
               <el-checkbox true-label="1" false-label="0" v-model="scope.row.isQuery"></el-checkbox>
             </template>
           </el-table-column>
-          <el-table-column label="查询方式" min-width="10%">
+          <el-table-column label="查询方式" min-width="116">
             <template #default="scope">
               <el-select v-model="scope.row.queryType">
                 <el-option label="=" value="EQ" />
@@ -75,12 +76,12 @@
               </el-select>
             </template>
           </el-table-column>
-          <el-table-column label="必填" min-width="5%">
+          <el-table-column label="必填" min-width="58">
             <template #default="scope">
               <el-checkbox true-label="1" false-label="0" v-model="scope.row.isRequired"></el-checkbox>
             </template>
           </el-table-column>
-          <el-table-column label="显示类型" min-width="12%">
+          <el-table-column label="显示类型" min-width="142">
             <template #default="scope">
               <el-select v-model="scope.row.htmlType">
                 <el-option label="文本框" value="input" />
@@ -95,7 +96,7 @@
               </el-select>
             </template>
           </el-table-column>
-          <el-table-column label="字典类型" min-width="12%">
+          <el-table-column label="字典类型" min-width="165">
             <template #default="scope">
               <el-select v-model="scope.row.dictType" clearable filterable placeholder="请选择">
                 <el-option
@@ -104,7 +105,7 @@
                   :label="dict.dictName"
                   :value="dict.dictType">
                   <span style="float: left">{{ dict.dictName }}</span>
-                  <span style="float: right; color: #8492a6; font-size: 13px">{{ dict.dictType }}</span>
+                  <span class="dict-type">{{ dict.dictType }}</span>
               </el-option>
               </el-select>
             </template>
@@ -115,13 +116,11 @@
         <gen-info-form ref="genInfo" :info="info" :tables="tables" />
       </el-tab-pane>
     </el-tabs>
-    <el-form label-width="100px">
-      <div style="text-align: center;margin-left:-100px;margin-top:10px;">
-        <el-button type="primary" @click="submitForm()">提交</el-button>
-        <el-button @click="close()">返回</el-button>
-      </div>
-    </el-form>
-  </el-card>
+    <footer>
+      <el-button type="primary" @click="submitForm()">提交</el-button>
+      <el-button @click="close()">返回</el-button>
+    </footer>
+  </div>
 </template>
 
 <script setup name="GenEdit">
@@ -212,3 +211,41 @@ onMounted(() => {
   })
 })
 </script>
+
+<style scoped lang="scss">
+.gen-editor {
+  container-type: inline-size;
+  .el-tabs { padding-top: 12px; }
+  :deep(.el-tabs__item) {
+    font: 700 18px/1.45 var(--serif);
+    height: 50px;
+    letter-spacing: .05em;
+  }
+  :deep(.el-form) { padding-top: 12px; }
+  :deep(.el-form-item__label) { color: var(--secondary); align-items: center; gap: 6px; }
+  :deep(td.allowDrag) { cursor: grab; color: var(--brand); }
+  :deep(.sortable-ghost) { background: var(--qx-tint) !important; color: var(--brand) !important; }
+  :deep(.el-table__cell .cell) { padding-inline: 7px; }
+  :deep(.el-table td.el-table__cell) { padding-block: 9px; }
+  footer {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 20px;
+  }
+}
+.field-hint { color: var(--secondary); margin: 0 0 14px; font-size: 13px; }
+.dict-type { float: right; padding-left: 12px; color: var(--secondary); font-size: 13px; }
+@container (max-width: 820px) {
+  .gen-editor :deep(.el-form .el-col-12) { flex-basis: 100%; max-width: 100%; }
+}
+@container (max-width: 520px) {
+  .gen-editor :deep(.el-table .el-table-fixed-column--left) {
+    position: relative;
+    left: auto !important;
+    &::before { display: none; }
+  }
+  .gen-editor :deep(.el-form-item) { flex-direction: column; }
+  .gen-editor :deep(.el-form-item__label) { width: auto !important; justify-content: flex-start; }
+  .gen-editor :deep(.el-tabs__item) { font-size: 16px; padding-inline: 10px; }
+}
+</style>

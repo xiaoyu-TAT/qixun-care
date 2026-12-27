@@ -5,15 +5,14 @@
       <el-tab-pane label="表单属性" name="form" />
     </el-tabs>
     <div class="field-box">
-      <a class="document-link" target="_blank" :href="documentLink" title="查看组件文档">
+      <a class="document-link" target="_blank" :href="documentLink" title="查看组件文档" aria-label="查看组件文档">
         <el-icon>
           <Link />
         </el-icon>
       </a>
       <el-scrollbar class="right-scrollbar">
         <!-- 组件属性 -->
-        <el-form v-show="currentTab === 'field' && showField" size="default" label-width="90px" label-position="top"
-          style="">
+        <el-form v-show="currentTab === 'field' && showField" size="default" label-width="90px" label-position="top">
           <el-form-item v-if="activeData.changeTag" label="组件类型">
             <el-select v-model="activeData.tagIcon" placeholder="请选择组件类型" :style="{ width: '100%' }" @change="tagChange">
               <el-option-group v-for="group in tagList" :key="group.label" :label="group.label">
@@ -764,45 +763,33 @@ function tagChange(tagIcon) {
 
 <style lang="scss" scoped>
 .right-board {
-  width: 350px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+
   :deep(.el-slider) { margin-inline: 12px 22px; width: calc(100% - 34px); }
-  position: absolute;
-  right: 0;
-  top: 0;
-  padding-top: 3px;
-
-  &:deep() {
-    .el-tabs__header {
-      margin: 0;
-    }
-
-    .el-input-group__append .el-button {
-      display: inline-flex;
-    }
+  :deep(.el-input-group__append .el-button) { display: inline-flex; }
+  :deep(.el-tabs__header) { margin: 0; }
+  :deep(.el-tabs__item) {
+    height: 52px;
+    font: 700 17px/1.5 var(--serif);
+    letter-spacing: .05em;
   }
-
+  :deep(.el-form-item__label) { color: var(--secondary); margin-bottom: 7px; }
+  :deep(.el-divider__text) { font: 700 16px/1.5 var(--serif); }
   .field-box {
     position: relative;
-    height: calc(100vh - var(--qx-header-height) - 42px);
-    box-sizing: border-box;
+    flex: 1;
+    min-height: 0;
     overflow: hidden;
   }
-
-  .el-scrollbar {
-    height: 100%;
-
-    &:deep() {
-      .el-scrollbar__view {
-        padding: 30px 20px;
-      }
-
-    }
-  }
+  .right-scrollbar :deep(.el-scrollbar__view) { padding: 20px 22px 34px; }
 }
 
 .reg-item {
-  padding: 12px 6px;
-  background: var(--el-border-color-extra-light);
+  padding: 12px;
+  margin-block: 14px;
+  background: var(--soft);
   position: relative;
   border-radius: 4px;
 
@@ -813,12 +800,12 @@ function tagChange(tagIcon) {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 16px;
-    height: 16px;
-    line-height: 16px;
-    background: rgba(0, 0, 0, .2);
+    width: 20px;
+    height: 20px;
+    background: var(--paper);
+    border: 1px solid var(--rule);
     border-radius: 50%;
-    color: #fff;
+    color: var(--negative);
     z-index: 1;
     cursor: pointer;
     font-size: 12px;
@@ -827,12 +814,12 @@ function tagChange(tagIcon) {
 
 .select-item {
   display: flex;
-  border: 1px dashed #fff;
+  border: 1px dashed transparent;
   box-sizing: border-box;
 
   & .close-btn {
     cursor: pointer;
-    color: #f56c6c;
+    color: var(--negative);
   }
 
   & .el-input+.el-input {
@@ -845,14 +832,14 @@ function tagChange(tagIcon) {
 }
 
 .select-item.sortable-chosen {
-  border: 1px dashed #409eff;
+  border: 1px dashed var(--brand);
 }
 
 .select-line-icon {
   line-height: 32px;
   font-size: 22px;
   padding: 0 4px;
-  color: #777;
+  color: var(--secondary);
 }
 
 .option-drag {
@@ -874,18 +861,18 @@ function tagChange(tagIcon) {
 .document-link {
   position: absolute;
   display: flex;
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
   top: 0;
-  left: 0;
-  cursor: pointer;
-  background: #409eff;
+  right: 0;
+  background: var(--qx-tint);
   z-index: 1;
-  border-radius: 0 0 6px 0;
+  border-radius: 0 0 0 6px;
   justify-content: center;
   align-items: center;
-  color: #fff;
-  font-size: 18px;
+  color: var(--brand);
+  font-size: 16px;
+  &:hover { background: var(--soft); }
 }
 
 .node-label {
@@ -893,7 +880,7 @@ function tagChange(tagIcon) {
 }
 
 .node-icon {
-  color: #bebfc3;
+  color: var(--secondary);
 }
 
 .custom-tree-node {

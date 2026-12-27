@@ -16,7 +16,6 @@
         <sidebar-item
           v-for="(route, index) in sidebarRouters"
           :key="route.path + index"
-          :class="{ 'system-section': route.path === '/system' }"
           :item="route"
           :base-path="route.path"
         />

@@ -83,7 +83,7 @@ VITE_API_TARGET=http://127.0.0.1:8081
 
 ## 构建
 
-三套环境通过 `VITE_APP_TITLE` 统一设置站点标题。登录和注册共用[账号页面布局](src/components/AuthLayout/index.vue)与[院落插画](src/assets/images/qixun-garden.webp)。侧栏、表单构建和账号页面使用[栖巡标志](src/assets/logo/qixun.svg)，浏览器标签使用[同图形的图标](public/favicon.ico)。品牌素材随仓库分发，不依赖本机的 `Picture/` 目录。
+三套环境通过 `VITE_APP_TITLE` 统一设置站点标题。登录和注册使用[暮野封面](src/assets/images/evening-pasture.webp)，侧栏、表单构建和账号页面使用[栖巡标志](src/assets/logo/horizon.svg)。普通工作页由 [AppMain](src/layout/components/AppMain.vue) 读取路由标题，需显示日期、记录数等信息的页面可直接使用 [FolioHead](src/components/FolioHead/index.vue)。横景、题字字体和[字体许可](public/licenses/)随前端分发，表单、弹窗与表格共用 [全局样式](src/assets/styles/index.scss)。
 
 - `npm run build` 和 `npm run build:prod` 生成生产包至 `dist/`，接口前缀为 `/prod-api`。
 - `npm run build:stage` 生成预发布包，接口前缀为 `/stage-api`。

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none">
+  <title>栖巡</title>
+  <clipPath id="disc"><circle cx="24" cy="24" r="22"/></clipPath>
+  <g clip-path="url(#disc)">
+    <path fill="#CB734C" d="M0 26V0H48V23C37 28 30 28 22 24S8 21 0 26Z"/>
+    <path fill="#A35236" d="M0 29C11 22 17 24 26 28 17 28 7 34 0 42Z"/>
+    <path fill="#8D432E" d="M2 43C12 32 20 31 32 30 40 30 45 27 50 24V51H2Z"/>
+  </g>
+  <circle cx="28" cy="15.5" r="5.8" fill="#FFF3D7"/>
+</svg>

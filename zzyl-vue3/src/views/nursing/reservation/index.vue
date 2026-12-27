@@ -13,7 +13,7 @@
         aria-label="预约状态" @change="search">
         <el-option v-for="(state, i) in states" :key="i" :label="state" :value="i" />
       </el-select>
-      <el-button icon="Refresh" @click="reload">刷新</el-button>
+      <el-button link icon="Refresh" @click="reload">刷新</el-button>
       <el-button v-hasPermi="['nursing:reservation:edit']" class="add-slot" type="primary" icon="Plus" @click="openSlot()">
         新增时段
       </el-button>
@@ -64,13 +64,13 @@
               <div class="slot-head">
                 <time>{{ slot.time.slice(11, 16) }}</time>
                 <span>{{ types[slot.type] }}</span>
-                <el-tag size="small" :type="slot.enabled ? 'success' : 'info'">{{ slot.enabled ? '开放' : '暂停' }}</el-tag>
+                <span class="availability">{{ slot.enabled ? '开放' : '暂停' }}</span>
               </div>
               <div class="slot-usage">
                 <span>已约 {{ slot.booked }} / {{ slot.capacity }} 人</span>
                 <strong v-if="slot.enabled">{{ slot.capacity === slot.booked ? '已约满' : '剩余 ' + (slot.capacity - slot.booked) + ' 人' }}</strong>
               </div>
-              <el-progress :percentage="Math.round(100 * slot.booked / slot.capacity)" :show-text="false" aria-label="预约占比" />
+              <el-progress :percentage="Math.round(100 * slot.booked / slot.capacity)" :show-text="false" :stroke-width="4" aria-label="预约占比" />
               <el-button v-hasPermi="['nursing:reservation:edit']" class="edit-slot" link type="primary"
                 @click="openSlot(slot)">调整时段</el-button>
             </div>
@@ -199,30 +199,34 @@ onActivated(() => {
 </script>
 
 <style scoped>
-.visits { color: var(--qx-ink); font-size: 14px; font-variant-numeric: tabular-nums; }
-.filters, .visit-date, .slot-head, .slot-usage { display: flex; align-items: center; gap: 10px; }
-.filters { flex-wrap: wrap; margin-bottom: 14px; }
+.visits { container-type: inline-size; }
+.filters, .visit-date, .slot-head, .slot-usage { display: flex; align-items: center; gap: 12px; }
+.filters { flex-wrap: wrap; gap: 12px 22px; padding-block: 16px 12px; color: var(--secondary); }
 .filters .el-select { width: 130px; }
 .visit-date :deep(.el-input) { width: 160px; }
 .filters .add-slot { margin-left: auto; }
-.hint, .slot-usage, .booked { color: var(--qx-muted); font-size: 13px; line-height: 1.65; }
+.hint, .slot-usage, .booked { color: var(--secondary); font-size: 13px; line-height: 1.65; }
 .hint { margin: 0 0 16px; }
-time { font-weight: 600; color: var(--qx-ink); }
+time { font: 400 21px/1.25 var(--numerals); color: var(--ink); font-variant-numeric: tabular-nums; }
 .slot-empty { display: grid; min-height: 120px; place-items: center; }
-.slot-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 246px), 1fr)); }
-.slot { padding: 18px; border: 1px solid var(--qx-border); border-radius: 14px; }
-.slot-head time { font-size: 20px; }
-.slot-head .el-tag { margin-left: auto; }
-.slot-usage { justify-content: space-between; margin: 16px 0 8px; }
-.slot-usage strong { font-weight: 500; color: var(--qx-ink); }
-.paused { background: var(--qx-canvas); }
-.paused :deep(.el-progress-bar__inner) { background-color: var(--el-text-color-secondary); }
-.edit-slot { display: flex; margin: 14px 0 0 auto; }
+.slot-grid { display: grid; column-gap: clamp(20px, 3cqi, 44px); grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
+.slot { padding: 20px 0 14px; border-top: 1px solid var(--line); }
+.slot-head time { font-size: 27px; }
+.availability { margin-left: auto; color: var(--positive); font-size: 13px; }
+.slot-usage { justify-content: space-between; margin: 14px 0 8px; flex-wrap: wrap; gap: 0 6px; }
+.slot-usage strong { font-weight: 550; color: var(--ink); }
+.slot :deep(.el-progress-bar__inner) { background-color: var(--brand); }
+.paused .availability, .paused time { color: var(--secondary); }
+.paused :deep(.el-progress-bar__inner) { background-color: var(--secondary); }
+.edit-slot { display: flex; margin: 10px 0 0 auto; min-height: 32px; }
 .booked { margin-left: 8px; }
-@media (max-width: 660px) {
+@container (max-width: 740px) {
+  .filters { gap: 10px 16px; }
   .visit-date { width: 100%; }
   .visit-date :deep(.el-input) { flex: 1; }
   .filters .el-select { flex: 1 0 110px; }
-  .filters .add-slot { margin-left: 0; }
+}
+@container (max-width: 435px) {
+  .filters .el-select { flex-basis: calc(50% - 8px); }
 }
 </style>

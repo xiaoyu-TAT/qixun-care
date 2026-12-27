@@ -1,6 +1,6 @@
 <template>
   <section class="health" aria-label="健康趋势">
-    <header>
+    <header class="filters">
       <el-select :model-value="selected" filterable clearable aria-label="在住长者" placeholder="选择在住长者"
         :disabled="!residents.length" @change="choose">
         <el-option v-for="person in residents" :key="person.checkInId" :value="person.checkInId"
@@ -11,7 +11,7 @@
           <el-radio-button :value="7">近 7 天</el-radio-button>
           <el-radio-button :value="30">近 30 天</el-radio-button>
         </el-radio-group>
-        <el-button icon="Refresh" :loading="loading" @click="reload">刷新</el-button>
+        <el-button text icon="Refresh" :loading="loading" @click="reload">刷新</el-button>
       </div>
     </header>
 
@@ -208,22 +208,31 @@ header :deep(.el-select) { width: min(100%, 280px); }
 .period, .hint, .caption span { color: var(--qx-muted); font-size: 13px; line-height: 1.6; }
 .period { margin: 18px 0 12px; }
 .analysis { display: grid; grid-template-columns: minmax(205px, 23%) minmax(0, 1fr); gap: 24px; }
-.indicators { display: grid; gap: 4px; padding: 6px; background: var(--qx-soft); border-radius: 14px; }
-.indicators button { border-radius: 10px; border: 1px solid transparent; padding: 12px 14px; text-align: left; background: transparent; color: inherit; cursor: pointer; }
-.indicators button:hover { background: var(--qx-surface); }
-.indicators button[aria-pressed="true"] { background: var(--qx-surface); border-color: var(--qx-accent); color: var(--qx-accent); }
-strong { display: block; font-size: 23px; margin: 7px 0; overflow-wrap: anywhere; }
+.indicators { display: grid; align-content: start; border-top: 1px solid var(--rule); }
+.indicators button {
+  padding: 14px;
+  text-align: left;
+  color: var(--ink);
+  font-size: 14px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  cursor: pointer;
+}
+.indicators button:hover { background: var(--soft); }
+.indicators button[aria-pressed="true"] { background: var(--soft); box-shadow: inset 2px 0 var(--brand); color: var(--brand); }
+strong { display: block; font: 400 29px/1.25 var(--numerals); margin: 7px 0; overflow-wrap: anywhere; }
 small, .sample, .coverage { color: var(--qx-muted); font-weight: 400; font-size: 13px; }
 .coverage { display: block; margin-top: 5px; }
 .trend { padding-top: 8px; }
 .caption span { color: var(--qx-accent); font-weight: 600; }
-h3 { margin: 0; font-size: 17px; font-weight: 600; }
+h3 { margin: 0; font: 600 20px/1.45 var(--serif); }
 .chart { display: flex; min-width: 0; padding: 14px 14px 26px 0; font-size: 12px; color: var(--qx-muted); }
 .axis { display: flex; flex-direction: column; justify-content: space-between; text-align: right; padding: 14px 14px 14px 0; min-width: 50px; }
 .center { margin: auto 0; }
 .graph { height: 250px; flex: 1; position: relative; }
 .grid { stroke: var(--qx-border); stroke-dasharray: 4; }
-.segment { stroke: var(--qx-accent); stroke-width: 2.5; }
+.segment { stroke: var(--brand); stroke-width: 2; }
 .graph button { border: 0; padding: 0; background: none; position: absolute; transform: translate(-50%, -50%); width: 14px; height: 22px; cursor: pointer; }
 .graph button::after { content: ''; display: inline-block; width: 8px; height: 8px; background: var(--qx-accent); border-radius: 50%; }
 .graph button[aria-pressed="true"]::after { background: var(--qx-surface); box-shadow: 0 0 0 3px var(--qx-accent), 0 0 0 7px var(--qx-tint); }
@@ -247,7 +256,7 @@ td:first-child, th:first-child { text-align: left; }
   .indicators { grid-template-columns: 1fr; }
   .indicators button { display: grid; align-items: center; grid-template-columns: 1fr auto; gap: 4px; padding: 10px; }
   .sample, .coverage { margin: 0; font-size: 12px; }
-  strong { margin: 0; font-size: 18px; text-align: right; }
+  strong { margin: 0; font-size: 23px; text-align: right; }
   .caption { gap: 4px; }
   .graph { height: 180px; }
 }

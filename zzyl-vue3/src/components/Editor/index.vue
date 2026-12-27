@@ -273,4 +273,12 @@ function insertImage(file) {
 .ql-snow .ql-picker.ql-font .ql-picker-item[data-value="monospace"]::before {
   content: "等宽字体";
 }
+
+.editor .ql-toolbar.ql-snow, .editor .ql-container.ql-snow { border-color: var(--line); }
+.editor .ql-toolbar.ql-snow { background: var(--soft); border-radius: 5px 5px 0 0; }
+.editor .ql-container.ql-snow { border-radius: 0 0 5px 5px; }
+.editor .ql-snow .ql-picker, .editor .ql-editor.ql-blank::before { color: var(--secondary); }
+.editor .ql-snow .ql-stroke { stroke: var(--secondary); }
+.editor .ql-snow .ql-fill { fill: var(--secondary); }
+.editor .ql-snow .ql-picker-options { background: var(--paper); }
 </style>

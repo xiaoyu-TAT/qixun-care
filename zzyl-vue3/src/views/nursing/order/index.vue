@@ -12,7 +12,7 @@
         <el-date-picker v-model="query.date" type="date" value-format="YYYY-MM-DD" placeholder="全部日期"
           aria-label="期望服务日期" @change="search" />
       </div>
-      <el-button icon="Refresh" @click="refresh">刷新</el-button>
+      <el-button link icon="Refresh" @click="refresh">刷新</el-button>
     </div>
     <p class="hint">开始前请核对长者和床位。服务人登记完成后生成核对账单，平台不收款。若服务中止，请填写原因。</p>
     <el-table v-loading="loading" :data="rows" row-key="id">
@@ -211,17 +211,19 @@ onActivated(() => {
 </script>
 
 <style scoped>
+.orders { container-type: inline-size; }
 .filters, .filter { display: flex; align-items: center; gap: 10px; }
-.filters { flex-wrap: wrap; gap: 12px 18px; font-size: 14px; color: var(--qx-ink); }
+.filters { flex-wrap: wrap; gap: 12px 28px; padding-block: 16px 2px; color: var(--secondary); }
 .filter .el-select { width: 146px; }
 .filter :deep(.el-date-editor.el-input) { width: 166px; }
-strong { color: var(--qx-ink); font-weight: 600; }
-time { font-variant-numeric: tabular-nums; }
+strong { color: var(--ink); font-size: 15px; font-weight: 600; }
+time { color: var(--ink); font: 400 18px/1.3 var(--numerals); font-variant-numeric: tabular-nums; }
 .hint, .muted { color: var(--qx-muted); }
 .hint { font-size: 13px; line-height: 1.65; margin: 14px 0 18px; }
-.muted { font-size: 12px; }
+.muted { display: block; font-size: 13px; line-height: 1.6; }
+.muted:not(:first-child) { margin-top: 3px; }
 .subject { font-size: 16px; font-weight: 600; line-height: 1.6; }
-@media (max-width: 540px) {
+@container (max-width: 620px) {
   .filter { width: 100%; justify-content: space-between; }
   .filter :deep(.el-date-editor.el-input), .filter .el-select { width: calc(100% - 94px); }
 }

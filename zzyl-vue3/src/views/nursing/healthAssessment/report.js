@@ -1,9 +1,9 @@
 export const risks = {
-  healthy: { label: '健康', type: 'success', color: '#138569' },
-  caution: { label: '提示', type: 'primary', color: '#367dc2' },
-  risk: { label: '风险', type: 'warning', color: '#c48617' },
-  danger: { label: '危险', type: 'danger', color: '#d35834' },
-  severeDanger: { label: '严重危险', type: 'danger', color: '#ac2842' }
+  healthy: { label: '健康', type: 'success', color: 'var(--positive)' },
+  caution: { label: '提示', type: 'primary', color: 'var(--risk-note)' },
+  risk: { label: '风险', type: 'warning', color: 'var(--risk-warning)' },
+  danger: { label: '危险', type: 'danger', color: 'var(--risk-high)' },
+  severeDanger: { label: '严重危险', type: 'danger', color: 'var(--risk-severe)' }
 }
 export const admission = ['已入住', '未入住']
 export const suggestion = ['建议入住', '不建议入住']

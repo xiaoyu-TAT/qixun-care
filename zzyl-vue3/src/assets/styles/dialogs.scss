@@ -1,0 +1,194 @@
+.el-overlay { --el-overlay-color-lighter: rgb(47 32 24 / 40%); }
+.el-dialog:not(.is-fullscreen), .el-message-box, .el-drawer {
+  --el-dialog-border-radius: 9px;
+  --el-dialog-padding-primary: clamp(18px, 2vw, 28px);
+  --el-messagebox-border-radius: 9px;
+  --el-messagebox-padding-primary: 24px;
+  --el-drawer-padding-primary: clamp(16px, 2vw, 28px);
+  box-shadow: 0 20px 65px rgb(50 30 20 / 20%);
+  color: var(--ink);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  .el-dialog__title, .el-message-box__title, .el-drawer__title {
+    color: var(--ink);
+    font: 700 21px/1.4 var(--serif);
+    letter-spacing: .06em;
+    overflow-wrap: anywhere;
+  }
+  .el-dialog__header, .el-drawer__header {
+    margin: 0 0 20px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .el-dialog__header { padding-right: 28px; }
+  .el-dialog__headerbtn {
+    top: calc(var(--el-dialog-padding-primary) - 6px);
+    right: calc(var(--el-dialog-padding-primary) - 8px);
+    height: 38px;
+    width: 38px;
+    font-size: 18px;
+  }
+  .el-dialog__footer, .el-drawer__footer {
+    border-top: 1px solid var(--rule);
+    margin-top: 20px;
+    padding-top: 16px;
+  }
+  .el-dialog__footer:empty { display: none; }
+  .el-dialog__footer .el-button, .el-drawer__footer .el-button, .el-message-box__btns .el-button {
+    min-width: 80px;
+    min-height: 38px;
+  }
+  .el-button + .el-button { margin-left: 10px; }
+  .el-radio-group:has(> .el-radio) { gap: 4px 20px; }
+  .el-radio-group .el-radio { margin-right: 0; }
+  .el-checkbox__label, .el-radio__label { line-height: 1.5; }
+  .el-form-item__label { color: var(--secondary); }
+  .el-form-item:not(.is-error) > .el-form-item__label { font-weight: 500; }
+  .el-form-item__content { min-width: 0; }
+  .el-form-item__error { line-height: 1.3; }
+  .el-form-item__content > :is(.el-input, .el-select, .el-input-number, .el-date-editor, .el-cascader) { max-width: 100%; }
+  .el-form--default > .el-form-item:not(.el-form-item--small) {
+    margin-bottom: 21px;
+    > .el-form-item__label { align-items: center; }
+    .el-input__wrapper, .el-select__wrapper { min-height: 36px; }
+  }
+  .el-form--label-top .el-form-item__label { height: auto; line-height: 1.5; }
+  .el-textarea__inner { line-height: 1.65; padding: 8px 12px; }
+  .el-upload-dragger, .el-upload--picture-card {
+    background: var(--soft);
+    color: var(--secondary);
+    border-color: var(--line);
+    border-radius: 6px;
+    &:hover { border-color: var(--brand); }
+  }
+  .el-upload__tip { color: var(--secondary); line-height: 1.6; }
+  .el-descriptions {
+    --el-descriptions-item-bordered-label-background: var(--soft);
+    --el-descriptions-table-border: 1px solid var(--rule);
+    overflow-x: auto;
+    .el-descriptions__title { font: 700 18px var(--serif); }
+    .el-descriptions__label { color: var(--secondary); font-weight: 500; }
+    .el-descriptions__content { color: var(--ink); }
+    .el-descriptions__cell { line-height: 1.65; overflow-wrap: anywhere; }
+  }
+}
+// 让标题和操作始终可见，长内容只在正文中滚动。
+.el-overlay-dialog:has(> .el-dialog:not(.is-fullscreen)) {
+  display: flex;
+  flex-direction: column;
+}
+.el-dialog:not(.is-fullscreen) {
+  display: flex;
+  flex-direction: column;
+  max-width: calc(100% - 28px);
+  max-height: 92dvh;
+  margin-block: auto;
+  .el-dialog__header, .el-dialog__footer { flex: none; }
+  .el-dialog__body {
+    min-height: 0;
+    overflow: auto;
+    padding: 2px 6px;
+    margin: -2px -6px;
+  }
+  &.check-in-dialog .el-dialog__body {
+    display: flex;
+    flex-direction: column;
+    .el-steps { flex: none; }
+  }
+  .catalog-form {
+    .el-upload--picture-card, .el-upload-list--picture-card .el-upload-list__item {
+      width: 108px;
+      height: 92px;
+    }
+    .el-form-item:last-child { margin-bottom: 0; }
+  }
+}
+.el-dialog:not(.is-fullscreen), .el-drawer {
+  background:
+    url("@/assets/images/distant-hills.svg") right top / min(62%, 365px) auto no-repeat,
+    linear-gradient(transparent, var(--paper)) top / 100% 90px no-repeat,
+    linear-gradient(112deg, var(--paper) 40%, var(--qx-tint)) top / 100% 90px no-repeat,
+    var(--paper);
+}
+.el-message-box { max-width: calc(100% - 32px); }
+.el-message-box__content { line-height: 1.75; overflow-wrap: anywhere; }
+.el-message-box__btns { gap: 8px; }
+.el-drawer { max-width: 100vw; }
+@media (max-width: 620px) {
+  .el-dialog:not(.is-fullscreen) {
+    max-width: calc(100% - 20px);
+    --el-dialog-padding-primary: 16px;
+    .el-dialog__title { font-size: 19px; }
+    .el-dialog__header { margin-bottom: 14px; padding-bottom: 12px; }
+    .el-dialog__footer { margin-top: 12px; padding-top: 12px; }
+    .el-dialog__footer, .el-dialog__footer > .dialog-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+    .el-dialog__footer .el-button { margin-left: 0; min-width: 68px; padding-inline: 12px; }
+    .el-form:not(.el-form--inline) > .el-form-item:not(.el-form-item--small) {
+      flex-direction: column;
+      align-items: stretch;
+      > .el-form-item__label {
+        width: auto !important;
+        justify-content: flex-start;
+        height: auto;
+        line-height: 1.6;
+        margin-bottom: 5px;
+      }
+      > .el-form-item__content { margin-left: 0 !important; }
+    }
+    .el-form-item__content > .el-input-number { flex-shrink: 1; }
+    .el-form > .el-row > .el-col-12:not([class*="el-col-xs"]) {
+      flex: 0 0 100%;
+      max-width: 100%;
+    }
+  }
+  .el-dialog, .el-drawer {
+    .el-descriptions__table.is-bordered {
+      tr { display: grid; grid-template-columns: minmax(78px, 33%) minmax(0, 1fr); }
+      .el-descriptions__cell { width: auto !important; }
+    }
+  }
+}
+
+// 日期范围组件在窄屏上纵向排列两个月份，保留起止日期与时间的编辑框。
+@media (max-width: 780px) {
+  // 输入框接近视口边缘时，上下两侧都可能不足以容纳双月面板。
+  .el-popper:has(> .el-date-range-picker) {
+    position: fixed !important;
+    inset: 50% auto auto 50% !important;
+    transform: translate(-50%, -50%) !important;
+    box-shadow: 0 12px 48px rgb(58 37 23 / 20%);
+    > .el-popper__arrow { display: none; }
+  }
+  .el-popper .el-date-range-picker {
+    max-width: calc(100vw - 24px);
+    .el-picker-panel__body-wrapper {
+      max-height: min(70dvh, 720px);
+      overflow: auto;
+    }
+    .el-picker-panel__body { margin-left: 0; min-width: 0; }
+    .el-picker-panel__sidebar {
+      position: static;
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      padding: 6px;
+      border: none;
+      border-bottom: 1px solid var(--rule);
+    }
+    .el-picker-panel__shortcut { width: auto; }
+    .el-date-range-picker__content { padding: 10px; }
+  }
+}
+@media (max-width: 670px) {
+  .el-popper .el-date-range-picker {
+    width: min(360px, 100vw - 24px);
+    .el-date-range-picker__content {
+      width: 100%;
+      float: none;
+      &.is-left { border-right: 0; border-bottom: 1px solid var(--rule); }
+    }
+    .el-date-range-picker__time-header { display: grid; gap: 4px; }
+    .el-date-range-picker__editors-wrap { display: grid; grid-template-columns: 1fr 1fr; }
+    .el-date-range-picker__time-header > span:not(.el-date-range-picker__editors-wrap) { display: none; }
+  }
+}

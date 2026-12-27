@@ -7,7 +7,7 @@
           <el-radio-button :value="7">近 7 天</el-radio-button>
           <el-radio-button :value="30">近 30 天</el-radio-button>
         </el-radio-group>
-        <el-button icon="Refresh" :loading="loading" @click="load(days)">刷新</el-button>
+        <el-button text icon="Refresh" :loading="loading" @click="load(days)">刷新</el-button>
       </div>
     </header>
     <div v-loading="loading" class="body">
@@ -206,13 +206,13 @@ header { margin-bottom: 16px; }
 p, .dates { font-size: 13px; color: var(--qx-muted); line-height: 1.6; }
 header p, h3 { margin: 0; }
 .analysis { display: grid; grid-template-columns: minmax(205px, 23%) minmax(0, 1fr); align-items: start; gap: 24px; }
-.categories { display: grid; gap: 4px; padding: 6px; background: var(--qx-soft); border-radius: 14px; }
+.categories { display: grid; border-top: 1px solid var(--rule); }
 .categories button {
   display: grid;
   gap: 7px;
   padding: 14px;
-  border-radius: 10px;
-  border: 1px solid transparent;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
   background: transparent;
   color: var(--qx-muted);
   font-size: 14px;
@@ -220,24 +220,24 @@ header p, h3 { margin: 0; }
   cursor: pointer;
   overflow-wrap: anywhere;
 }
-.categories button:hover { background: var(--qx-surface); }
-strong { color: var(--qx-ink); font-size: 22px; font-weight: 600; }
-.categories button[aria-pressed="true"] { border-color: var(--qx-accent); background: var(--qx-surface); color: var(--qx-accent); }
+.categories button:hover { background: var(--soft); }
+strong { color: var(--ink); font: 400 27px/1.25 var(--numerals); }
+.categories button[aria-pressed="true"] { box-shadow: inset 2px 0 var(--brand); background: var(--soft); color: var(--brand); }
 .categories button[aria-pressed="true"] strong { color: inherit; }
 .summary { display: flex; gap: 8px 20px; flex-wrap: wrap; margin-top: 14px; line-height: 1.6; }
-.notice { padding: 8px 12px; border-radius: 8px; background: var(--el-color-warning-light-9); color: var(--el-text-color-regular); }
+.notice { padding: 8px 12px; border-left: 2px solid var(--brand); background: var(--soft); color: var(--el-text-color-regular); }
 .caption span { color: var(--qx-accent); font-weight: 600; font-size: 14px; }
-h3 { font-size: 17px; font-weight: 600; }
+h3 { font: 600 20px/1.45 var(--serif); }
 .plot { height: 180px; display: flex; border-bottom: 1px solid var(--qx-border); background: linear-gradient(var(--el-border-color-lighter) 1px, transparent 1px) 0 0 / 100% 25%; }
 .plot button { border: 0; background: none; flex: 1; padding: 0; display: flex; justify-content: center; align-items: flex-end; cursor: pointer; }
-.plot span { width: 68%; max-width: 48px; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--qx-accent) 45%, var(--qx-surface)); min-height: 2px; }
+.plot span { width: 68%; max-width: 48px; background: color-mix(in srgb, var(--brand) 52%, var(--paper)); min-height: 2px; }
 .plot .chosen span { background: var(--qx-accent); }
 .plot .missing { visibility: hidden; }
 .dates { margin-top: 5px; }
 .rows { max-height: 350px; overflow-y: auto; margin-top: 14px; }
 table { border-collapse: collapse; width: 100%; font-size: 13px; }
 th, td { text-align: right; padding: 12px 8px; border-bottom: 1px solid var(--el-border-color-lighter); font-variant-numeric: tabular-nums; }
-th { position: sticky; top: 0; background: var(--el-bg-color); }
+th { position: sticky; top: 0; background: var(--paper); font-weight: 500; color: var(--secondary); }
 th:first-child, td:first-child { text-align: left; }
 tr.active { background: var(--qx-tint); }
 @container (max-width: 900px) {

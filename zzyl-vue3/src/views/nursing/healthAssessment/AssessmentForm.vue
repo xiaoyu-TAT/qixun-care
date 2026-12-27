@@ -15,7 +15,7 @@
       <el-form-item label="体检报告" required>
         <el-upload ref="upload" drag accept=".pdf,application/pdf" class="report-file"
           :auto-upload="false" :show-file-list="false" :on-change="choose">
-          <el-icon size="24" color="var(--el-color-primary)"><UploadFilled /></el-icon>
+          <el-icon size="24" color="var(--brand)"><UploadFilled /></el-icon>
           <div>{{ file ? file.name : '选择或拖入脱敏 PDF' }}</div>
           <span>{{ file ? '更换报告' : '单个文件不超过 10 MB，须含可提取的文字' }}</span>
         </el-upload>
@@ -101,7 +101,7 @@ async function submit() {
 
 <style scoped>
 .report-file { width: 100%; min-width: 0; }
-.report-file :deep(.el-upload-dragger) { padding: 18px 12px; background: var(--qx-canvas); border-radius: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.report-file :deep(.el-upload-dragger) { padding: 18px 12px; background: var(--qx-canvas); border-radius: 6px; line-height: 1.6; overflow-wrap: anywhere; }
 .report-file span, p { color: var(--el-text-color-regular); font-size: 13px; }
 p { line-height: 1.6; margin: 0; }
 .el-checkbox { height: auto; margin: 12px 0; }

@@ -63,9 +63,6 @@
 .el-form .el-form-item__label {
   font-weight: 500;
 }
-.el-dialog:not(.is-fullscreen) {
-  margin-top: 6vh !important;
-}
 
 .el-dialog.scrollbar .el-dialog__body {
   overflow: auto;
@@ -225,7 +222,7 @@
 
 /* text color */
 .text-navy {
-  color: #1ab394;
+  color: var(--brand);
 }
 
 .text-primary {
@@ -233,23 +230,23 @@
 }
 
 .text-success {
-  color: #1c84c6;
+  color: var(--positive);
 }
 
 .text-info {
-  color: #23c6c8;
+  color: var(--secondary);
 }
 
 .text-warning {
-  color: #f8ac59;
+  color: var(--amber);
 }
 
 .text-danger {
-  color: #ed5565;
+  color: var(--negative);
 }
 
 .text-muted {
-  color: #888888;
+  color: var(--secondary);
 }
 
 /* image */
@@ -277,7 +274,7 @@
 .sortable-ghost{
   opacity: .8;
   color: #fff!important;
-  background: #42b983!important;
+  background: var(--brand)!important;
 }
 
 /* 表格右侧工具栏样式 */
