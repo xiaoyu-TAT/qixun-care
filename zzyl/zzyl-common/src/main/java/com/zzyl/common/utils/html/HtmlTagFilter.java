@@ -15,8 +15,11 @@ import java.util.regex.Pattern;
  *
  * @author ruoyi
  */
-public final class HTMLFilter
+public final class HtmlTagFilter
 {
+    /** 保持 JVM 的断言开关语义，避免 PMD 6 在解析带消息的断言时中断数据流分析。 */
+    private static final boolean ASSERTIONS_ENABLED = HtmlTagFilter.class.desiredAssertionStatus();
+
     /**
      * regex flag union representing /si modifiers in php
      **/
@@ -45,7 +48,9 @@ public final class HTMLFilter
     private static final Pattern P_RIGHT_ARROW = Pattern.compile(">");
     private static final Pattern P_BOTH_ARROWS = Pattern.compile("<>");
 
-    // @xxx could grow large... maybe use sesat's ReferenceMap
+    private static final String ANCHOR_WITH_AUTHORITY_PREFIX = "#//";
+
+    /** 缓存移除空标签对的正则，标签种类过多时可考虑使用引用映射限制缓存增长。 */
     private static final ConcurrentMap<String, Pattern> P_REMOVE_PAIR_BLANKS = new ConcurrentHashMap<>();
     private static final ConcurrentMap<String, Pattern> P_REMOVE_SELF_BLANKS = new ConcurrentHashMap<>();
 
@@ -100,32 +105,33 @@ public final class HTMLFilter
     /**
      * Default constructor.
      */
-    public HTMLFilter()
+    public HtmlTagFilter()
     {
         vAllowed = new HashMap<>();
 
-        final ArrayList<String> a_atts = new ArrayList<>();
-        a_atts.add("href");
-        a_atts.add("target");
-        vAllowed.put("a", a_atts);
+        final ArrayList<String> linkAttributes = new ArrayList<>();
+        linkAttributes.add("href");
+        linkAttributes.add("target");
+        vAllowed.put("a", linkAttributes);
 
-        final ArrayList<String> img_atts = new ArrayList<>();
-        img_atts.add("src");
-        img_atts.add("width");
-        img_atts.add("height");
-        img_atts.add("alt");
-        vAllowed.put("img", img_atts);
+        final ArrayList<String> imageAttributes = new ArrayList<>();
+        imageAttributes.add("src");
+        imageAttributes.add("width");
+        imageAttributes.add("height");
+        imageAttributes.add("alt");
+        vAllowed.put("img", imageAttributes);
 
-        final ArrayList<String> no_atts = new ArrayList<>();
-        vAllowed.put("b", no_atts);
-        vAllowed.put("strong", no_atts);
-        vAllowed.put("i", no_atts);
-        vAllowed.put("em", no_atts);
+        final ArrayList<String> noAttributes = new ArrayList<>();
+        vAllowed.put("b", noAttributes);
+        vAllowed.put("strong", noAttributes);
+        vAllowed.put("i", noAttributes);
+        vAllowed.put("em", noAttributes);
 
         vSelfClosingTags = new String[] { "img" };
         vNeedClosingTags = new String[] { "a", "b", "strong", "i", "em" };
         vDisallowed = new String[] {};
-        vAllowedProtocols = new String[] { "http", "mailto", "https" }; // no ftp.
+        // 默认不允许 FTP 协议。
+        vAllowedProtocols = new String[] { "http", "mailto", "https" };
         vProtocolAtts = new String[] { "src", "href" };
         vRemoveBlanks = new String[] { "a", "b", "strong", "i", "em" };
         vAllowedEntities = new String[] { "amp", "gt", "lt", "quot" };
@@ -140,17 +146,21 @@ public final class HTMLFilter
      * @param conf map containing configuration. keys match field names.
      */
     @SuppressWarnings("unchecked")
-    public HTMLFilter(final Map<String, Object> conf)
+    public HtmlTagFilter(final Map<String, Object> conf)
     {
 
-        assert conf.containsKey("vAllowed") : "configuration requires vAllowed";
-        assert conf.containsKey("vSelfClosingTags") : "configuration requires vSelfClosingTags";
-        assert conf.containsKey("vNeedClosingTags") : "configuration requires vNeedClosingTags";
-        assert conf.containsKey("vDisallowed") : "configuration requires vDisallowed";
-        assert conf.containsKey("vAllowedProtocols") : "configuration requires vAllowedProtocols";
-        assert conf.containsKey("vProtocolAtts") : "configuration requires vProtocolAtts";
-        assert conf.containsKey("vRemoveBlanks") : "configuration requires vRemoveBlanks";
-        assert conf.containsKey("vAllowedEntities") : "configuration requires vAllowedEntities";
+        if (ASSERTIONS_ENABLED)
+        {
+            String[] required = { "vAllowed", "vSelfClosingTags", "vNeedClosingTags", "vDisallowed",
+                "vAllowedProtocols", "vProtocolAtts", "vRemoveBlanks", "vAllowedEntities" };
+            for (String key : required)
+            {
+                if (!conf.containsKey(key))
+                {
+                    throw new AssertionError("configuration requires " + key);
+                }
+            }
+        }
 
         vAllowed = Collections.unmodifiableMap((HashMap<String, List<String>>) conf.get("vAllowed"));
         vSelfClosingTags = (String[]) conf.get("vSelfClosingTags");
@@ -170,8 +180,12 @@ public final class HTMLFilter
         vTagCounts.clear();
     }
 
-    // ---------------------------------------------------------------
-    // my versions of some PHP library functions
+    /**
+     * 对应 PHP 的 chr 函数，将数字实体转换为字符。
+     *
+     * @param decimal 实体对应的十进制字符值
+     * @return 单字符字符串
+     */
     public static String chr(final int decimal)
     {
         return String.valueOf((char) decimal);
@@ -202,7 +216,7 @@ public final class HTMLFilter
 
         s = escapeComments(s);
 
-        s = balanceHTML(s);
+        s = balanceHtml(s);
 
         s = checkTags(s);
 
@@ -229,7 +243,8 @@ public final class HTMLFilter
         final StringBuffer buf = new StringBuffer();
         if (m.find())
         {
-            final String match = m.group(1); // (.*?)
+            // 第 1 组 (.*?) 仅包含注释正文，保留两侧的注释定界符。
+            final String match = m.group(1);
             m.appendReplacement(buf, Matcher.quoteReplacement("<!--" + htmlSpecialChars(match) + "-->"));
         }
         m.appendTail(buf);
@@ -237,7 +252,7 @@ public final class HTMLFilter
         return buf.toString();
     }
 
-    private String balanceHTML(String s)
+    private String balanceHtml(String s)
     {
         if (alwaysMakeTags)
         {
@@ -317,9 +332,9 @@ public final class HTMLFilter
         return result;
     }
 
-    private static String regexReplace(final Pattern regex_pattern, final String replacement, final String s)
+    private static String regexReplace(final Pattern regexPattern, final String replacement, final String s)
     {
-        Matcher m = regex_pattern.matcher(s);
+        Matcher m = regexPattern.matcher(s);
         return m.replaceAll(replacement);
     }
 
@@ -356,40 +371,9 @@ public final class HTMLFilter
             {
                 final StringBuilder params = new StringBuilder();
 
-                final Matcher m2 = P_QUOTED_ATTRIBUTES.matcher(body);
-                final Matcher m3 = P_UNQUOTED_ATTRIBUTES.matcher(body);
-                final List<String> paramNames = new ArrayList<>();
-                final List<String> paramValues = new ArrayList<>();
-                while (m2.find())
-                {
-                    paramNames.add(m2.group(1)); // ([a-z0-9]+)
-                    paramValues.add(m2.group(3)); // (.*?)
-                }
-                while (m3.find())
-                {
-                    paramNames.add(m3.group(1)); // ([a-z0-9]+)
-                    paramValues.add(m3.group(3)); // ([^\"\\s']+)
-                }
-
-                String paramName, paramValue;
-                for (int ii = 0; ii < paramNames.size(); ii++)
-                {
-                    paramName = paramNames.get(ii).toLowerCase();
-                    paramValue = paramValues.get(ii);
-
-                    // debug( "paramName='" + paramName + "'" );
-                    // debug( "paramValue='" + paramValue + "'" );
-                    // debug( "allowed? " + vAllowed.get( name ).contains( paramName ) );
-
-                    if (allowedAttribute(name, paramName))
-                    {
-                        if (inArray(paramName, vProtocolAtts))
-                        {
-                            paramValue = processParamProtocol(paramValue);
-                        }
-                        params.append(' ').append(paramName).append("=\\\"").append(paramValue).append("\\\"");
-                    }
-                }
+                // 保留原输出顺序，先处理带引号的属性，再处理无引号的属性。
+                appendAttributes(name, P_QUOTED_ATTRIBUTES.matcher(body), params);
+                appendAttributes(name, P_UNQUOTED_ATTRIBUTES.matcher(body), params);
 
                 if (inArray(name, vSelfClosingTags))
                 {
@@ -434,6 +418,30 @@ public final class HTMLFilter
         return "";
     }
 
+    private void appendAttributes(String name, Matcher attributes, StringBuilder params)
+    {
+        while (attributes.find())
+        {
+            // 两种属性格式的第 1 组都是属性名 ([a-z0-9]+)。
+            String paramName = attributes.group(1).toLowerCase();
+            // 第 3 组是引号内的内容或连续的无引号属性值。
+            String paramValue = attributes.group(3);
+
+            // debug( "paramName='" + paramName + "'" );
+            // debug( "paramValue='" + paramValue + "'" );
+            // debug( "allowed? " + vAllowed.get( name ).contains( paramName ) );
+
+            if (allowedAttribute(name, paramName))
+            {
+                if (inArray(paramName, vProtocolAtts))
+                {
+                    paramValue = processParamProtocol(paramValue);
+                }
+                params.append(' ').append(paramName).append("=\\\"").append(paramValue).append("\\\"");
+            }
+        }
+    }
+
     private String processParamProtocol(String s)
     {
         s = decodeEntities(s);
@@ -445,9 +453,9 @@ public final class HTMLFilter
             {
                 // bad protocol, turn into local anchor link instead
                 s = "#" + s.substring(protocol.length() + 1);
-                if (s.startsWith("#//"))
+                if (s.startsWith(ANCHOR_WITH_AUTHORITY_PREFIX))
                 {
-                    s = "#" + s.substring(3);
+                    s = "#" + s.substring(ANCHOR_WITH_AUTHORITY_PREFIX.length());
                 }
             }
         }
@@ -503,8 +511,10 @@ public final class HTMLFilter
         Matcher m = P_VALID_ENTITIES.matcher(s);
         while (m.find())
         {
-            final String one = m.group(1); // ([^&;]*)
-            final String two = m.group(2); // (?=(;|&|$))
+            // 第 1 组 ([^&;]*) 是实体名称。
+            final String one = m.group(1);
+            // 通过先行断言 (?=(;|&|$)) 读取终止符，不消耗下一个实体的起始符。
+            final String two = m.group(2);
             m.appendReplacement(buf, Matcher.quoteReplacement(checkEntity(one, two)));
         }
         m.appendTail(buf);
@@ -520,9 +530,12 @@ public final class HTMLFilter
             Matcher m = P_VALID_QUOTES.matcher(s);
             while (m.find())
             {
-                final String one = m.group(1); // (>|^)
-                final String two = m.group(2); // ([^<]+?)
-                final String three = m.group(3); // (<|$)
+                // 第 1 组 (>|^) 是正文前的标签结束符或字符串开头。
+                final String one = m.group(1);
+                // 第 2 组 ([^<]+?) 是标签之间的正文。
+                final String two = m.group(2);
+                // 第 3 组 (<|$) 是下一个标签的起始符或字符串末尾。
+                final String three = m.group(3);
                 // 不替换双引号为&quot;，防止json格式无效 regexReplace(P_QUOTE, "&quot;", two)
                 m.appendReplacement(buf, Matcher.quoteReplacement(one + two + three));
             }

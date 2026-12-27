@@ -7,7 +7,12 @@ package com.zzyl.common.enums;
  */
 public enum UserStatus
 {
-    OK("0", "正常"), DISABLE("1", "停用"), DELETED("2", "删除");
+    /** 账号正常启用 */
+    OK("0", "正常"),
+    /** 账号已停用 */
+    DISABLE("1", "停用"),
+    /** 账号已删除 */
+    DELETED("2", "删除");
 
     private final String code;
     private final String info;

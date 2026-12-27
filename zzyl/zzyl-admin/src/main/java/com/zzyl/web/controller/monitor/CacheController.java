@@ -34,15 +34,15 @@ public class CacheController
     @Autowired
     private RedisTemplate<String, String> redisTemplate;
 
-    private final static List<SysCache> caches = new ArrayList<SysCache>();
+    private static final List<SysCache> CACHE_DEFINITIONS = new ArrayList<SysCache>();
     {
-        caches.add(new SysCache(CacheConstants.LOGIN_TOKEN_KEY, "用户信息"));
-        caches.add(new SysCache(CacheConstants.SYS_CONFIG_KEY, "配置信息"));
-        caches.add(new SysCache(CacheConstants.SYS_DICT_KEY, "数据字典"));
-        caches.add(new SysCache(CacheConstants.CAPTCHA_CODE_KEY, "验证码"));
-        caches.add(new SysCache(CacheConstants.REPEAT_SUBMIT_KEY, "防重提交"));
-        caches.add(new SysCache(CacheConstants.RATE_LIMIT_KEY, "限流处理"));
-        caches.add(new SysCache(CacheConstants.PWD_ERR_CNT_KEY, "密码错误次数"));
+        CACHE_DEFINITIONS.add(new SysCache(CacheConstants.LOGIN_TOKEN_KEY, "用户信息"));
+        CACHE_DEFINITIONS.add(new SysCache(CacheConstants.SYS_CONFIG_KEY, "配置信息"));
+        CACHE_DEFINITIONS.add(new SysCache(CacheConstants.SYS_DICT_KEY, "数据字典"));
+        CACHE_DEFINITIONS.add(new SysCache(CacheConstants.CAPTCHA_CODE_KEY, "验证码"));
+        CACHE_DEFINITIONS.add(new SysCache(CacheConstants.REPEAT_SUBMIT_KEY, "防重提交"));
+        CACHE_DEFINITIONS.add(new SysCache(CacheConstants.RATE_LIMIT_KEY, "限流处理"));
+        CACHE_DEFINITIONS.add(new SysCache(CacheConstants.PWD_ERR_CNT_KEY, "密码错误次数"));
     }
 
     @PreAuthorize("@ss.hasPermi('monitor:cache:list')")
@@ -73,7 +73,7 @@ public class CacheController
     @GetMapping("/getNames")
     public AjaxResult cache()
     {
-        return AjaxResult.success(caches);
+        return AjaxResult.success(CACHE_DEFINITIONS);
     }
 
     @PreAuthorize("@ss.hasPermi('monitor:cache:list')")

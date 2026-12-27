@@ -8,6 +8,11 @@ import com.baomidou.mybatisplus.extension.plugins.inner.BlockAttackInnerIntercep
 import com.baomidou.mybatisplus.extension.plugins.inner.OptimisticLockerInnerInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
 
+/**
+ * 配置 MyBatis-Plus 乐观锁、全表更新与删除拦截以及 MySQL 分页。
+ *
+ * @author zzyl
+ */
 @Configuration
 public class MybatisPlusConfig
 {

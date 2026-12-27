@@ -44,6 +44,9 @@ import com.zzyl.generator.util.VelocityUtils;
 @Service
 public class GenTableServiceImpl implements IGenTableService
 {
+    /** 生成配置中的根路径标记表示当前项目的 src 目录。 */
+    private static final String PROJECT_SOURCE_PATH = "/";
+
     private static final Logger log = LoggerFactory.getLogger(GenTableServiceImpl.class);
 
     @Autowired
@@ -120,7 +123,7 @@ public class GenTableServiceImpl implements IGenTableService
      * @return 结果
      */
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void updateGenTable(GenTable genTable)
     {
         String options = JSON.toJSONString(genTable.getParams());
@@ -142,7 +145,7 @@ public class GenTableServiceImpl implements IGenTableService
      * @return 结果
      */
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteGenTableByIds(Long[] tableIds)
     {
         genTableMapper.deleteGenTableByIds(tableIds);
@@ -167,7 +170,7 @@ public class GenTableServiceImpl implements IGenTableService
      * @param tableList 导入表列表
      */
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void importGenTable(List<GenTable> tableList, String operName)
     {
         try
@@ -267,7 +270,7 @@ public class GenTableServiceImpl implements IGenTableService
         List<String> templates = VelocityUtils.getTemplateList(table.getTplCategory(), table.getTplWebType());
         for (String template : templates)
         {
-            if (!StringUtils.containsAny(template, "sql.vm", "api.js.vm", "index.vue.vm", "index-tree.vue.vm"))
+            if (VelocityUtils.isBackendTemplate(template))
             {
                 // 渲染模板
                 StringWriter sw = new StringWriter();
@@ -292,7 +295,7 @@ public class GenTableServiceImpl implements IGenTableService
      * @param tableName 表名称
      */
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void synchDb(String tableName)
     {
         GenTable table = genTableMapper.selectGenTableByName(tableName);
@@ -318,9 +321,7 @@ public class GenTableServiceImpl implements IGenTableService
                     column.setDictType(prevColumn.getDictType());
                     column.setQueryType(prevColumn.getQueryType());
                 }
-                if (StringUtils.isNotEmpty(prevColumn.getIsRequired()) && !column.isPk()
-                        && (column.isInsert() || column.isEdit())
-                        && ((column.isUsableColumn()) || (!column.isSuperColumn())))
+                if (StringUtils.isNotEmpty(prevColumn.getIsRequired()) && isFormField(column))
                 {
                     // 如果是(新增/修改&非主键/非忽略及父属性)，继续保留必填/显示类型选项
                     column.setIsRequired(prevColumn.getIsRequired());
@@ -339,6 +340,16 @@ public class GenTableServiceImpl implements IGenTableService
         {
             genTableColumnMapper.deleteGenTableColumns(delColumns);
         }
+    }
+
+    private boolean isFormField(GenTableColumn column)
+    {
+        if (column.isPk())
+        {
+            return false;
+        }
+        boolean writable = column.isInsert() || column.isEdit();
+        return writable && (column.isUsableColumn() || !column.isSuperColumn());
     }
 
     /**
@@ -522,7 +533,7 @@ public class GenTableServiceImpl implements IGenTableService
     public static String getGenPath(GenTable table, String template)
     {
         String genPath = table.getGenPath();
-        if (StringUtils.equals(genPath, "/"))
+        if (StringUtils.equals(genPath, PROJECT_SOURCE_PATH))
         {
             return System.getProperty("user.dir") + File.separator + "src" + File.separator + VelocityUtils.getFileName(template, table);
         }

@@ -43,6 +43,22 @@ public class CommonController
 {
     private static final Logger log = LoggerFactory.getLogger(CommonController.class);
 
+    private static final String IDENTITY_CATEGORY = "identity";
+    private static final String CONTRACT_CATEGORY = "contract";
+    private static final String INVOICE_CATEGORY = "invoice";
+    private static final String INVOICE_READ_ONLY_MESSAGE = "入住发票仅支持查看";
+
+    private static final String CHECK_IN_ADD = "nursing:checkIn:add";
+    private static final String CHECK_IN_QUERY = "nursing:checkIn:query";
+    private static final String CHECK_IN_SENSITIVE = "nursing:checkIn:sensitive";
+    private static final String ELDER_PHOTO_READ_PERMISSIONS = CHECK_IN_ADD + Constants.PERMISSION_DELIMETER + CHECK_IN_QUERY;
+    private static final String PROJECT_WRITE_PERMISSIONS = "nursing:project:add,nursing:project:edit";
+    private static final String PROJECT_READ_PERMISSIONS = PROJECT_WRITE_PERMISSIONS
+            + Constants.PERMISSION_DELIMETER + "nursing:project:list,nursing:project:query";
+    private static final String ROOM_TYPE_WRITE_PERMISSIONS = "elder:roomType:add,elder:roomType:edit";
+    private static final String ROOM_TYPE_READ_PERMISSIONS = ROOM_TYPE_WRITE_PERMISSIONS
+            + Constants.PERMISSION_DELIMETER + "elder:roomType:list,elder:roomType:query";
+
     @Autowired
     private ServerConfig serverConfig;
 
@@ -102,7 +118,7 @@ public class CommonController
             String fileName = "editor".equals(category)
                     ? FileUploadUtils.upload(RuoYiConfig.getUploadPath(), file, MimeTypeUtils.IMAGE_EXTENSION)
                     : attachments.save(category, file);
-            if ("identity".equals(category) || "contract".equals(category))
+            if (IDENTITY_CATEGORY.equals(category) || CONTRACT_CATEGORY.equals(category))
             {
                 // 只登记随机文件引用和上传人，办理期间允许本人预览。
                 cache.setCacheObject(previewKey(fileName), true, 30, TimeUnit.MINUTES);
@@ -171,30 +187,35 @@ public class CommonController
             case "editor":
                 return;
             case "nursing-project":
-                required = "nursing:project:add,nursing:project:edit";
-                if (!write) required += ",nursing:project:list,nursing:project:query";
+                required = write ? PROJECT_WRITE_PERMISSIONS : PROJECT_READ_PERMISSIONS;
                 break;
             case "room-type":
-                required = "elder:roomType:add,elder:roomType:edit";
-                if (!write) required += ",elder:roomType:list,elder:roomType:query";
+                required = write ? ROOM_TYPE_WRITE_PERMISSIONS : ROOM_TYPE_READ_PERMISSIONS;
                 break;
-            case "invoice":
-            case "identity":
-            case "contract":
+            case INVOICE_CATEGORY:
+            case IDENTITY_CATEGORY:
+            case CONTRACT_CATEGORY:
                 if (write)
                 {
-                    if ("invoice".equals(category)) throw new AccessDeniedException("入住发票仅支持查看");
-                    required = "nursing:checkIn:add";
+                    if (INVOICE_CATEGORY.equals(category))
+                    {
+                        throw new AccessDeniedException(INVOICE_READ_ONLY_MESSAGE);
+                    }
+                    required = CHECK_IN_ADD;
                     break;
                 }
-                if (permissions.hasPermi("nursing:checkIn:query") && permissions.hasPermi("nursing:checkIn:sensitive"))
+                if (permissions.hasPermi(CHECK_IN_QUERY) && permissions.hasPermi(CHECK_IN_SENSITIVE))
+                {
                     return;
-                if (!"invoice".equals(category) && permissions.hasPermi("nursing:checkIn:add")
-                        && Boolean.TRUE.equals(cache.hasKey(previewKey(path)))) return;
+                }
+                if (!INVOICE_CATEGORY.equals(category) && permissions.hasPermi(CHECK_IN_ADD)
+                        && Boolean.TRUE.equals(cache.hasKey(previewKey(path))))
+                {
+                    return;
+                }
                 throw new AccessDeniedException("请联系管理员授权查看完整入住资料。");
             case "elder-photo":
-                required = "nursing:checkIn:add";
-                if (!write) required += ",nursing:checkIn:query";
+                required = write ? CHECK_IN_ADD : ELDER_PHOTO_READ_PERMISSIONS;
                 break;
             default:
                 throw new ServiceException("附件类型无效");

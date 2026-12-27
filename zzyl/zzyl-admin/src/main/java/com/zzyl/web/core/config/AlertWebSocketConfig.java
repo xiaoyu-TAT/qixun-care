@@ -12,6 +12,11 @@ import org.springframework.web.socket.config.annotation.EnableWebSocket;
 import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
 import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry;
 
+/**
+ * 注册报警推送的 WebSocket 处理器及握手请求的安全过滤链。
+ *
+ * @author zzyl
+ */
 @Configuration
 @EnableWebSocket
 public class AlertWebSocketConfig implements WebSocketConfigurer
@@ -29,7 +34,7 @@ public class AlertWebSocketConfig implements WebSocketConfigurer
         registry.addHandler(alerts, "/ws/alerts").addInterceptors(alerts);
     }
 
-    // 握手由 AlertSocket 校验一次性票据及当前登录状态，保留 Spring 的同源限制。
+    /** 握手由 AlertSocket 校验一次性票据及当前登录状态，保留 Spring 的同源限制。 */
     @Bean
     @Order(2)
     public SecurityFilterChain alertHandshake(HttpSecurity http) throws Exception

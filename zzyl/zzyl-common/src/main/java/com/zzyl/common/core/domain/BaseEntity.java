@@ -126,7 +126,7 @@ public class BaseEntity implements Serializable
     {
         if (params == null)
         {
-            params = new HashMap<>();
+            params = new HashMap<>(16);
         }
         return params;
     }

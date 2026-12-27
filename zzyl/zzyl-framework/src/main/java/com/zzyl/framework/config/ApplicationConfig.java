@@ -9,13 +9,13 @@ import org.springframework.context.annotation.EnableAspectJAutoProxy;
 
 /**
  * 程序注解配置
+ * 通过 AOP 框架暴露当前代理对象，供 AopContext 访问。
+ * 指定扫描各模块 Mapper 接口的包路径。
  *
  * @author ruoyi
  */
 @Configuration
-// 表示通过aop框架暴露该代理对象,AopContext能够访问
 @EnableAspectJAutoProxy(exposeProxy = true)
-// 指定要扫描的Mapper类的包的路径
 @MapperScan("com.zzyl.**.mapper")
 public class ApplicationConfig
 {

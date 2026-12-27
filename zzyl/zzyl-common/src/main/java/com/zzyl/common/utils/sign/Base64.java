@@ -1,5 +1,7 @@
 package com.zzyl.common.utils.sign;
 
+import java.util.Arrays;
+
 /**
  * Base64工具类
  * 
@@ -7,56 +9,26 @@ package com.zzyl.common.utils.sign;
  */
 public final class Base64
 {
-    static private final int     BASELENGTH           = 128;
-    static private final int     LOOKUPLENGTH         = 64;
-    static private final int     TWENTYFOURBITGROUP   = 24;
-    static private final int     EIGHTBIT             = 8;
-    static private final int     SIXTEENBIT           = 16;
-    static private final int     FOURBYTE             = 4;
-    static private final int     SIGN                 = -128;
-    static private final char    PAD                  = '=';
-    static final private byte[]  base64Alphabet       = new byte[BASELENGTH];
-    static final private char[]  lookUpBase64Alphabet = new char[LOOKUPLENGTH];
+    private static final int ASCII_TABLE_SIZE = 128;
+    private static final int DECODED_BYTES_PER_GROUP = 3;
+    private static final int BITS_PER_GROUP = DECODED_BYTES_PER_GROUP * Byte.SIZE;
+    private static final int ENCODED_CHARS_PER_GROUP = 4;
+    private static final int SIGN_BIT = -128;
+    private static final char PAD = '=';
+    private static final int LOW_FOUR_BITS = 0x0f;
+    private static final int LOW_TWO_BITS = 0x03;
+    private static final char[] ENCODE_ALPHABET =
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".toCharArray();
+    private static final byte[] DECODE_ALPHABET = new byte[ASCII_TABLE_SIZE];
 
     static
     {
-        for (int i = 0; i < BASELENGTH; ++i)
+        // 由同一张编码表反推字符对应的六位数值，未收录的字符保留为 -1。
+        Arrays.fill(DECODE_ALPHABET, (byte) -1);
+        for (int i = 0; i < ENCODE_ALPHABET.length; i++)
         {
-            base64Alphabet[i] = -1;
+            DECODE_ALPHABET[ENCODE_ALPHABET[i]] = (byte) i;
         }
-        for (int i = 'Z'; i >= 'A'; i--)
-        {
-            base64Alphabet[i] = (byte) (i - 'A');
-        }
-        for (int i = 'z'; i >= 'a'; i--)
-        {
-            base64Alphabet[i] = (byte) (i - 'a' + 26);
-        }
-
-        for (int i = '9'; i >= '0'; i--)
-        {
-            base64Alphabet[i] = (byte) (i - '0' + 52);
-        }
-
-        base64Alphabet['+'] = 62;
-        base64Alphabet['/'] = 63;
-
-        for (int i = 0; i <= 25; i++)
-        {
-            lookUpBase64Alphabet[i] = (char) ('A' + i);
-        }
-
-        for (int i = 26, j = 0; i <= 51; i++, j++)
-        {
-            lookUpBase64Alphabet[i] = (char) ('a' + j);
-        }
-
-        for (int i = 52, j = 0; i <= 61; i++, j++)
-        {
-            lookUpBase64Alphabet[i] = (char) ('0' + j);
-        }
-        lookUpBase64Alphabet[62] = (char) '+';
-        lookUpBase64Alphabet[63] = (char) '/';
     }
 
     private static boolean isWhiteSpace(char octect)
@@ -71,7 +43,7 @@ public final class Base64
 
     private static boolean isData(char octect)
     {
-        return (octect < BASELENGTH && base64Alphabet[octect] != -1);
+        return (octect < ASCII_TABLE_SIZE && DECODE_ALPHABET[octect] != -1);
     }
 
     /**
@@ -87,18 +59,16 @@ public final class Base64
             return null;
         }
 
-        int lengthDataBits = binaryData.length * EIGHTBIT;
+        int lengthDataBits = binaryData.length * Byte.SIZE;
         if (lengthDataBits == 0)
         {
             return "";
         }
 
-        int fewerThan24bits = lengthDataBits % TWENTYFOURBITGROUP;
-        int numberTriplets = lengthDataBits / TWENTYFOURBITGROUP;
+        int fewerThan24bits = lengthDataBits % BITS_PER_GROUP;
+        int numberTriplets = lengthDataBits / BITS_PER_GROUP;
         int numberQuartet = fewerThan24bits != 0 ? numberTriplets + 1 : numberTriplets;
-        char encodedData[] = null;
-
-        encodedData = new char[numberQuartet * 4];
+        char[] encodedData = new char[numberQuartet * ENCODED_CHARS_PER_GROUP];
 
         byte k = 0, l = 0, b1 = 0, b2 = 0, b3 = 0;
 
@@ -111,43 +81,43 @@ public final class Base64
             b2 = binaryData[dataIndex++];
             b3 = binaryData[dataIndex++];
 
-            l = (byte) (b2 & 0x0f);
-            k = (byte) (b1 & 0x03);
+            l = (byte) (b2 & LOW_FOUR_BITS);
+            k = (byte) (b1 & LOW_TWO_BITS);
 
-            byte val1 = ((b1 & SIGN) == 0) ? (byte) (b1 >> 2) : (byte) ((b1) >> 2 ^ 0xc0);
-            byte val2 = ((b2 & SIGN) == 0) ? (byte) (b2 >> 4) : (byte) ((b2) >> 4 ^ 0xf0);
-            byte val3 = ((b3 & SIGN) == 0) ? (byte) (b3 >> 6) : (byte) ((b3) >> 6 ^ 0xfc);
+            byte val1 = ((b1 & SIGN_BIT) == 0) ? (byte) (b1 >> 2) : (byte) ((b1) >> 2 ^ 0xc0);
+            byte val2 = ((b2 & SIGN_BIT) == 0) ? (byte) (b2 >> 4) : (byte) ((b2) >> 4 ^ 0xf0);
+            byte val3 = ((b3 & SIGN_BIT) == 0) ? (byte) (b3 >> 6) : (byte) ((b3) >> 6 ^ 0xfc);
 
-            encodedData[encodedIndex++] = lookUpBase64Alphabet[val1];
-            encodedData[encodedIndex++] = lookUpBase64Alphabet[val2 | (k << 4)];
-            encodedData[encodedIndex++] = lookUpBase64Alphabet[(l << 2) | val3];
-            encodedData[encodedIndex++] = lookUpBase64Alphabet[b3 & 0x3f];
+            encodedData[encodedIndex++] = ENCODE_ALPHABET[val1];
+            encodedData[encodedIndex++] = ENCODE_ALPHABET[val2 | (k << 4)];
+            encodedData[encodedIndex++] = ENCODE_ALPHABET[(l << 2) | val3];
+            encodedData[encodedIndex++] = ENCODE_ALPHABET[b3 & 0x3f];
         }
 
         // form integral number of 6-bit groups
-        if (fewerThan24bits == EIGHTBIT)
+        if (fewerThan24bits == Byte.SIZE)
         {
             b1 = binaryData[dataIndex];
-            k = (byte) (b1 & 0x03);
-            byte val1 = ((b1 & SIGN) == 0) ? (byte) (b1 >> 2) : (byte) ((b1) >> 2 ^ 0xc0);
-            encodedData[encodedIndex++] = lookUpBase64Alphabet[val1];
-            encodedData[encodedIndex++] = lookUpBase64Alphabet[k << 4];
+            k = (byte) (b1 & LOW_TWO_BITS);
+            byte val1 = ((b1 & SIGN_BIT) == 0) ? (byte) (b1 >> 2) : (byte) ((b1) >> 2 ^ 0xc0);
+            encodedData[encodedIndex++] = ENCODE_ALPHABET[val1];
+            encodedData[encodedIndex++] = ENCODE_ALPHABET[k << 4];
             encodedData[encodedIndex++] = PAD;
             encodedData[encodedIndex++] = PAD;
         }
-        else if (fewerThan24bits == SIXTEENBIT)
+        else if (fewerThan24bits == Short.SIZE)
         {
             b1 = binaryData[dataIndex];
             b2 = binaryData[dataIndex + 1];
-            l = (byte) (b2 & 0x0f);
-            k = (byte) (b1 & 0x03);
+            l = (byte) (b2 & LOW_FOUR_BITS);
+            k = (byte) (b1 & LOW_TWO_BITS);
 
-            byte val1 = ((b1 & SIGN) == 0) ? (byte) (b1 >> 2) : (byte) ((b1) >> 2 ^ 0xc0);
-            byte val2 = ((b2 & SIGN) == 0) ? (byte) (b2 >> 4) : (byte) ((b2) >> 4 ^ 0xf0);
+            byte val1 = ((b1 & SIGN_BIT) == 0) ? (byte) (b1 >> 2) : (byte) ((b1) >> 2 ^ 0xc0);
+            byte val2 = ((b2 & SIGN_BIT) == 0) ? (byte) (b2 >> 4) : (byte) ((b2) >> 4 ^ 0xf0);
 
-            encodedData[encodedIndex++] = lookUpBase64Alphabet[val1];
-            encodedData[encodedIndex++] = lookUpBase64Alphabet[val2 | (k << 4)];
-            encodedData[encodedIndex++] = lookUpBase64Alphabet[l << 2];
+            encodedData[encodedIndex++] = ENCODE_ALPHABET[val1];
+            encodedData[encodedIndex++] = ENCODE_ALPHABET[val2 | (k << 4)];
+            encodedData[encodedIndex++] = ENCODE_ALPHABET[l << 2];
             encodedData[encodedIndex++] = PAD;
         }
         return new String(encodedData);
@@ -170,97 +140,91 @@ public final class Base64
         // remove white spaces
         int len = removeWhiteSpace(base64Data);
 
-        if (len % FOURBYTE != 0)
+        // 去除空白后，每组必须有四个字符。
+        if (len % ENCODED_CHARS_PER_GROUP != 0)
         {
-            return null;// should be divisible by four
+            return null;
         }
-
-        int numberQuadruple = (len / FOURBYTE);
-
-        if (numberQuadruple == 0)
+        if (len == 0)
         {
             return new byte[0];
         }
 
-        byte decodedData[] = null;
-        byte b1 = 0, b2 = 0, b3 = 0, b4 = 0;
-        char d1 = 0, d2 = 0, d3 = 0, d4 = 0;
-
-        int i = 0;
-        int encodedIndex = 0;
-        int dataIndex = 0;
-        decodedData = new byte[(numberQuadruple) * 3];
-
-        for (; i < numberQuadruple - 1; i++)
+        byte[] decodedData = new byte[len / ENCODED_CHARS_PER_GROUP * DECODED_BYTES_PER_GROUP];
+        int outputOffset = 0;
+        int lastGroup = len - ENCODED_CHARS_PER_GROUP;
+        for (int i = 0; i < lastGroup; i += ENCODED_CHARS_PER_GROUP)
         {
-
-            if (!isData((d1 = base64Data[dataIndex++])) || !isData((d2 = base64Data[dataIndex++]))
-                    || !isData((d3 = base64Data[dataIndex++])) || !isData((d4 = base64Data[dataIndex++])))
-            {
-                return null;
-            } // if found "no data" just return null
-
-            b1 = base64Alphabet[d1];
-            b2 = base64Alphabet[d2];
-            b3 = base64Alphabet[d3];
-            b4 = base64Alphabet[d4];
-
-            decodedData[encodedIndex++] = (byte) (b1 << 2 | b2 >> 4);
-            decodedData[encodedIndex++] = (byte) (((b2 & 0xf) << 4) | ((b3 >> 2) & 0xf));
-            decodedData[encodedIndex++] = (byte) (b3 << 6 | b4);
-        }
-
-        if (!isData((d1 = base64Data[dataIndex++])) || !isData((d2 = base64Data[dataIndex++])))
-        {
-            return null;// if found "no data" just return null
-        }
-
-        b1 = base64Alphabet[d1];
-        b2 = base64Alphabet[d2];
-
-        d3 = base64Data[dataIndex++];
-        d4 = base64Data[dataIndex++];
-        if (!isData((d3)) || !isData((d4)))
-        {// Check if they are PAD characters
-            if (isPad(d3) && isPad(d4))
-            {
-                if ((b2 & 0xf) != 0)// last 4 bits should be zero
-                {
-                    return null;
-                }
-                byte[] tmp = new byte[i * 3 + 1];
-                System.arraycopy(decodedData, 0, tmp, 0, i * 3);
-                tmp[encodedIndex] = (byte) (b1 << 2 | b2 >> 4);
-                return tmp;
-            }
-            else if (!isPad(d3) && isPad(d4))
-            {
-                b3 = base64Alphabet[d3];
-                if ((b3 & 0x3) != 0)// last 2 bits should be zero
-                {
-                    return null;
-                }
-                byte[] tmp = new byte[i * 3 + 2];
-                System.arraycopy(decodedData, 0, tmp, 0, i * 3);
-                tmp[encodedIndex++] = (byte) (b1 << 2 | b2 >> 4);
-                tmp[encodedIndex] = (byte) (((b2 & 0xf) << 4) | ((b3 >> 2) & 0xf));
-                return tmp;
-            }
-            else
+            char d1 = base64Data[i];
+            char d2 = base64Data[i + 1];
+            char d3 = base64Data[i + 2];
+            char d4 = base64Data[i + 3];
+            // 非末组不允许填充字符，遇到无效数据直接返回 null。
+            if (!isData(d1) || !isData(d2) || !isData(d3) || !isData(d4))
             {
                 return null;
             }
+            decodeGroup(decodedData, outputOffset, DECODE_ALPHABET[d1], DECODE_ALPHABET[d2],
+                    DECODE_ALPHABET[d3], DECODE_ALPHABET[d4]);
+            outputOffset += DECODED_BYTES_PER_GROUP;
         }
-        else
-        { // No PAD e.g 3cQl
-            b3 = base64Alphabet[d3];
-            b4 = base64Alphabet[d4];
-            decodedData[encodedIndex++] = (byte) (b1 << 2 | b2 >> 4);
-            decodedData[encodedIndex++] = (byte) (((b2 & 0xf) << 4) | ((b3 >> 2) & 0xf));
-            decodedData[encodedIndex++] = (byte) (b3 << 6 | b4);
 
+        return decodeLastGroup(base64Data, lastGroup, decodedData, outputOffset);
+    }
+
+    private static void decodeGroup(byte[] output, int offset, byte b1, byte b2, byte b3, byte b4)
+    {
+        output[offset] = (byte) (b1 << 2 | b2 >> 4);
+        output[offset + 1] = (byte) (((b2 & LOW_FOUR_BITS) << 4) | (b3 >> 2));
+        output[offset + 2] = (byte) (b3 << 6 | b4);
+    }
+
+    private static byte[] decodeLastGroup(char[] data, int start, byte[] output, int offset)
+    {
+        char d1 = data[start];
+        char d2 = data[start + 1];
+        char d3 = data[start + 2];
+        char d4 = data[start + 3];
+        // 末组前两个字符必须是有效数据。
+        if (!isData(d1) || !isData(d2))
+        {
+            return null;
         }
-        return decodedData;
+
+        byte b1 = DECODE_ALPHABET[d1];
+        byte b2 = DECODE_ALPHABET[d2];
+        // 无填充字符的完整分组，例如 3cQl。
+        if (isData(d3) && isData(d4))
+        {
+            decodeGroup(output, offset, b1, b2, DECODE_ALPHABET[d3], DECODE_ALPHABET[d4]);
+            return output;
+        }
+
+        // 检查末尾的填充字符。
+        if (!isPad(d4))
+        {
+            return null;
+        }
+        if (isPad(d3))
+        {
+            // 两个填充字符时，第二个数值的低四位必须为零。
+            if ((b2 & LOW_FOUR_BITS) != 0)
+            {
+                return null;
+            }
+            output[offset] = (byte) (b1 << 2 | b2 >> 4);
+            return Arrays.copyOf(output, offset + 1);
+        }
+
+        // 一个填充字符时，第三个数值的低两位必须为零。
+        byte b3 = DECODE_ALPHABET[d3];
+        if ((b3 & LOW_TWO_BITS) != 0)
+        {
+            return null;
+        }
+        output[offset] = (byte) (b1 << 2 | b2 >> 4);
+        output[offset + 1] = (byte) (((b2 & LOW_FOUR_BITS) << 4) | (b3 >> 2));
+        return Arrays.copyOf(output, offset + 2);
     }
 
     /**

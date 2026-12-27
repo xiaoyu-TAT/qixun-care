@@ -15,6 +15,7 @@ import org.slf4j.LoggerFactory;
  */
 public class Threads
 {
+    private static final long SHUTDOWN_TIMEOUT_SECONDS = 120;
     private static final Logger logger = LoggerFactory.getLogger(Threads.class);
 
     /**
@@ -46,10 +47,10 @@ public class Threads
             pool.shutdown();
             try
             {
-                if (!pool.awaitTermination(120, TimeUnit.SECONDS))
+                if (!pool.awaitTermination(SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS))
                 {
                     pool.shutdownNow();
-                    if (!pool.awaitTermination(120, TimeUnit.SECONDS))
+                    if (!pool.awaitTermination(SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS))
                     {
                         logger.info("Pool did not terminate");
                     }

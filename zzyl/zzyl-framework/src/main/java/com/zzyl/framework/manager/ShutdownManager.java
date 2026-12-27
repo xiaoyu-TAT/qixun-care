@@ -7,12 +7,12 @@ import org.springframework.stereotype.Component;
 import javax.annotation.PreDestroy;
 
 /**
- * 确保应用退出时能关闭后台线程
+ * 确保应用退出时能关闭后台线程。
+ * 即使启动后还没有异步任务，关闭时也要先停止任务管理器，再销毁线程池。
  *
  * @author ruoyi
  */
 @Component
-// 即使启动后还没有异步任务，关闭时也要先停止任务管理器，再销毁线程池。
 @DependsOn("scheduledExecutorService")
 public class ShutdownManager
 {

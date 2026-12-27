@@ -9,20 +9,20 @@ import com.zzyl.common.utils.StringUtils;
  */
 public class Seq
 {
-    // 通用序列类型
-    public static final String commSeqType = "COMMON";
+    /** 通用序列类型 */
+    public static final String COMMON_SEQ_TYPE = "COMMON";
 
-    // 上传序列类型
-    public static final String uploadSeqType = "UPLOAD";
+    /** 上传序列类型 */
+    public static final String UPLOAD_SEQ_TYPE = "UPLOAD";
 
-    // 通用接口序列数
-    private static AtomicInteger commSeq = new AtomicInteger(1);
+    /** 通用接口序列数 */
+    private static final AtomicInteger COMMON_SEQ = new AtomicInteger(1);
 
-    // 上传接口序列数
-    private static AtomicInteger uploadSeq = new AtomicInteger(1);
+    /** 上传接口序列数 */
+    private static final AtomicInteger UPLOAD_SEQ = new AtomicInteger(1);
 
-    // 机器标识
-    private static final String machineCode = "A";
+    /** 机器标识 */
+    private static final String MACHINE_CODE = "A";
 
     /**
      * 获取通用序列号
@@ -31,7 +31,7 @@ public class Seq
      */
     public static String getId()
     {
-        return getId(commSeqType);
+        return getId(COMMON_SEQ_TYPE);
     }
     
     /**
@@ -41,10 +41,10 @@ public class Seq
      */
     public static String getId(String type)
     {
-        AtomicInteger atomicInt = commSeq;
-        if (uploadSeqType.equals(type))
+        AtomicInteger atomicInt = COMMON_SEQ;
+        if (UPLOAD_SEQ_TYPE.equals(type))
         {
-            atomicInt = uploadSeq;
+            atomicInt = UPLOAD_SEQ;
         }
         return getId(atomicInt, 3);
     }
@@ -59,7 +59,7 @@ public class Seq
     public static String getId(AtomicInteger atomicInt, int length)
     {
         String result = DateUtils.dateTimeNow();
-        result += machineCode;
+        result += MACHINE_CODE;
         result += getSeq(atomicInt, length);
         return result;
     }

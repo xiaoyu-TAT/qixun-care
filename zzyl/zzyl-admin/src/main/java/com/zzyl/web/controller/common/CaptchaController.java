@@ -28,6 +28,9 @@ import com.zzyl.system.service.ISysConfigService;
 @RestController
 public class CaptchaController
 {
+    private static final String MATH_CAPTCHA = "math";
+    private static final String CHAR_CAPTCHA = "char";
+
     @Resource(name = "captchaProducer")
     private Producer captchaProducer;
 
@@ -54,7 +57,7 @@ public class CaptchaController
         }
 
         // 保存验证码信息
-        String uuid = IdUtils.simpleUUID();
+        String uuid = IdUtils.simpleUuid();
         String verifyKey = CacheConstants.CAPTCHA_CODE_KEY + uuid;
 
         String capStr = null, code = null;
@@ -62,14 +65,14 @@ public class CaptchaController
 
         // 生成验证码
         String captchaType = RuoYiConfig.getCaptchaType();
-        if ("math".equals(captchaType))
+        if (MATH_CAPTCHA.equals(captchaType))
         {
             String capText = captchaProducerMath.createText();
             capStr = capText.substring(0, capText.lastIndexOf("@"));
             code = capText.substring(capText.lastIndexOf("@") + 1);
             image = captchaProducerMath.createImage(capStr);
         }
-        else if ("char".equals(captchaType))
+        else if (CHAR_CAPTCHA.equals(captchaType))
         {
             capStr = code = captchaProducer.createText();
             image = captchaProducer.createImage(capStr);

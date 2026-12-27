@@ -18,15 +18,23 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+/**
+ * 按业务类型校验附件，上传时选择可用存储，读取时沿用原路径中的存储类型。
+ *
+ * @author zzyl
+ */
 @Service
 public class AttachmentStorage
 {
+    private static final String LOCAL_STORAGE = "local";
+    private static final String OSS_STORAGE = "oss";
+    private static final String IMAGE_MIME_PREFIX = "image/";
     private static final String[] IMAGES = {"png", "jpg", "jpeg"};
     private static final String[] CONTRACTS = {"pdf", "jpg", "jpeg", "png", "doc", "docx"};
-    private final AliyunOSSOperator oss;
+    private final AliyunOssClient oss;
     private final Path root;
 
-    public AttachmentStorage(ObjectProvider<AliyunOSSOperator> provider,
+    public AttachmentStorage(ObjectProvider<AliyunOssClient> provider,
             @Value("${ZZYL_ATTACH_DIR:${user.dir}/.local/attachments}") String directory)
     {
         this.oss = provider.getIfAvailable();
@@ -48,26 +56,26 @@ public class AttachmentStorage
         try (InputStream in = new BufferedInputStream(file.getInputStream()))
         {
             String mime = contentType(key);
-            if (mime.startsWith("image/") && !mime.equals(URLConnection.guessContentTypeFromStream(in)))
+            if (mime.startsWith(IMAGE_MIME_PREFIX) && !mime.equals(URLConnection.guessContentTypeFromStream(in)))
             {
                 throw new ServiceException("图片内容和格式不匹配");
             }
             if (oss != null)
             {
                 oss.upload(key, in, file.getSize(), mime);
-                return AttachmentPaths.ROOT + "oss/" + key;
+                return AttachmentPaths.ROOT + OSS_STORAGE + "/" + key;
             }
             Path destination = root.resolve(key);
             Files.createDirectories(destination.getParent());
             Files.copy(in, destination);
-            return AttachmentPaths.ROOT + "local/" + key;
+            return AttachmentPaths.ROOT + LOCAL_STORAGE + "/" + key;
         }
     }
 
     /** 本地护理项目可在同目录配套存放同名 JPG 详情图。 */
     public String projectDetailImage(String path)
     {
-        String local = AttachmentPaths.ROOT + "local/";
+        String local = AttachmentPaths.ROOT + LOCAL_STORAGE + "/";
         if (!path.startsWith(local) || !path.matches(AttachmentPaths.PROJECT))
         {
             return path;
@@ -83,11 +91,11 @@ public class AttachmentStorage
         {
             throw new IllegalArgumentException("附件路径无效");
         }
-        if ("local".equals(storage))
+        if (LOCAL_STORAGE.equals(storage))
         {
             Files.copy(root.resolve(key), output);
         }
-        else if ("oss".equals(storage) && oss != null)
+        else if (OSS_STORAGE.equals(storage) && oss != null)
         {
             oss.download(key, output);
         }

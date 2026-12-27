@@ -20,6 +20,7 @@ import com.zzyl.common.utils.StringUtils;
  */
 public class ImageUtils
 {
+    private static final String HTTP_SCHEME_PREFIX = "http";
     private static final Logger log = LoggerFactory.getLogger(ImageUtils.class);
 
     public static byte[] getImage(String imagePath)
@@ -66,7 +67,7 @@ public class ImageUtils
         InputStream in = null;
         try
         {
-            if (url.startsWith("http"))
+            if (url.startsWith(HTTP_SCHEME_PREFIX))
             {
                 // 网络地址
                 URL urlObj = new URL(url);

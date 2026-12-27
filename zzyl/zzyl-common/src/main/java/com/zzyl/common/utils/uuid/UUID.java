@@ -16,13 +16,19 @@ public final class UUID implements java.io.Serializable, Comparable<UUID>
 {
     private static final long serialVersionUID = -1185015143654744140L;
 
+    /** 保持 JVM 的断言开关语义，避免 PMD 6 在解析带消息的断言时中断数据流分析。 */
+    private static final boolean ASSERTIONS_ENABLED = UUID.class.desiredAssertionStatus();
+
+    private static final int UUID_BYTES = 2 * Long.BYTES;
+    private static final int UUID_COMPONENT_COUNT = 5;
+
     /**
      * SecureRandom 的单例
      *
      */
     private static class Holder
     {
-        static final SecureRandom numberGenerator = getSecureRandom();
+        static final SecureRandom NUMBER_GENERATOR = getSecureRandom();
     }
 
     /** 此UUID的最高64有效位 */
@@ -40,14 +46,17 @@ public final class UUID implements java.io.Serializable, Comparable<UUID>
     {
         long msb = 0;
         long lsb = 0;
-        assert data.length == 16 : "data must be 16 bytes in length";
-        for (int i = 0; i < 8; i++)
+        if (ASSERTIONS_ENABLED && data.length != UUID_BYTES)
         {
-            msb = (msb << 8) | (data[i] & 0xff);
+            throw new AssertionError("data must be 16 bytes in length");
         }
-        for (int i = 8; i < 16; i++)
+        for (int i = 0; i < Long.BYTES; i++)
         {
-            lsb = (lsb << 8) | (data[i] & 0xff);
+            msb = (msb << Byte.SIZE) | (data[i] & 0xff);
+        }
+        for (int i = Long.BYTES; i < UUID_BYTES; i++)
+        {
+            lsb = (lsb << Byte.SIZE) | (data[i] & 0xff);
         }
         this.mostSigBits = msb;
         this.leastSigBits = lsb;
@@ -70,9 +79,9 @@ public final class UUID implements java.io.Serializable, Comparable<UUID>
      * 
      * @return 随机生成的 {@code UUID}
      */
-    public static UUID fastUUID()
+    public static UUID fastUuid()
     {
-        return randomUUID(false);
+        return randomUuid(false);
     }
 
     /**
@@ -80,9 +89,9 @@ public final class UUID implements java.io.Serializable, Comparable<UUID>
      * 
      * @return 随机生成的 {@code UUID}
      */
-    public static UUID randomUUID()
+    public static UUID randomUuid()
     {
-        return randomUUID(true);
+        return randomUuid(true);
     }
 
     /**
@@ -91,16 +100,18 @@ public final class UUID implements java.io.Serializable, Comparable<UUID>
      * @param isSecure 是否使用{@link SecureRandom}如果是可以获得更安全的随机码，否则可以得到更好的性能
      * @return 随机生成的 {@code UUID}
      */
-    public static UUID randomUUID(boolean isSecure)
+    public static UUID randomUuid(boolean isSecure)
     {
-        final Random ng = isSecure ? Holder.numberGenerator : getRandom();
+        final Random ng = isSecure ? Holder.NUMBER_GENERATOR : getRandom();
 
-        byte[] randomBytes = new byte[16];
+        byte[] randomBytes = new byte[UUID_BYTES];
         ng.nextBytes(randomBytes);
-        randomBytes[6] &= 0x0f; /* clear version */
-        randomBytes[6] |= 0x40; /* set to version 4 */
-        randomBytes[8] &= 0x3f; /* clear variant */
-        randomBytes[8] |= 0x80; /* set to IETF variant */
+        // 清除旧版本号并设置为版本 4。
+        randomBytes[6] &= 0x0f;
+        randomBytes[6] |= 0x40;
+        // 清除旧变体标记并设置为 IETF 变体。
+        randomBytes[8] &= 0x3f;
+        randomBytes[8] |= 0x80;
         return new UUID(randomBytes);
     }
 
@@ -111,7 +122,7 @@ public final class UUID implements java.io.Serializable, Comparable<UUID>
      *
      * @return 根据指定数组生成的 {@code UUID}
      */
-    public static UUID nameUUIDFromBytes(byte[] name)
+    public static UUID nameUuidFromBytes(byte[] name)
     {
         MessageDigest md;
         try
@@ -123,10 +134,12 @@ public final class UUID implements java.io.Serializable, Comparable<UUID>
             throw new InternalError("MD5 not supported");
         }
         byte[] md5Bytes = md.digest(name);
-        md5Bytes[6] &= 0x0f; /* clear version */
-        md5Bytes[6] |= 0x30; /* set to version 3 */
-        md5Bytes[8] &= 0x3f; /* clear variant */
-        md5Bytes[8] |= 0x80; /* set to IETF variant */
+        // 清除旧版本号并设置为版本 3。
+        md5Bytes[6] &= 0x0f;
+        md5Bytes[6] |= 0x30;
+        // 清除旧变体标记并设置为 IETF 变体。
+        md5Bytes[8] &= 0x3f;
+        md5Bytes[8] |= 0x80;
         return new UUID(md5Bytes);
     }
 
@@ -141,26 +154,26 @@ public final class UUID implements java.io.Serializable, Comparable<UUID>
     public static UUID fromString(String name)
     {
         String[] components = name.split("-");
-        if (components.length != 5)
+        if (components.length != UUID_COMPONENT_COUNT)
         {
             throw new IllegalArgumentException("Invalid UUID string: " + name);
         }
-        for (int i = 0; i < 5; i++)
-        {
-            components[i] = "0x" + components[i];
-        }
-
-        long mostSigBits = Long.decode(components[0]).longValue();
+        long mostSigBits = decodeComponent(components[0]);
         mostSigBits <<= 16;
-        mostSigBits |= Long.decode(components[1]).longValue();
+        mostSigBits |= decodeComponent(components[1]);
         mostSigBits <<= 16;
-        mostSigBits |= Long.decode(components[2]).longValue();
+        mostSigBits |= decodeComponent(components[2]);
 
-        long leastSigBits = Long.decode(components[3]).longValue();
+        long leastSigBits = decodeComponent(components[3]);
         leastSigBits <<= 48;
-        leastSigBits |= Long.decode(components[4]).longValue();
+        leastSigBits |= decodeComponent(components[4]);
 
         return new UUID(mostSigBits, leastSigBits);
+    }
+
+    private static long decodeComponent(String component)
+    {
+        return Long.decode("0x" + component);
     }
 
     /**
@@ -241,8 +254,9 @@ public final class UUID implements java.io.Serializable, Comparable<UUID>
     public long timestamp() throws UnsupportedOperationException
     {
         checkTimeBase();
-        return (mostSigBits & 0x0FFFL) << 48//
-                | ((mostSigBits >> 16) & 0x0FFFFL) << 32//
+        // 依次合并时间戳的高 12 位、中间 16 位和低 32 位。
+        return (mostSigBits & 0x0FFFL) << 48
+                | ((mostSigBits >> 16) & 0x0FFFFL) << 32
                 | mostSigBits >>> 32;
     }
 
@@ -421,11 +435,8 @@ public final class UUID implements java.io.Serializable, Comparable<UUID>
     {
         // The ordering is intentionally set up so that the UUIDs
         // can simply be numerically compared as two numbers
-        return (this.mostSigBits < val.mostSigBits ? -1 : //
-                (this.mostSigBits > val.mostSigBits ? 1 : //
-                        (this.leastSigBits < val.leastSigBits ? -1 : //
-                                (this.leastSigBits > val.leastSigBits ? 1 : //
-                                        0))));
+        int most = Long.compare(mostSigBits, val.mostSigBits);
+        return most != 0 ? most : Long.compare(leastSigBits, val.leastSigBits);
     }
 
     // -------------------------------------------------------------------------------------------------------------------

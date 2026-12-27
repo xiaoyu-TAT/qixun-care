@@ -11,22 +11,37 @@ import org.springframework.lang.Nullable;
  */
 public enum HttpMethod
 {
-    GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE;
+    /** 获取资源内容 */
+    GET,
+    /** 仅获取响应头 */
+    HEAD,
+    /** 提交数据供服务端处理 */
+    POST,
+    /** 创建或整体替换指定资源 */
+    PUT,
+    /** 局部更新资源 */
+    PATCH,
+    /** 删除指定资源 */
+    DELETE,
+    /** 查询支持的请求方法等通信选项 */
+    OPTIONS,
+    /** 回显请求以诊断传输路径 */
+    TRACE;
 
-    private static final Map<String, HttpMethod> mappings = new HashMap<>(16);
+    private static final Map<String, HttpMethod> MAPPINGS = new HashMap<>(16);
 
     static
     {
         for (HttpMethod httpMethod : values())
         {
-            mappings.put(httpMethod.name(), httpMethod);
+            MAPPINGS.put(httpMethod.name(), httpMethod);
         }
     }
 
     @Nullable
     public static HttpMethod resolve(@Nullable String method)
     {
-        return (method != null ? mappings.get(method) : null);
+        return (method != null ? MAPPINGS.get(method) : null);
     }
 
     public boolean matches(String method)

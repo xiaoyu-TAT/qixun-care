@@ -15,15 +15,20 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.util.Assert;
 
-@Component
+/**
+ * 按部署环境隔离阿里云 OSS 私有附件，读取和回收时校验业务路径。
+ *
+ * @author zzyl
+ */
+@Component("aliyunOSSOperator")
 @ConditionalOnProperty(prefix = "aliyun.oss", name = "enabled", havingValue = "true")
-public class AliyunOSSOperator
+public class AliyunOssClient
 {
     private final OSSClient client;
     private final String bucket;
     private final String prefix;
 
-    public AliyunOSSOperator(AliyunOSSProperties config)
+    public AliyunOssClient(AliyunOssSettings config)
     {
         Assert.hasText(config.getBucketName(), "请设置 ZZYL_OSS_BUCKET");
         Assert.hasText(config.getRegion(), "请设置 ZZYL_OSS_REGION");

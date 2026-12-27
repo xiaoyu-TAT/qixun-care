@@ -13,6 +13,8 @@ import com.zzyl.oss.AttachmentStorage;
 import com.zzyl.web.controller.common.CommonController;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -28,6 +30,22 @@ class CheckInAttachmentTest
     @Mock private PermissionService permissions;
     @Mock private AttachmentStorage storage;
     @Mock private RedisCache cache;
+
+    @ParameterizedTest
+    @CsvSource({
+        "nursing-project, 'nursing:project:add,nursing:project:edit', 'nursing:project:list,nursing:project:query'",
+        "room-type, 'elder:roomType:add,elder:roomType:edit', 'elder:roomType:list,elder:roomType:query'",
+        "elder-photo, nursing:checkIn:add, nursing:checkIn:query"
+    })
+    void readPermissionsDoNotGrantUploadAccess(String category, String write, String read) throws Exception
+    {
+        assertThrows(AccessDeniedException.class, () -> controller.uploadFile(null, category));
+        verify(permissions).hasAnyPermi(write);
+        when(permissions.hasAnyPermi(write + "," + read)).thenReturn(true);
+        controller.attachment("local", category, "2026", "12", IMAGE, new MockHttpServletResponse());
+        verify(storage).read(eq("local"), eq(category + "/2026/12/" + IMAGE), any());
+        verifyNoMoreInteractions(storage);
+    }
 
     @Test
     void invoiceRequiresCheckInDetailsAndIsReadOnly() throws Exception

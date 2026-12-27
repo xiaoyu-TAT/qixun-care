@@ -6,10 +6,21 @@ import org.apache.commons.lang3.StringUtils;
 /**
  * 文件类型工具类
  *
- * @author ruoyi
+ * @author zzyl
  */
 public class FileTypeUtils
 {
+    public static final String PNG_EXTENSION = "PNG";
+
+    private static final String GIF_87A_HEADER = "GIF87a";
+    private static final String GIF_89A_HEADER = "GIF89a";
+    private static final String JFIF_MARKER = "JFIF";
+    private static final int JFIF_OFFSET = 6;
+    private static final String BMP_HEADER = "BM";
+    private static final String PNG_MARKER = "PNG";
+    private static final int PNG_MARKER_OFFSET = 1;
+    private static final String JPG_EXTENSION = "JPG";
+
     /**
      * 获取文件类型
      * <p>
@@ -53,24 +64,35 @@ public class FileTypeUtils
      */
     public static String getFileExtendName(byte[] photoByte)
     {
-        String strFileExtendName = "JPG";
-        if ((photoByte[0] == 71) && (photoByte[1] == 73) && (photoByte[2] == 70) && (photoByte[3] == 56)
-                && ((photoByte[4] == 55) || (photoByte[4] == 57)) && (photoByte[5] == 97))
+        if (matchesSignature(photoByte, 0, GIF_87A_HEADER) || matchesSignature(photoByte, 0, GIF_89A_HEADER))
         {
-            strFileExtendName = "GIF";
+            return "GIF";
         }
-        else if ((photoByte[6] == 74) && (photoByte[7] == 70) && (photoByte[8] == 73) && (photoByte[9] == 70))
+        if (matchesSignature(photoByte, JFIF_OFFSET, JFIF_MARKER))
         {
-            strFileExtendName = "JPG";
+            return JPG_EXTENSION;
         }
-        else if ((photoByte[0] == 66) && (photoByte[1] == 77))
+        if (matchesSignature(photoByte, 0, BMP_HEADER))
         {
-            strFileExtendName = "BMP";
+            return "BMP";
         }
-        else if ((photoByte[1] == 80) && (photoByte[2] == 78) && (photoByte[3] == 71))
+        if (matchesSignature(photoByte, PNG_MARKER_OFFSET, PNG_MARKER))
         {
-            strFileExtendName = "PNG";
+            return PNG_EXTENSION;
         }
-        return strFileExtendName;
+        return JPG_EXTENSION;
+    }
+
+    private static boolean matchesSignature(byte[] data, int offset, String signature)
+    {
+        // 文件头使用 ASCII 标识，逐字节比较，遇到不匹配的字节就停止。
+        for (int i = 0; i < signature.length(); i++)
+        {
+            if (data[offset + i] != signature.charAt(i))
+            {
+                return false;
+            }
+        }
+        return true;
     }
 }

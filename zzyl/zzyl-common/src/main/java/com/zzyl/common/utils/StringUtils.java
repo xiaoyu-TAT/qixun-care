@@ -478,11 +478,9 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils
                 nexteCharIsUpperCase = Character.isUpperCase(str.charAt(i + 1));
             }
 
-            if (preCharIsUpperCase && curreCharIsUpperCase && !nexteCharIsUpperCase)
-            {
-                sb.append(SEPARATOR);
-            }
-            else if ((i != 0 && !preCharIsUpperCase) && curreCharIsUpperCase)
+            // 单词首字母前加下划线，连续大写的缩写内部不拆分。
+            boolean startsWord = !preCharIsUpperCase || !nexteCharIsUpperCase;
+            if (i > 0 && curreCharIsUpperCase && startsWord)
             {
                 sb.append(SEPARATOR);
             }
@@ -529,13 +527,13 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils
             // 没必要转换
             return "";
         }
-        else if (!name.contains("_"))
+        else if (name.indexOf(SEPARATOR) < 0)
         {
             // 不含下划线，仅将首字母大写
             return name.substring(0, 1).toUpperCase() + name.substring(1);
         }
         // 用下划线将原始字符串分割
-        String[] camels = name.split("_");
+        String[] camels = name.split(String.valueOf(SEPARATOR));
         for (String camel : camels)
         {
             // 跳过原始字符串中开头、结尾的下换线或双重下划线
