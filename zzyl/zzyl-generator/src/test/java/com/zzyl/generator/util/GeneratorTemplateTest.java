@@ -107,6 +107,16 @@ class GeneratorTemplateTest
     }
 
     @Test
+    void compilesWhenTheEntityHasTheSameNameAsTheResponse(@TempDir Path output) throws IOException
+    {
+        GenTable table = table((SQLCreateTableStatement) SQLUtils.parseSingleMysqlStatement(
+                "create table api_result (id bigint primary key, name varchar(30)) comment='接口结果'"));
+        assertThat(table.getClassName()).isEqualTo("ApiResult");
+        render(table, output);
+        compile(output);
+    }
+
+    @Test
     void rendersDateAndClockFieldsForBothVueVersions(@TempDir Path output) throws IOException
     {
         GenTable table = table((SQLCreateTableStatement) SQLUtils.parseSingleMysqlStatement(
