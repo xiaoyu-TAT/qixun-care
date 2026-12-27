@@ -2,15 +2,17 @@
 const common_vendor = require("../../common/vendor.js");
 const { useMemberList } = require("../../utils/memberList.js");
 const { getOrderList } = require("../../pages/api/order.js");
-const { heading } = require("../records.js");
+const { heading, orderTabs } = require("../records.js");
 const _sfc_main = {
   __name: "index",
   setup() {
     const { state, refresh, retry } = useMemberList(getOrderList);
     const active = common_vendor.ref(0);
     const select = index => {
+      if (!orderTabs[index]) return;
+      const { status } = orderTabs[index];
       active.value = index;
-      return refresh(index === 0 ? {} : { status: index - 1 });
+      return refresh(status === null ? {} : { status });
     };
     common_vendor.onShow(() => refresh());
     return () => ({

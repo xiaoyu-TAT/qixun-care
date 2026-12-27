@@ -16,7 +16,8 @@ class MemberBillTest extends OrderTestBase
     {
         long order = create();
         db.update("update care_order set service_time=?", LocalDateTime.now(ZONE).minusMinutes(1));
-        employee("nursing:order:list", "nursing:order:complete");
+        employee("nursing:order:list", "nursing:order:start", "nursing:order:complete");
+        mvc.perform(put("/nursing/order/" + order + "/start")).andExpect(jsonPath("$.code").value(200));
         mvc.perform(put("/nursing/order/" + order + "/complete").contentType("application/json")
             .content("{\"note\":\"模拟记录\"}")).andExpect(jsonPath("$.code").value(200));
         member(1);

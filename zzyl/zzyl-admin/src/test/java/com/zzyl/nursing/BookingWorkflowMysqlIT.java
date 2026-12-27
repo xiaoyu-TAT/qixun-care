@@ -75,12 +75,30 @@ class BookingWorkflowMysqlIT
             assertEquals(order, orders.submit(member, form));
             db.update("update nursing_project set price=99 where id=?", form.getProjectId());
             db.update("update care_order set service_time=now()-interval 1 minute where id=?", order);
+            assertThrows(ServiceException.class, () -> orders.complete(order, 7L, "未开始"));
+            orders.start(order, 7L);
+            assertThrows(ServiceException.class, () -> orders.cancelOwn(member, order));
+            assertEquals(3, orders.memberOrder(member, order).getStatus());
+            assertThrows(ServiceException.class, () -> orders.complete(order, 8L, "代完成"));
             orders.complete(order, 7L, "已完成合成服务");
             assertThrows(ServiceException.class, () -> orders.complete(order, 7L, "重复完成"));
             long bill = db.queryForObject("select id from care_bill where order_id=?", Long.class, order);
             assertEquals(form.getExpectedAmount(), orders.bill(member, bill).getAmount());
+            orders.review(member, order, 5, "合成评价");
+            assertThrows(ServiceException.class, () -> orders.review(member, order, 3, "重复评价"));
+            assertEquals(5, orders.memberOrder(member, order).getRating());
             orders.confirmBill(member, bill);
             assertNotNull(orders.memberOrder(member, order).getConfirmedAt());
+
+            db.update("update nursing_project set price=? where id=?", form.getExpectedAmount(), form.getProjectId());
+            form.setRequestId(run + "-abort");
+            form.setServiceTime(time.plusMinutes(30));
+            long stopped = orders.submit(member, form);
+            db.update("update care_order set service_time=now()-interval 1 minute where id=?", stopped);
+            orders.start(stopped, 7L);
+            orders.abort(stopped, 8L, "合成中止原因");
+            assertEquals(4, orders.memberOrder(member, stopped).getStatus());
+            assertNull(orders.memberOrder(member, stopped).getBillId());
         });
     }
 

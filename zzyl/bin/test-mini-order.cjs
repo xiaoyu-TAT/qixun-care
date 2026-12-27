@@ -150,3 +150,74 @@ test("切换会员后确认页不再展示上一会员的报价，也不能使�
   assert.equal(page.render().quote, null);
   assert.equal(page.requests.length, 1);
 });
+
+test("订单状态筛选支持服务中和已中止，均不可取消或评价", async () => {
+  for (const [status, label] of [[3, "服务中"], [4, "已中止"]]) {
+    const row = { ...record, status, startedAt: "2035-06-01 10:31:00" };
+    const page = open("subPages/order/index", async () => ({ code: 200, data: { rows: [row], total: 1 } })).setup();
+    const list = open("subPages/order/components/list").setup({ ...page.render().f, items: [row] });
+    const tab = list.render().tabs.find(item => item.label === label);
+    tab.choose();
+    await page.render().c(list.events[0][1]);
+    assert.equal(page.requests[0].params.status, status);
+    assert.equal(list.render().items[0].state, label);
+    const detail = open("subPages/order/details", async () => ({ code: 200, data: row })).setup();
+    detail.load({ id: "73" });
+    await detail.show();
+    assert.equal(detail.render().pending, false);
+    await detail.render().submitReview();
+    assert.equal(detail.requests.length, 1);
+  }
+});
+
+test("本人仅能评价有效关联已完成订单一次，失败保留草稿，重试只上传评分与评价并重查", async () => {
+  let saved = false;
+  let attempts = 0;
+  const page = open("subPages/order/details", async ({ method }) => {
+    if (method === "get") return { code: 200, data: {
+      ...record, status: 1, canReview: !saved, ...(saved ? { rating: 4, reviewNote: "合成评价" } : {})
+    } };
+    saved = ++attempts === 2;
+    return { code: saved ? 200 : 500, msg: "内部信息" };
+  }).setup();
+  page.load({ id: "73" });
+  await page.show();
+  await page.render().submitReview();
+  assert.equal(page.requests.length, 1);
+  page.render().stars[3].choose();
+  page.render().inputReview({ detail: { value: " 合成评价 " } });
+  await page.render().submitReview();
+  assert.equal(page.render().reviewNote.trim(), "合成评价");
+  assert.equal(page.messages.includes("内部信息"), false);
+  await Promise.all([page.render().submitReview(), page.render().submitReview()]);
+  assert.equal(attempts, 2);
+  assert.equal(page.requests[1].url, "/orders/73/review");
+  assert.deepEqual({ ...page.requests[1].params }, { rating: 4, reviewNote: "合成评价" });
+  assert.equal(page.render().order.rating, 4);
+  assert.equal(page.render().order.canReview, false);
+  await page.render().submitReview();
+  assert.equal(attempts, 2);
+});
+
+test("评价遇到并发冲突重新读取原评价，切换登录后不沿用草稿", async () => {
+  let saved = false;
+  const page = open("subPages/order/details", async ({ method }) => {
+    if (method === "get") return { code: 200, data: { ...record, status: 1, canReview: !saved, rating: saved ? 2 : null } };
+    saved = true;
+    return { code: 409 };
+  }).setup();
+  page.load({ id: "73" });
+  await page.show();
+  page.render().stars[2].choose();
+  await page.render().submitReview();
+  assert.equal(page.render().order.rating, 2);
+  saved = false;
+  await page.show();
+  page.render().stars[2].choose();
+  page.render().inputReview({ detail: { value: "旧会话草稿" } });
+  page.storage.token = "另一次模拟会话";
+  await page.show();
+  assert.equal(page.render().reviewNote, "");
+  await page.render().submitReview();
+  assert.equal(page.requests.filter(r => r.method === "post").length, 1);
+});

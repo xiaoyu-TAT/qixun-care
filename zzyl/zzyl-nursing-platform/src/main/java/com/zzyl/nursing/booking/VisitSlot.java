@@ -1,6 +1,7 @@
 package com.zzyl.nursing.booking;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.LocalDateTime;
 import javax.validation.constraints.Max;
@@ -13,6 +14,9 @@ import lombok.Setter;
 @Setter
 public class VisitSlot
 {
+    @JsonIgnore
+    private Long id;
+
     @NotNull(message = "请选择参观或探访。")
     @Min(value = 0, message = "请选择参观或探访。")
     @Max(value = 1, message = "请选择参观或探访。")

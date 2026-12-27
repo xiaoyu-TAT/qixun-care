@@ -5,7 +5,7 @@
   <view wx:for="{{items}}" wx:key="id" class="qx-panel" bindtap="{{item.open}}">
     <view class="qx-line">
       <text class="qx-muted">订单 #{{item.id}}</text>
-      <text class="{{['qx-state', item.status === 1 ? 'done' : item.status === 2 ? 'closed' : '']}}">{{item.state}}</text>
+      <text class="{{['qx-state', item.status === 1 ? 'done' : (item.status === 2 || item.status === 4) ? 'closed' : '']}}">{{item.state}}</text>
     </view>
     <view class="qx-line">
       <text class="qx-title">{{item.projectName}}</text>
@@ -13,6 +13,8 @@
     </view>
     <view class="qx-row"><text>服务家人</text><text>{{item.elderName}}</text></view>
     <view class="qx-row"><text>期望时间</text><text>{{item.serviceTime}}</text></view>
+    <view wx:if="{{item.startedAt}}" class="qx-row"><text>开始时间</text><text>{{item.startedAt}}</text></view>
+    <view wx:if="{{item.rating}}" class="qx-row"><text>我的评价</text><text>{{item.rating}} 分</text></view>
     <view class="qx-line">
       <text class="qx-muted">{{item.billId ? (item.confirmedAt ? '账单已核对' : '账单待核对') : ''}}</text>
       <text>查看详情 ›</text>

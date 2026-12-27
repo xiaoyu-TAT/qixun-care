@@ -109,8 +109,13 @@ abstract class BookingTestBase
 
     void employee(String... permissions)
     {
-        SysUser user = new SysUser(7L);
-        LoginUser login = new LoginUser(7L, 1L, user, Set.of(permissions));
+        employeeAs(7L, permissions);
+    }
+
+    void employeeAs(long id, String... permissions)
+    {
+        SysUser user = new SysUser(id);
+        LoginUser login = new LoginUser(id, 1L, user, Set.of(permissions));
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(login, null));
     }
 }

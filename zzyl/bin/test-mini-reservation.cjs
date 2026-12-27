@@ -156,3 +156,42 @@ test("我的预约按服务端日期时间与允许操作展示，长姓名不�
   view.g();
   assert.deepEqual(page.events, [["handleCancel", 3], ["onReachBottom"]]);
 });
+
+test("名额满、重复和取消超限分别指导下一步，保留表单，只在时段失效时清空选择", async () => {
+  for (const [reason, message, refresh] of [
+    ["FULL", /约满.*其他时段/, true], ["UNAVAILABLE", /其他时段/, true],
+    ["DUPLICATE", /我的预约/, false], ["CANCEL_LIMIT", /明天/, false]
+  ]) {
+    const time = Date.parse("2035-06-01T09:00:00+08:00");
+    const page = open(path + "index", async ({ url }) => url === "/reservation"
+      ? { code: 500, reason, msg: "内部信息" }
+      : { code: 200, data: [{ time, count: 1 }] }, { appointmentType: 0 }).setup();
+    const draft = { name: "模拟访客", mobile: "138" + "0".repeat(8), visitor: "合成家人" };
+    page.refs.form.value = { formData: draft };
+    page.render().m("2035.6.1");
+    await tick();
+    page.render().g("09:00");
+    await page.render().i();
+    assert.match(page.messages.at(-1), message);
+    assert.equal(page.messages.includes("内部信息"), false);
+    assert.equal(page.render().saving, false);
+    assert.equal(page.refs.form.value.formData, draft);
+    assert.equal(draft.visitor, "合成家人");
+    assert.equal(page.render().h.selected, refresh ? "" : "09:00");
+    assert.equal(page.requests.length, refresh ? 3 : 2);
+    assert.equal(page.url, undefined);
+  }
+});
+
+test("切换登录后清除旧预约草稿与家人选择", async () => {
+  const page = open(path + "index", async () => ({ code: 200, data: [] }), { appointmentType: 1 }).setup();
+  page.refs.form.value = { formData: { name: "模拟访客" } };
+  page.mount();
+  page.render().p(first);
+  page.render().g("09:00");
+  page.storage.token = "另一模拟会话";
+  await page.show();
+  assert.equal(page.refs.form.value.formData.name, undefined);
+  assert.equal(page.render().h.selected, "");
+  assert.equal(page.render().q.formData.elderId, undefined);
+});

@@ -1,14 +1,13 @@
 "use strict";
 const common_vendor = require("../../../common/vendor.js");
-const { item } = require("../../records.js");
+const { item, orderTabs } = require("../../records.js");
 const _sfc_main = {
   __name: "list",
   props: { items: Array, active: Number, loaded: Boolean, more: String },
   emits: ["setTabIndex"],
   setup(props, { emit }) {
-    const tabs = ["全部", "待服务", "已完成", "已取消"];
     return () => ({
-      tabs: common_vendor.f(tabs, (label, index) => ({
+      tabs: common_vendor.f(orderTabs, ({ label }, index) => ({
         label, selected: props.active === index,
         choose: common_vendor.o(() => emit("setTabIndex", index), index)
       })),

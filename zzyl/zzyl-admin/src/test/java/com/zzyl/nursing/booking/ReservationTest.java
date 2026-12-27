@@ -44,6 +44,21 @@ class ReservationTest extends FamilyBookingTestBase
     }
 
     @Test
+    void reservationFailureIncludesSafeNextStepAndKeepsBusinessCode() throws Exception
+    {
+        submit(0).andExpect(jsonPath("$.code").value(200));
+        submit(0).andExpect(jsonPath("$.code").value(500)).andExpect(jsonPath("$.reason").value("DUPLICATE"));
+        member(2);
+        submit(0).andExpect(jsonPath("$.code").value(500)).andExpect(jsonPath("$.reason").value("FULL"));
+        db.update("update reservation_slot set enabled=0 where id=12");
+        submit(0).andExpect(jsonPath("$.reason").value("UNAVAILABLE"));
+        for (int i = 0; i < 3; i++)
+            db.update("insert into reservation(member_id,cancel_time) values(2,?)", day.minusDays(1).atTime(12, 0));
+        submit(0).andExpect(jsonPath("$.code").value(500)).andExpect(jsonPath("$.reason").value("CANCEL_LIMIT"));
+        assertEquals(1, db.queryForObject("select sum(booked) from reservation_slot", Integer.class));
+    }
+
+    @Test
     void concurrentLastSeatHasOneWinnerAndNeverCreatesAnElderLinkForATour() throws Exception
     {
         int winners = compete(8, () -> {

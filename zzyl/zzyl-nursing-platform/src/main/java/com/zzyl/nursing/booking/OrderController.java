@@ -8,7 +8,8 @@ import com.zzyl.common.enums.BusinessType;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import java.time.LocalDate;
-import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.NotNull;
+import javax.validation.constraints.Pattern;
 import javax.validation.constraints.Size;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -33,14 +34,45 @@ public class OrderController extends BaseController
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
         @Validated OrderQuery query)
     {
-        return getDataTable(service.staffList(query, date));
+        return getDataTable(service.staffList(query, date, getUserId()));
+    }
+
+    @ApiOperation("开始护理服务并登记服务人")
+    @PreAuthorize("@ss.hasPermi('nursing:order:list') and @ss.hasPermi('nursing:order:start')")
+    @Log(title = "开始护理服务", businessType = BusinessType.UPDATE, isSaveRequestData = false, isSaveResponseData = false)
+    @PutMapping("/{id}/start")
+    public AjaxResult start(@PathVariable Long id)
+    {
+        service.start(id, getUserId());
+        return success();
+    }
+
+    @Getter
+    @Setter
+    public static class Interruption
+    {
+        @NotNull(message = "请填写中止原因。")
+        @Pattern(regexp = "(?Us).*\\S.*", message = "请填写中止原因。")
+        @Size(max = 200, message = "中止原因不能超过 200 个字符。")
+        private String reason;
+    }
+
+    @ApiOperation("中止进行中的护理服务并记录原因")
+    @PreAuthorize("@ss.hasPermi('nursing:order:list') and @ss.hasPermi('nursing:order:abort')")
+    @Log(title = "中止护理服务", businessType = BusinessType.UPDATE, isSaveRequestData = false, isSaveResponseData = false)
+    @PutMapping("/{id}/abort")
+    public AjaxResult abort(@PathVariable Long id, @Validated @RequestBody Interruption form)
+    {
+        service.abort(id, getUserId(), form.getReason().strip());
+        return success();
     }
 
     @Getter
     @Setter
     public static class Completion
     {
-        @NotBlank(message = "请填写服务完成记录。")
+        @NotNull(message = "请填写服务完成记录。")
+        @Pattern(regexp = "(?Us).*\\S.*", message = "请填写服务完成记录。")
         @Size(max = 200, message = "服务完成记录不能超过 200 个字符。")
         private String note;
     }

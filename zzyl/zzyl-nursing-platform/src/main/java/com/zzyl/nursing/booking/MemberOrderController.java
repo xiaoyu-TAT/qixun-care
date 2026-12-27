@@ -50,6 +50,16 @@ public class MemberOrderController
         return AjaxResult.success(service.memberOrder(member, id));
     }
 
+    @ApiOperation("评价本人已完成的护理订单")
+    @PostMapping("/{id}/review")
+    public AjaxResult review(@ApiParam(hidden = true) @AuthenticationPrincipal Long member, @PathVariable Long id,
+                             @Validated @RequestBody OrderForm.Review form)
+    {
+        String note = form.getReviewNote();
+        service.review(member, id, form.getRating().intValueExact(), note == null ? null : note.strip());
+        return AjaxResult.success();
+    }
+
     @ApiOperation("取消本人待服务订单")
     @PostMapping("/{id}/cancel")
     public AjaxResult cancel(@ApiParam(hidden = true) @AuthenticationPrincipal Long member, @PathVariable Long id)

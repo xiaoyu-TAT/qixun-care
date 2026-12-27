@@ -82,12 +82,31 @@ public class CareOrderService
             throw new ServiceException("只能取消本人的待服务订单，请刷新列表核对。", 409);
     }
 
-    public List<OrderView> staffList(OrderQuery query, LocalDate date)
+    public void review(Long member, Long id, int rating, String note)
+    {
+        if (orders.review(member, id, rating, note, LocalDateTime.now(SHANGHAI)) != 1)
+            throw new ServiceException("每笔已完成订单仅可评价一次，请刷新本人订单并核对家属关联。", 409);
+    }
+
+    public List<OrderView> staffList(OrderQuery query, LocalDate date, Long user)
     {
         LocalDateTime start = date == null ? null : date.atStartOfDay();
         LocalDateTime end = start == null ? null : start.plusDays(1);
         PageHelper.startPage(query.getPageNum(), query.getPageSize());
-        return orders.staffList(query, start, end, LocalDateTime.now(SHANGHAI));
+        return orders.staffList(query, start, end, user, LocalDateTime.now(SHANGHAI));
+    }
+
+    public void start(Long id, Long user)
+    {
+        if (orders.start(id, user, LocalDateTime.now(SHANGHAI)) != 1)
+            throw new ServiceException("无法开始服务，请刷新订单并核对期望时间、家属授权和入住状态。", 409);
+    }
+
+    public void abort(Long id, Long user, String reason)
+    {
+        // 解绑或退住后仍需能如实登记服务中止，不再生成账单。
+        if (orders.abort(id, user, reason, LocalDateTime.now(SHANGHAI)) != 1)
+            throw new ServiceException("只能中止进行中的服务，请刷新订单后核对。", 409);
     }
 
     @Transactional
@@ -95,7 +114,7 @@ public class CareOrderService
     {
         LocalDateTime now = LocalDateTime.now(SHANGHAI);
         if (orders.complete(id, user, note, now) != 1)
-            throw new ServiceException("请刷新订单，核对服务时间、家属授权及入住状态。", 409);
+            throw new ServiceException("仅开始服务的员工可完成，请刷新订单并核对家属授权和入住状态。", 409);
         // 与完成状态共用事务，账单金额直接取该笔订单，项目调价不追溯。
         if (orders.createBill(id, now) != 1)
             throw new ServiceException("账单生成失败，完成记录未保存，请稍后重试。");

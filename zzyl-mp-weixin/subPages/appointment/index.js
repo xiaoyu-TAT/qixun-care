@@ -67,6 +67,18 @@ const _sfc_main = {
       nowDate.value = booking.today();
       getSearchList();
     });
+    const viewList = common_vendor.ref(false);
+    let session = common_vendor.index.getStorageSync("token");
+    common_vendor.onShow(() => {
+      const current = common_vendor.index.getStorageSync("token");
+      if (current === session) return;
+      session = current;
+      if (form.value) form.value.formData = {};
+      formData.value = {};
+      allElderData.value = [];
+      viewList.value = false;
+      return getSearchList();
+    });
     const handleSub = async () => {
       if (isClick.value || loading.value) return;
       const base = form.value.formData;
@@ -83,11 +95,12 @@ const _sfc_main = {
       }
       const params = {
         type: appType,
-        time: utils_index.getTate(nowDate.value, timeText.value),
+        time: booking.requestTime(slot.time),
         name: base.name.trim(),
         mobile: base.mobile,
         ...(appType === 0 ? { visitor: base.visitor.trim() } : { elderId: base.elderId, linkId: base.linkId })
       };
+      viewList.value = false;
       isClick.value = true;
       try {
         const res = await pages_api_appointment.addReservation(params);
@@ -98,9 +111,13 @@ const _sfc_main = {
           common_vendor.index.redirectTo({ url: "/subPages/appointment/list/index" });
           return;
         }
-        tip(res.code === 403 ? "请核对家人绑定和入住有效期。" : "未能预约，请核对我的预约与时段余量。");
+        const next = booking.reservationFailure(res);
+        tip(next.tip);
+        viewList.value = !!next.viewList;
+        if (!next.refresh) return;
       } catch {
         tip("提交结果未知，请先到我的预约核对。");
+        viewList.value = true;
       } finally {
         isClick.value = false;
       }
@@ -171,6 +188,8 @@ const _sfc_main = {
         i: common_vendor.o(handleSub),
         retry: common_vendor.o(getSearchList),
         saving: isClick.value,
+        viewList: viewList.value,
+        openList: common_vendor.o(() => common_vendor.index.navigateTo({ url: "/subPages/appointment/list/index" })),
         j: capsuleBottom.value + "px",
         k: common_vendor.sr(pickerPopup, "e98dc5bd-3", {
           "k": "pickerPopup"

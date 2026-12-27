@@ -5,19 +5,43 @@
       <view class="qx-panel">
         <view class="qx-line">
           <text class="qx-muted">订单 #{{order.id}}</text>
-          <text class="{{['qx-state', order.status === 1 ? 'done' : order.status === 2 ? 'closed' : '']}}">{{order.state}}</text>
+          <text class="{{['qx-state', order.status === 1 ? 'done' : (order.status === 2 || order.status === 4) ? 'closed' : '']}}">{{order.state}}</text>
         </view>
         <view class="qx-line"><text class="qx-title">{{order.projectName}}</text><text class="qx-money">¥{{order.price}}</text></view>
         <view wx:if="{{order.unit}}" class="qx-row"><text>服务数量</text><text>1 {{order.unit}}</text></view>
         <view class="qx-row"><text>服务家人</text><text>{{order.elderName}}</text></view>
         <view class="qx-row"><text>期望时间</text><text>{{order.serviceTime}}</text></view>
         <view class="qx-row"><text>下单时间</text><text>{{order.createTime}}</text></view>
+        <view wx:if="{{order.startedAt}}" class="qx-row"><text>开始时间</text><text>{{order.startedAt}}</text></view>
         <view wx:if="{{order.cancelTime}}" class="qx-row"><text>取消时间</text><text>{{order.cancelTime}}</text></view>
       </view>
-      <view wx:if="{{order.completedAt}}" class="qx-panel">
+      <view wx:if="{{order.status === 3}}" class="qx-hint">护理服务进行中，如需帮助请联系护理站。完成后可查看反馈、评价并核对账单。</view>
+      <view wx:if="{{order.status === 4}}" class="qx-panel">
+        <view class="qx-title">服务已中止</view>
+        <view class="qx-row"><text>中止时间</text><text>{{order.abortedAt}}</text></view>
+        <view class="qx-note">{{order.abortReason || '关联已失效，无法查看中止原因。'}}</view>
+        <view class="qx-hint">本次服务不生成账单。如需重新安排，请联系护理站。</view>
+      </view>
+      <view wx:if="{{order.status === 1}}" class="qx-panel">
         <view class="qx-title">服务反馈</view>
-        <view class="qx-row"><text>完成时间</text><text>{{order.completedAt}}</text></view>
+        <view wx:if="{{order.completedAt}}" class="qx-row"><text>完成时间</text><text>{{order.completedAt}}</text></view>
         <view class="qx-note">{{order.serviceNote || '当前家属关联已失效，无法查看服务记录。'}}</view>
+      </view>
+      <view wx:if="{{order.rating}}" class="qx-panel">
+        <view class="qx-line"><text class="qx-title">我的评价</text><text>{{order.rating}} 分</text></view>
+        <view wx:if="{{order.reviewNote}}" class="qx-note">{{order.reviewNote}}</view>
+        <view class="qx-hint">{{order.reviewedAt}}</view>
+      </view>
+      <view wx:elif="{{order.status === 1 && order.canReview}}" class="qx-panel">
+        <view class="qx-title">评价本次服务</view>
+        <view class="qx-hint">每单可评价一次，提交后不可更改。评价与账单核对互不影响。</view>
+        <view class="qx-line">
+          <view wx:for="{{stars}}" wx:key="value" class="{{['score', item.selected ? 'selected' : '']}}"
+            bindtap="{{item.choose}}">{{item.value}} 分</view>
+        </view>
+        <textarea class="review-note" value="{{reviewNote}}" bindinput="{{inputReview}}" disabled="{{saving}}"
+          maxlength="200" placeholder="感受或建议（选填），请勿填写个人隐私信息" />
+        <view class="{{['qx-action', saving ? 'busy' : '']}}" bindtap="{{submitReview}}">{{saving ? '提交中…' : '提交评价'}}</view>
       </view>
       <view wx:if="{{pending}}">
         <view class="qx-hint">实际服务时间由护理站安排。完成后将生成账单供您核对，平台不收款。</view>
